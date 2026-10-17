@@ -1,0 +1,210 @@
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Manrope:wght@400;500;700&display=swap');
+
+:root {
+    --ink: #14213d;
+    --muted: #5b6577;
+    --firuza: #0b7285;
+    --firuza-dark: #095663;
+    --anor: #c2253b;
+    --zafar: #f2b01e;
+    --bg: #f2f6f7;
+    --surface: #ffffff;
+    --line: #d9e2e6;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    font-family: 'Manrope', 'Segoe UI', Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
+    background: var(--bg);
+    color: var(--ink);
+}
+
+h1, h2, h3 {
+    font-family: 'Bricolage Grotesque', 'Manrope', sans-serif;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+}
+
+a { color: var(--firuza); }
+
+:focus-visible { outline: 3px solid #1b9aaa; outline-offset: 2px; }
+
+/* Navbar */
+nav {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 20px;
+    padding: 12px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+}
+nav .logo {
+    font-family: 'Bricolage Grotesque', sans-serif;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--firuza);
+    text-decoration: none;
+}
+nav .links, #nav-auth {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+}
+nav a { color: var(--ink); text-decoration: none; font-weight: 500; font-size: 15px; }
+nav a:hover { color: var(--firuza); }
+#nav-auth span { font-weight: 700; }
+#cart-count {
+    background: var(--zafar);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+/* Hero (bosh sahifa) */
+.hero {
+    padding: 36px 16px 40px;
+    color: #fff;
+    background-color: var(--firuza-dark);
+    background-image:
+        linear-gradient(45deg, transparent 48%, rgba(255,255,255,.12) 48% 52%, transparent 52%),
+        linear-gradient(-45deg, transparent 48%, rgba(255,255,255,.12) 48% 52%, transparent 52%);
+    background-size: 44px 44px;
+}
+.hero-inner { max-width: 1100px; margin: 0 auto; }
+.hero h1 { font-size: clamp(28px, 6vw, 46px); margin-bottom: 10px; max-width: 18ch; }
+.hero p { margin-bottom: 20px; color: rgba(255,255,255,.88); max-width: 46ch; }
+.hero input {
+    width: 100%;
+    max-width: 560px;
+    padding: 14px 16px;
+    border: 0;
+    border-radius: 8px;
+    font: 500 16px 'Manrope', sans-serif;
+    color: var(--ink);
+    background: #fff;
+}
+.hero input:focus-visible { outline-color: var(--zafar); }
+
+/* Umumiy konteyner */
+.container { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+.container h1 { font-size: clamp(26px, 5vw, 38px); margin-bottom: 8px; }
+.container h2 { font-size: clamp(20px, 4vw, 26px); }
+
+.filters { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.filters select {
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+    font: 500 15px 'Manrope', sans-serif;
+    color: var(--ink);
+}
+
+/* Mahsulotlar */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 16px;
+}
+.card {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+}
+.card img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    background: #e3eaed;
+}
+.card-body { display: flex; flex-direction: column; gap: 6px; flex: 1; padding: 12px; }
+.card-body h3 { font-family: 'Manrope', sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 0; line-height: 1.3; }
+.price { margin-top: auto; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 19px; }
+.card-body .btn { display: block; margin-top: 6px; }
+
+/* Tugmalar */
+button, .btn {
+    display: inline-block;
+    padding: 11px 16px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--firuza);
+    color: #fff;
+    font: 700 14px 'Manrope', sans-serif;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background .15s;
+}
+button:hover, .btn:hover { background: var(--firuza-dark); color: #fff; }
+.btn-danger { background: var(--anor); }
+.btn-danger:hover { background: #9e1d2f; }
+
+/* Formalar */
+form {
+    max-width: 420px;
+    margin: 28px auto;
+    padding: 24px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+form h2 { margin-bottom: 14px; }
+form label { display: block; margin-top: 12px; font-size: 14px; font-weight: 700; }
+form input, form select, form textarea {
+    width: 100%;
+    margin-top: 4px;
+    padding: 10px 12px;
+    border: 1px solid #b9c6cc;
+    border-radius: 6px;
+    background: #fff;
+    font: 400 16px 'Manrope', sans-serif;
+    color: var(--ink);
+}
+form button { width: 100%; margin-top: 18px; }
+.error { margin-top: 10px; font-size: 14px; color: var(--anor); }
+
+/* Jadvallar (savat, buyurtmalar) */
+table { width: 100%; margin-top: 16px; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); }
+th { padding: 12px; background: var(--ink); color: #fff; font-size: 14px; text-align: left; }
+td { padding: 12px; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: middle; }
+.total-row { font-weight: 800; font-size: 16px; }
+
+footer { padding: 28px 16px; text-align: center; font-size: 13px; color: var(--muted); }
+
+/* Telefon */
+@media (max-width: 640px) {
+    form { margin-left: 16px; margin-right: 16px; }
+    table { display: block; overflow-x: auto; white-space: nowrap; }
+}
+
+/* Planshet va kompyuter */
+@media (min-width: 640px) {
+    nav { padding: 14px 32px; }
+    .hero { padding: 64px 32px; }
+    .container { padding: 28px 32px; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+}

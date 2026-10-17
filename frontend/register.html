@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ro'yxatdan o'tish</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav>
+    <a href="index.html" class="logo">Do'konim</a>
+</nav>
+
+<form id="register-form">
+    <h2>Ro'yxatdan o'tish</h2>
+    <label>To'liq ism</label>
+    <input type="text" id="full_name" required>
+    <label>Email</label>
+    <input type="email" id="email" required>
+    <label>Parol</label>
+    <input type="password" id="password" required minlength="6">
+    <button type="submit">Ro'yxatdan o'tish</button>
+    <p class="error" id="error"></p>
+    <p style="margin-top:14px; font-size:14px;">Akkauntingiz bormi? <a href="login.html">Kirish</a></p>
+</form>
+
+<script src="js/api.js"></script>
+<script>
+document.getElementById('register-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const full_name = document.getElementById('full_name').value;
+    const email = document.getElementById('email').value;
+    const password = document.getElementById('password').value;
+    try {
+        const data = await apiFetch('/auth/register', { method: 'POST', body: { full_name, email, password } });
+        saveSession(data.token, data.user);
+        window.location.href = 'index.html';
+    } catch (err) {
+        document.getElementById('error').textContent = err.message;
+    }
+});
+</script>
+</body>
+</html>

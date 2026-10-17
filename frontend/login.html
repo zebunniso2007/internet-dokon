@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kirish</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav>
+    <a href="index.html" class="logo">Do'konim</a>
+</nav>
+
+<form id="login-form">
+    <h2>Tizimga kirish</h2>
+    <label>Email</label>
+    <input type="email" id="email" required>
+    <label>Parol</label>
+    <input type="password" id="password" required>
+    <button type="submit">Kirish</button>
+    <p class="error" id="error"></p>
+    <p style="margin-top:14px; font-size:14px;">Akkauntingiz yo'qmi? <a href="register.html">Ro'yxatdan o'tish</a></p>
+</form>
+
+<script src="js/api.js"></script>
+<script>
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('email').value;
+    const password = document.getElementById('password').value;
+    try {
+        const data = await apiFetch('/auth/login', { method: 'POST', body: { email, password } });
+        saveSession(data.token, data.user);
+        window.location.href = 'index.html';
+    } catch (err) {
+        document.getElementById('error').textContent = err.message;
+    }
+});
+</script>
+</body>
+</html>

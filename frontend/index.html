@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Do'konim</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav>
+    <a href="index.html" class="logo">Do'konim</a>
+    <div class="links">
+        <a href="cart.html">Savat (<span id="cart-count">0</span>)</a>
+        <div id="nav-auth"></div>
+    </div>
+</nav>
+
+<section class="hero">
+    <div class="hero-inner">
+        <h1>Kiyim va oziq-ovqat bir joyda</h1>
+        <p>Sotuvchilarning mahsulotlarini ko'ring, savatga soling va buyurtma bering.</p>
+        <input type="text" id="search-input" placeholder="Mahsulot nomi bo'yicha qidiring" aria-label="Mahsulot qidirish">
+    </div>
+</section>
+
+<div class="container">
+    <h2>Mahsulotlar</h2>
+    <div class="filters">
+        <select id="category-filter" aria-label="Kategoriya">
+            <option value="">Barcha kategoriyalar</option>
+        </select>
+    </div>
+    <div class="grid" id="product-grid">
+        <p>Yuklanmoqda...</p>
+    </div>
+</div>
+
+<footer>Internet do'kon tizimi — o'quv loyihasi</footer>
+
+<script src="js/api.js"></script>
+<script src="js/index.js"></script>
+</body>
+</html>
