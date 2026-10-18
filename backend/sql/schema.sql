@@ -12,7 +12,7 @@ CREATE TABLE users (
     full_name     VARCHAR(150) NOT NULL,
     email         VARCHAR(150) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
-    role          ENUM('customer', 'admin') DEFAULT 'customer',
+    role          ENUM('customer', 'seller', 'admin') DEFAULT 'customer',
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -28,9 +28,11 @@ CREATE TABLE products (
     price       DECIMAL(10,2) NOT NULL,
     stock_qty   INT DEFAULT 0,
     category_id INT,
+    seller_id   INT,
     image_url   VARCHAR(500),
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (category_id) REFERENCES categories(id)
+    FOREIGN KEY (category_id) REFERENCES categories(id),
+    FOREIGN KEY (seller_id) REFERENCES users(id)
 );
 
 CREATE TABLE cart_items (
