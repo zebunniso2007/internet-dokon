@@ -1,44 +1,161 @@
 <!DOCTYPE html>
-<html lang="uz">
+<html lang="uz" data-season="bahor">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Do'konim</title>
-<link rel="stylesheet" href="css/style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Do'konim — Registon</title>
+    <link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 
+<div class="top-announcement">
+    Yetkazib berish bepul — 24 soat ichida!
+</div>
+
 <nav>
     <a href="index.html" class="logo">Do'konim</a>
-    <div class="links">
-        <a href="cart.html">Savat (<span id="cart-count">0</span>)</a>
-        <div id="nav-auth"></div>
+    <div class="nav-search">
+        <input type="text" id="search-input" class="search-input" placeholder="Mahsulot qidirish..." aria-label="Mahsulot qidirish">
+    </div>
+    <div class="nav-right">
+        <a href="cart.html" class="nav-icon" title="Savat" aria-label="Savat">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+            <span id="cart-count">0</span>
+        </a>
+        <div id="nav-auth">
+            <!-- Dinamik yuklanadi -->
+        </div>
     </div>
 </nav>
 
-<section class="hero">
-    <div class="hero-inner">
-        <h1>Kiyim va oziq-ovqat bir joyda</h1>
-        <p>Sotuvchilarning mahsulotlarini ko'ring, savatga soling va buyurtma bering.</p>
-        <input type="text" id="search-input" placeholder="Mahsulot nomi bo'yicha qidiring" aria-label="Mahsulot qidirish">
-    </div>
-</section>
+<main>
+    <section class="bento-grid">
+        <div class="banner" id="main-banner">
+            <h1>Kiyim va oziq-ovqat bir joyda</h1>
+            <p>Sotuvchilarning mahsulotlarini ko'ring, savatga soling va buyurtma bering.</p>
+            <div class="banner-shapes" id="banner-shapes"></div>
+        </div>
 
-<div class="container">
-    <h2>Mahsulotlar</h2>
-    <div class="filters">
-        <select id="category-filter" aria-label="Kategoriya">
-            <option value="">Barcha kategoriyalar</option>
-        </select>
+        <div class="trust-band">
+            <div class="trust-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+            </div>
+            <div>
+                <strong>Kiyim-kechak</strong>
+                <p style="font-size: 11px; opacity: 0.8;">Sifatli tanlov</p>
+            </div>
+        </div>
+
+        <div class="trust-band">
+            <div class="trust-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+            </div>
+            <div>
+                <strong>Sotuvchilar</strong>
+                <p style="font-size: 11px; opacity: 0.8;">Ishonchli hamkorlar</p>
+            </div>
+        </div>
+
+        <div class="trust-band" style="grid-column: span 2;">
+            <div class="trust-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+            </div>
+            <div>
+                <strong>Oson qaytarish</strong>
+                <p style="font-size: 11px; opacity: 0.8;">Xaridni bekor qilish imkoniyati</p>
+            </div>
+        </div>
+    </section>
+
+    <div class="star-divider">
+        <span>✦</span><span>✦</span><span>✦</span><span>✦</span><span>✦</span>
     </div>
-    <div class="grid" id="product-grid">
-        <p>Yuklanmoqda...</p>
+
+    <div class="categories-scroll" id="category-filter-container">
+        <!-- Kategoriyalar dinamik yuklanadi (API dan) -->
+        <div class="category-circle" onclick="filterByCategory('')">
+            <div class="category-img">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+            </div>
+            <span class="category-name">Barchasi</span>
+        </div>
     </div>
+
+    <div class="product-grid" id="product-grid">
+        <!-- Mahsulotlar yuklanmoqda... -->
+    </div>
+</main>
+
+<div class="bottom-nav">
+    <a href="index.html" class="bottom-nav-item active">
+        <div class="icon-bg">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+        </div>
+        <span>Asosiy</span>
+    </a>
+    <a href="cart.html" class="bottom-nav-item">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+        <span>Savat</span>
+    </a>
+    <a href="#" id="bottom-profile-link" class="bottom-nav-item">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+        <span>Profil</span>
+    </a>
 </div>
 
-<footer>Internet do'kon tizimi — o'quv loyihasi</footer>
+<footer>
+    <p>&copy; 2026 Internet do'kon. Barcha huquqlar himoyalangan.</p>
+    <div class="star-divider"><span>✦</span></div>
+</footer>
 
+<!-- Filtrlash uchun yashirin select (mavjud js ishlashi uchun) -->
+<select id="category-filter" style="display: none;">
+    <option value="">Barchasi</option>
+</select>
+
+<script src="js/season.js"></script>
 <script src="js/api.js"></script>
 <script src="js/index.js"></script>
+
+<script>
+    // Banner animatsiyasi
+    const shapesContainer = document.getElementById('banner-shapes');
+    const season = document.documentElement.getAttribute('data-season');
+    const shapes = {
+        bahor: '🌸',
+        yoz: '✨',
+        kuz: '🍂',
+        qish: '❄️'
+    };
+
+    for (let i = 0; i < 14; i++) {
+        const shape = document.createElement('div');
+        shape.className = 'falling-shape';
+        shape.innerText = shapes[season] || '✨';
+        shape.style.left = Math.random() * 100 + '%';
+        shape.style.animationDuration = (Math.random() * 3 + 2) + 's';
+        shape.style.animationDelay = Math.random() * 2 + 's';
+        shape.style.fontSize = (Math.random() * 10 + 10) + 'px';
+        shapesContainer.appendChild(shape);
+    }
+
+    // Profil linkini sozlash
+    const profileLink = document.getElementById('bottom-profile-link');
+    const user = JSON.parse(localStorage.getItem('user'));
+    profileLink.href = user ? 'orders.html' : 'login.html';
+
+    // Kategoriya bosilganda filtrlash funksiyasi
+    function filterByCategory(id) {
+        const select = document.getElementById('category-filter');
+        select.value = id;
+        select.dispatchEvent(new Event('change'));
+
+        // UI vizual aktivlik
+        document.querySelectorAll('.category-circle').forEach(el => {
+            el.querySelector('.category-img').style.borderColor = 'transparent';
+        });
+        event.currentTarget.querySelector('.category-img').style.borderColor = 'var(--gold)';
+    }
+</script>
 </body>
 </html>

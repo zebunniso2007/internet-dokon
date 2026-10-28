@@ -8,11 +8,13 @@ function renderGrid(products) {
     }
     grid.innerHTML = products.map(p => `
         <div class="card">
-            <img src="${p.image_url || 'https://via.placeholder.com/220x160?text=Rasm'}" alt="${p.name}">
-            <div class="card-body">
-                <h3>${p.name}</h3>
-                <div class="price">${Number(p.price).toLocaleString()} so'm</div>
-                <a class="btn" href="product.html?id=${p.id}">Ko'rish</a>
+            <div class="card-img-wrapper">
+                <img src="${p.image_url || 'https://via.placeholder.com/220x220?text=Rasm'}" alt="${p.name}" loading="lazy">
+            </div>
+            <div class="card-content">
+                <h3 class="card-title">${p.name}</h3>
+                <div class="card-price">${Number(p.price).toLocaleString()} so'm</div>
+                <a class="btn" href="product.html?id=${p.id}" style="display: block; margin-top: 10px; text-align: center; text-decoration: none;">Ko'rish</a>
             </div>
         </div>
     `).join('');
@@ -20,13 +22,35 @@ function renderGrid(products) {
 
 async function loadCategories() {
     const select = document.getElementById('category-filter');
+    const container = document.getElementById('category-filter-container');
     try {
         const categories = await apiFetch('/categories');
         categories.forEach(c => {
+            // Select ga qo'shish (mavjud mantiq uchun)
             const opt = document.createElement('option');
             opt.value = c.id;
             opt.textContent = c.name;
             select.appendChild(opt);
+
+            // Vizual doiralarga qo'shish
+            const circle = document.createElement('div');
+            circle.className = 'category-circle';
+            circle.onclick = (e) => {
+                const select = document.getElementById('category-filter');
+                select.value = c.id;
+                select.dispatchEvent(new Event('change'));
+
+                document.querySelectorAll('.category-circle .category-img').forEach(img => img.style.borderColor = 'transparent');
+                circle.querySelector('.category-img').style.borderColor = 'var(--gold)';
+            };
+
+            circle.innerHTML = `
+                <div class="category-img">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+                </div>
+                <span class="category-name">${c.name}</span>
+            `;
+            container.appendChild(circle);
         });
     } catch (e) { console.error(e); }
 

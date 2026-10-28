@@ -33,6 +33,13 @@ async function apiFetch(path, { method = 'GET', body } = {}) {
         body: body ? JSON.stringify(body) : undefined
     });
 
+    if (res.status === 401) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        window.location.href = 'login.html';
+        return;
+    }
+
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
         throw new Error(data.message || 'Xatolik yuz berdi');
@@ -73,20 +80,35 @@ function renderNavAuth() {
     if (user) {
         let roleLink = '';
         if (user.role === 'admin') {
-            roleLink = '<a href="admin.html">Admin</a> <a href="seller.html">Mahsulotlarim</a>';
+            roleLink = `
+                <a href="admin.html" class="nav-icon" title="Admin paneli" aria-label="Admin paneli">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+                </a>
+                <a href="seller.html" class="nav-icon" title="Mahsulotlarim" aria-label="Mahsulotlarim">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                </a>`;
         } else if (user.role === 'seller') {
-            roleLink = '<a href="seller.html">Mahsulotlarim</a>';
+            roleLink = `
+                <a href="seller.html" class="nav-icon" title="Mahsulotlarim" aria-label="Mahsulotlarim">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                </a>`;
         } else {
-            roleLink = '<a href="#" onclick="becomeSeller()">Sotuvchi bo\'lish</a>';
+            roleLink = `
+                <a href="#" onclick="becomeSeller()" class="nav-icon" title="Sotuvchi bo'lish" aria-label="Sotuvchi bo'lish">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" y1="8" x2="19" y2="14"></line><line x1="16" y1="11" x2="22" y2="11"></line></svg>
+                </a>`;
         }
         el.innerHTML = `
-            <span>${user.full_name}</span>
             ${roleLink}
-            <a href="orders.html">Buyurtmalarim</a>
-            <a href="#" onclick="logout()">Chiqish</a>
+            <a href="orders.html" class="nav-icon" title="Buyurtmalarim" aria-label="Buyurtmalarim">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+            </a>
+            <a href="#" onclick="logout()" class="nav-icon" title="Chiqish" aria-label="Chiqish">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+            </a>
         `;
     } else {
-        el.innerHTML = `<a href="login.html">Kirish</a>`;
+        el.innerHTML = `<a href="login.html" class="nav-icon" title="Kirish" aria-label="Kirish"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg></a>`;
     }
 }
 

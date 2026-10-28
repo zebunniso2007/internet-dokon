@@ -1,26 +1,61 @@
 <!DOCTYPE html>
-<html lang="uz">
+<html lang="uz" data-season="bahor">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Buyurtmalarim</title>
-<link rel="stylesheet" href="css/style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Buyurtmalarim — Do'konim</title>
+    <link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 
 <nav>
     <a href="index.html" class="logo">Do'konim</a>
-    <div class="links">
-        <a href="cart.html">Savat (<span id="cart-count">0</span>)</a>
+    <div class="nav-search" style="visibility: hidden;">
+        <input type="text" class="search-input" placeholder="Mahsulot qidirish...">
+    </div>
+    <div class="nav-right">
+        <a href="cart.html" class="nav-icon" title="Savat" aria-label="Savat">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+            <span id="cart-count">0</span>
+        </a>
         <div id="nav-auth"></div>
     </div>
 </nav>
 
-<div class="container">
+<main class="container" style="min-height: 60vh; padding-top: 20px;">
     <h1>Mening buyurtmalarim</h1>
     <div id="orders-box"><p>Yuklanmoqda...</p></div>
+</main>
+
+<div class="bottom-nav">
+    <a href="index.html" class="bottom-nav-item">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+        <span>Asosiy</span>
+    </a>
+    <a href="cart.html" class="bottom-nav-item">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+        <span>Savat</span>
+    </a>
+    <a href="#" id="bottom-profile-link" class="bottom-nav-item active">
+        <div class="icon-bg">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+        </div>
+        <span>Profil</span>
+    </a>
 </div>
 
+<footer>
+    <p>&copy; 2026 Internet do'kon. Barcha huquqlar himoyalangan.</p>
+    <div class="star-divider"><span>✦</span></div>
+</footer>
+
+<script src="js/season.js"></script>
 <script src="js/api.js"></script>
 <script src="js/orders.js"></script>
+<script>
+    const profileLink = document.getElementById('bottom-profile-link');
+    const user = JSON.parse(localStorage.getItem('user'));
+    profileLink.href = user ? 'orders.html' : 'login.html';
+</script>
 </body>
 </html>
