@@ -10,6 +10,17 @@ function generateToken(user) {
     );
 }
 
+// Brauzerga yuboriladigan foydalanuvchi ma'lumoti (parolsiz)
+function publicUser(u) {
+    return {
+        id: u.id,
+        full_name: u.full_name,
+        email: u.email,
+        role: u.role,
+        seller_status: u.seller_status || 'none'
+    };
+}
+
 // POST /api/auth/register
 async function register(req, res, next) {
     try {
@@ -29,9 +40,8 @@ async function register(req, res, next) {
             [full_name, email, hash]
         );
 
-        const newUser = { id: result.insertId, role: 'customer' };
-        const token = generateToken(newUser);
-        res.status(201).json({ token, user: { id: newUser.id, full_name, email, role: 'customer' } });
+        const newUser = { id: result.insertId, full_name, email, role: 'customer', seller_status: 'none' };
+        res.status(201).json({ token: generateToken(newUser), user: publicUser(newUser) });
     } catch (err) {
         next(err);
     }
@@ -42,7 +52,7 @@ async function login(req, res, next) {
     try {
         const { email, password } = req.body;
         const rows = await execute(
-            'SELECT id, full_name, email, password_hash, role FROM users WHERE email = ?',
+            'SELECT id, full_name, email, password_hash, role, seller_status FROM users WHERE email = ?',
             [email]
         );
         const user = rows[0];
@@ -53,31 +63,92 @@ async function login(req, res, next) {
         if (!match) {
             return res.status(401).json({ message: 'Email yoki parol noto\'g\'ri' });
         }
-        const token = generateToken(user);
-        res.json({
-            token,
-            user: { id: user.id, full_name: user.full_name, email: user.email, role: user.role }
-        });
+        res.json({ token: generateToken(user), user: publicUser(user) });
     } catch (err) {
         next(err);
     }
 }
 
-// PUT /api/auth/become-seller
+// GET /api/auth/me - bazadagi eng yangi rol va holat bilan yangi token
+// (admin ariza tasdiqlagach, foydalanuvchi qayta login qilmasdan sotuvchi bo'ladi)
+async function me(req, res, next) {
+    try {
+        const rows = await execute(
+            'SELECT id, full_name, email, role, seller_status FROM users WHERE id = ?',
+            [req.user.id]
+        );
+        if (rows.length === 0) {
+            return res.status(404).json({ message: 'Foydalanuvchi topilmadi' });
+        }
+        res.json({ token: generateToken(rows[0]), user: publicUser(rows[0]) });
+    } catch (err) {
+        next(err);
+    }
+}
+
+// PUT /api/auth/become-seller - sotuvchilikka ariza (rol O'ZGARMAYDI, admin tasdiqlashi kerak)
 async function becomeSeller(req, res, next) {
     try {
-        await execute("UPDATE users SET role = 'seller' WHERE id = ?", [req.user.id]);
-        const rows = await execute('SELECT id, full_name, email, role FROM users WHERE id = ?', [req.user.id]);
+        const rows = await execute(
+            'SELECT id, full_name, email, role, seller_status FROM users WHERE id = ?',
+            [req.user.id]
+        );
         const user = rows[0];
-        const token = generateToken(user);
+        if (!user) {
+            return res.status(404).json({ message: 'Foydalanuvchi topilmadi' });
+        }
+        if (user.role !== 'customer') {
+            return res.status(400).json({ message: 'Siz allaqachon sotuvchi yoki adminsiz' });
+        }
+        if (user.seller_status === 'pending') {
+            return res.status(400).json({ message: 'Arizangiz yuborilgan va ko\'rib chiqilmoqda' });
+        }
+        if (user.seller_status === 'rejected') {
+            return res.status(400).json({ message: 'Arizangiz rad etilgan. Admin bilan bog\'laning' });
+        }
+        await execute("UPDATE users SET seller_status = 'pending' WHERE id = ?", [user.id]);
+        user.seller_status = 'pending';
         res.json({
-            message: 'Siz endi sotuvchisiz!',
-            token,
-            user: { id: user.id, full_name: user.full_name, email: user.email, role: user.role }
+            message: 'Ariza yuborildi. Admin tasdiqlagach mahsulot qo\'sha olasiz.',
+            user: publicUser(user)
         });
     } catch (err) {
         next(err);
     }
 }
 
-module.exports = { register, login, becomeSeller };
+// GET /api/auth/seller-requests (faqat admin)
+async function listSellerRequests(req, res, next) {
+    try {
+        const rows = await execute(
+            "SELECT id, full_name, email, created_at FROM users WHERE seller_status = 'pending' ORDER BY created_at"
+        );
+        res.json(rows);
+    } catch (err) {
+        next(err);
+    }
+}
+
+// PUT /api/auth/seller-requests/:id/approve va /reject (faqat admin)
+function decideSeller(approve) {
+    return async (req, res, next) => {
+        try {
+            const sql = approve
+                ? "UPDATE users SET role = 'seller', seller_status = 'approved' WHERE id = ? AND role = 'customer' AND seller_status = 'pending'"
+                : "UPDATE users SET seller_status = 'rejected' WHERE id = ? AND role = 'customer' AND seller_status = 'pending'";
+            const result = await execute(sql, [req.params.id]);
+            if (result.affectedRows === 0) {
+                return res.status(404).json({ message: 'Ariza topilmadi yoki allaqachon ko\'rib chiqilgan' });
+            }
+            res.json({ message: approve ? 'Sotuvchi tasdiqlandi' : 'Ariza rad etildi' });
+        } catch (err) {
+            next(err);
+        }
+    };
+}
+
+module.exports = {
+    register, login, me, becomeSeller, listSellerRequests,
+    approveSeller: decideSeller(true),
+    rejectSeller: decideSeller(false)
+};

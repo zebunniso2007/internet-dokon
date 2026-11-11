@@ -365,7 +365,8 @@ footer { padding: 28px 16px 96px; text-align: center; font-size: 14px; color: va
 
 /* ===== Telefon (kichik ekran) ===== */
 @media (max-width: 640px) {
-    table { display: block; overflow-x: auto; white-space: nowrap; }
+    table { display: block; overflow-x: auto; }
+    th, td { padding: 10px 8px; }
     form { margin-left: 16px; margin-right: 16px; }
 }
 

@@ -14,17 +14,16 @@ async function loadCart() {
         const total = items.reduce((sum, i) => sum + Number(i.subtotal), 0);
         box.innerHTML = `
             <table>
-                <tr><th>Mahsulot</th><th>Narx</th><th>Soni</th><th>Jami</th><th></th></tr>
+                <tr><th>Mahsulot</th><th>Narx</th><th>Soni</th><th>Jami</th></tr>
                 ${items.map(i => `
                     <tr>
-                        <td>${i.name}</td>
+                        <td>${escapeHtml(i.name)}<br><button class="btn-danger" onclick="removeItem(${i.id})" style="margin-top:6px;">O'chirish</button></td>
                         <td>${Number(i.price).toLocaleString()} so'm</td>
                         <td>${i.quantity}</td>
                         <td>${Number(i.subtotal).toLocaleString()} so'm</td>
-                        <td><button class="btn-danger" onclick="removeItem(${i.id})">O'chirish</button></td>
                     </tr>
                 `).join('')}
-                <tr class="total-row"><td colspan="3">Umumiy summa</td><td colspan="2">${total.toLocaleString()} so'm</td></tr>
+                <tr class="total-row"><td colspan="3">Umumiy summa</td><td>${total.toLocaleString()} so'm</td></tr>
             </table>
             <br>
             <button onclick="checkout()">Buyurtma berish</button>

@@ -1,7 +1,6 @@
 -- ============================================
 -- Internet do'kon tizimi - MySQL jadvallari
--- Avval bazani yarating: CREATE DATABASE internet_dokon;
--- So'ng: USE internet_dokon; va shu faylni ishga tushiring
+-- Yangi baza yaratish uchun: sudo mysql < sql/schema.sql
 -- ============================================
 
 CREATE DATABASE IF NOT EXISTS internet_dokon;
@@ -13,6 +12,7 @@ CREATE TABLE users (
     email         VARCHAR(150) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     role          ENUM('customer', 'seller', 'admin') DEFAULT 'customer',
+    seller_status ENUM('none', 'pending', 'approved', 'rejected') NOT NULL DEFAULT 'none',
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 

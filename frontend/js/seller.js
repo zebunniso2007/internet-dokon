@@ -55,7 +55,7 @@ async function loadMyProducts() {
                 <tr><th>Nomi</th><th>Narxi</th><th>Omborda</th><th></th></tr>
                 ${products.map(p => `
                     <tr>
-                        <td>${p.name}</td>
+                        <td>${escapeHtml(p.name)}</td>
                         <td>${Number(p.price).toLocaleString()} so'm</td>
                         <td>${p.stock_qty}</td>
                         <td><button class="btn-danger" onclick="deleteProduct(${p.id})">O'chirish</button></td>

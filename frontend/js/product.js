@@ -7,10 +7,10 @@ async function loadProduct() {
         const p = await apiFetch(`/products/${productId}`);
         box.innerHTML = `
             <div class="product-detail">
-                <img class="product-detail-img" src="${p.image_url || 'https://via.placeholder.com/400x400?text=Rasm'}" alt="${p.name}">
+                <img class="product-detail-img" src="${escapeHtml(p.image_url || 'https://via.placeholder.com/400x400?text=Rasm')}" alt="${escapeHtml(p.name)}">
                 <div class="product-detail-info">
-                    <h1>${p.name}</h1>
-                    <p class="product-desc">${p.description || ''}</p>
+                    <h1>${escapeHtml(p.name)}</h1>
+                    <p class="product-desc">${escapeHtml(p.description)}</p>
                     <div class="product-price">${Number(p.price).toLocaleString()} so'm</div>
                     <p class="product-stock">Omborda: ${p.stock_qty} dona</p>
                     <div class="qty-row">

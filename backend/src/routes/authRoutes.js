@@ -1,9 +1,18 @@
 const router = require('express').Router();
-const { register, login, becomeSeller } = require('../controllers/authController');
-const { requireAuth } = require('../middleware/auth');
+const {
+    register, login, me, becomeSeller,
+    listSellerRequests, approveSeller, rejectSeller
+} = require('../controllers/authController');
+const { requireAuth, requireAdmin } = require('../middleware/auth');
 
 router.post('/register', register);
 router.post('/login', login);
+router.get('/me', requireAuth, me);
 router.put('/become-seller', requireAuth, becomeSeller);
+
+// Sotuvchi arizalarini faqat admin ko'radi va hal qiladi
+router.get('/seller-requests', requireAuth, requireAdmin, listSellerRequests);
+router.put('/seller-requests/:id/approve', requireAuth, requireAdmin, approveSeller);
+router.put('/seller-requests/:id/reject', requireAuth, requireAdmin, rejectSeller);
 
 module.exports = router;

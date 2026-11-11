@@ -61,16 +61,35 @@ async function updateCartCount() {
     }
 }
 
-// Sotuvchi bo'lish funksiyasi
+// HTML ga qo'yiladigan matnni xavfsiz qilish (begona kod kiritishdan himoya)
+function escapeHtml(v) {
+    return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// Sotuvchi bo'lish: ariza yuboriladi, admin tasdiqlashi kerak
 async function becomeSeller() {
-    if (!confirm("Sotuvchi bo'lishni xohlaysizmi? Shundan keyin mahsulot qo'sha olasiz.")) return;
+    if (!confirm("Sotuvchi bo'lish uchun ariza yuborasizmi? Admin tasdiqlagach mahsulot qo'sha olasiz.")) return;
     try {
         const data = await apiFetch('/auth/become-seller', { method: 'PUT' });
-        saveSession(data.token, data.user);
-        window.location.href = 'seller.html';
+        saveSession(getToken(), data.user);
+        renderNavAuth();
+        alert(data.message);
     } catch (e) {
         alert(e.message);
     }
+}
+
+// Ariza kutayotgan foydalanuvchi uchun: admin tasdiqlagan bo'lsa, rol yangilanadi
+async function refreshSession() {
+    const u = getUser();
+    if (!u || u.role !== 'customer' || u.seller_status !== 'pending') return;
+    try {
+        const data = await apiFetch('/auth/me');
+        if (data && data.user) {
+            saveSession(data.token, data.user);
+            renderNavAuth();
+        }
+    } catch (e) { /* jim */ }
 }
 
 function renderNavAuth() {
@@ -91,6 +110,14 @@ function renderNavAuth() {
             roleLink = `
                 <a href="seller.html" class="nav-icon" title="Mahsulotlarim" aria-label="Mahsulotlarim">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
+                </a>`;
+        } else if (user.seller_status === 'pending' || user.seller_status === 'rejected') {
+            const stText = user.seller_status === 'pending'
+                ? "Sotuvchilik arizangiz ko'rib chiqilmoqda"
+                : "Arizangiz rad etildi. Admin bilan bog'laning";
+            roleLink = `
+                <a href="#" onclick="alert(this.title); return false;" class="nav-icon" title="${stText}" aria-label="${stText}">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                 </a>`;
         } else {
             roleLink = `
@@ -146,4 +173,5 @@ document.addEventListener('DOMContentLoaded', () => {
     renderNavAuth();
     updateCartCount();
     setupBottomNav();
+    refreshSession();
 });

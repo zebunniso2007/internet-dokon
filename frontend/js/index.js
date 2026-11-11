@@ -9,10 +9,10 @@ function renderGrid(products) {
     grid.innerHTML = products.map(p => `
         <div class="card">
             <div class="card-img-wrapper">
-                <img src="${p.image_url || 'https://via.placeholder.com/220x220?text=Rasm'}" alt="${p.name}" loading="lazy">
+                <img src="${escapeHtml(p.image_url || 'https://via.placeholder.com/220x220?text=Rasm')}" alt="${escapeHtml(p.name)}" loading="lazy">
             </div>
             <div class="card-content">
-                <h3 class="card-title">${p.name}</h3>
+                <h3 class="card-title">${escapeHtml(p.name)}</h3>
                 <div class="card-price">${Number(p.price).toLocaleString()} so'm</div>
                 <a class="btn" href="product.html?id=${p.id}" style="display: block; margin-top: 10px;">Ko'rish</a>
             </div>
@@ -47,7 +47,7 @@ async function loadCategories() {
                 <div class="category-img">
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
                 </div>
-                <span class="category-name">${c.name}</span>
+                <span class="category-name">${escapeHtml(c.name)}</span>
             `;
             container.appendChild(circle);
         });

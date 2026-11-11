@@ -61,7 +61,7 @@ async function loadAllOrders() {
                 ${orders.map(o => `
                     <tr>
                         <td>${o.id}</td>
-                        <td>${o.full_name}<br><small>${o.email}</small></td>
+                        <td>${escapeHtml(o.full_name)}<br><small>${escapeHtml(o.email)}</small></td>
                         <td>${Number(o.total_price).toLocaleString()} so'm</td>
                         <td>
                             <select onchange="changeStatus(${o.id}, this.value)">
@@ -81,4 +81,46 @@ async function changeStatus(orderId, status) {
     await apiFetch(`/orders/${orderId}/status`, { method: 'PUT', body: { status } });
 }
 
+// ---- Sotuvchi arizalari ----
+async function loadSellerRequests() {
+    const box = document.getElementById('seller-requests-box');
+    try {
+        const list = await apiFetch('/auth/seller-requests');
+        if (list.length === 0) {
+            box.innerHTML = "<p>Yangi arizalar yo'q.</p>";
+            return;
+        }
+        box.innerHTML = `
+            <table>
+                <tr><th>Ism</th><th>Email</th><th>Sana</th><th></th></tr>
+                ${list.map(r => `
+                    <tr>
+                        <td>${escapeHtml(r.full_name)}</td>
+                        <td>${escapeHtml(r.email)}</td>
+                        <td>${new Date(r.created_at).toLocaleDateString()}</td>
+                        <td>
+                            <button onclick="decideSeller(${r.id}, 'approve')">Tasdiqlash</button>
+                            <button class="btn-danger" onclick="decideSeller(${r.id}, 'reject')">Rad etish</button>
+                        </td>
+                    </tr>
+                `).join('')}
+            </table>
+        `;
+    } catch (e) {
+        box.innerHTML = `<p>Xatolik: ${e.message}</p>`;
+    }
+}
+
+async function decideSeller(id, action) {
+    const text = action === 'approve' ? "Bu foydalanuvchini sotuvchi sifatida tasdiqlaysizmi?" : "Arizani rad etasizmi?";
+    if (!confirm(text)) return;
+    try {
+        await apiFetch(`/auth/seller-requests/${id}/${action}`, { method: 'PUT' });
+        loadSellerRequests();
+    } catch (e) {
+        alert(e.message);
+    }
+}
+
 loadAllOrders();
+loadSellerRequests();
