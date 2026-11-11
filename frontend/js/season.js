@@ -1,11 +1,7 @@
-(function() {
-    const seasons = {
-        bahor: { start: 2, end: 4 }, // Mart, Aprel, May (0-indexed: 2, 3, 4)
-        yoz: { start: 5, end: 7 },   // Iyun, Iyul, Avgust (5, 6, 7)
-        kuz: { start: 8, end: 10 },  // Sentyabr, Oktyabr, Noyabr (8, 9, 10)
-        qish: { start: 11, end: 1 }  // Dekabr, Yanvar, Fevral (11, 0, 1)
-    };
+(function () {
+    const NAMES = { bahor: 'Bahor', yoz: 'Yoz', kuz: 'Kuz', qish: 'Qish' };
 
+    // Oyga qarab faslni aniqlash: mart-may bahor, iyun-avgust yoz, sentyabr-noyabr kuz, dekabr-fevral qish
     function getAutoSeason() {
         const month = new Date().getMonth();
         if (month >= 2 && month <= 4) return 'bahor';
@@ -16,37 +12,53 @@
 
     function setSeason(season) {
         document.documentElement.setAttribute('data-season', season);
-        localStorage.setItem('user-season', season);
+        try { localStorage.setItem('user-season', season); } catch (e) {}
+        document.querySelectorAll('.season-dot').forEach(function (d) {
+            d.classList.toggle('selected', d.getAttribute('data-s') === season);
+        });
+        // Boshqa kodlar (masalan banner shakllari) fasl o'zgarganini bilishi uchun
+        document.dispatchEvent(new CustomEvent('seasonchange', { detail: season }));
     }
 
-    // Initialize
-    const savedSeason = localStorage.getItem('user-season');
-    const initialSeason = savedSeason || getAutoSeason();
-    setSeason(initialSeason);
+    // Sahifa chizilishidan oldin ishlaydi (head ichida), shuning uchun rang "sakramaydi"
+    var saved = null;
+    try { saved = localStorage.getItem('user-season'); } catch (e) {}
+    var initial = NAMES[saved] ? saved : getAutoSeason();
+    document.documentElement.setAttribute('data-season', initial);
 
-    // Create selector UI
     function createSeasonSelector() {
-        const container = document.createElement('div');
-        container.className = 'season-selector';
+        const box = document.createElement('div');
+        box.className = 'season-selector';
 
-        const colors = {
-            bahor: '#C2336B',
-            yoz: '#0B7A8A',
-            kuz: '#A3262F',
-            qish: '#1B3B8B'
-        };
-
-        Object.keys(colors).forEach(s => {
+        const options = document.createElement('div');
+        options.className = 'season-options';
+        Object.keys(NAMES).forEach(function (s) {
             const dot = document.createElement('button');
+            dot.type = 'button';
             dot.className = 'season-dot';
-            dot.style.backgroundColor = colors[s];
-            dot.title = s.charAt(0).toUpperCase() + s.slice(1);
-            dot.onclick = () => setSeason(s);
-            container.appendChild(dot);
+            dot.setAttribute('data-s', s);
+            dot.title = NAMES[s];
+            dot.setAttribute('aria-label', NAMES[s] + ' fasli');
+            dot.onclick = function () { setSeason(s); };
+            options.appendChild(dot);
         });
 
-        document.body.appendChild(container);
+        const toggle = document.createElement('button');
+        toggle.type = 'button';
+        toggle.className = 'season-toggle';
+        toggle.title = 'Fasl rangini tanlash';
+        toggle.setAttribute('aria-label', 'Fasl rangini tanlash');
+        toggle.setAttribute('aria-expanded', 'false');
+        toggle.onclick = function () {
+            const open = box.classList.toggle('open');
+            toggle.setAttribute('aria-expanded', String(open));
+        };
+
+        box.appendChild(options);
+        box.appendChild(toggle);
+        document.body.appendChild(box);
+        setSeason(document.documentElement.getAttribute('data-season'));
     }
 
-    window.addEventListener('DOMContentLoaded', createSeasonSelector);
+    document.addEventListener('DOMContentLoaded', createSeasonSelector);
 })();

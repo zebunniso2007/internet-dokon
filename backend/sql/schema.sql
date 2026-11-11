@@ -28,8 +28,8 @@ CREATE TABLE products (
     price       DECIMAL(10,2) NOT NULL,
     stock_qty   INT DEFAULT 0,
     category_id INT,
-    seller_id   INT,
     image_url   VARCHAR(500),
+    seller_id   INT NULL,
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (category_id) REFERENCES categories(id),
     FOREIGN KEY (seller_id) REFERENCES users(id)

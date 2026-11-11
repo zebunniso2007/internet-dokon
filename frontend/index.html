@@ -4,12 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Do'konim — Registon</title>
-    <link rel="stylesheet" href="css/style.css?v=4">
+    <link rel="stylesheet" href="css/style.css?v=5">
+<script src="js/season.js?v=5"></script>
 </head>
 <body>
 
 <div class="top-announcement">
-    Yetkazib berish bepul — 24 soat ichida!
+    Sotuvchi bo'lishni xohlaysizmi? Ro'yxatdan o'tib, o'z mahsulotlaringizni qo'shing!
 </div>
 
 <nav>
@@ -41,8 +42,8 @@
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
             </div>
             <div>
-                <strong>Kiyim-kechak</strong>
-                <p style="font-size: 11px; opacity: 0.8;">Sifatli tanlov</p>
+                <strong>Kiyim va oziq-ovqat</strong>
+                <p>Bitta savatda</p>
             </div>
         </div>
 
@@ -51,18 +52,18 @@
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
             </div>
             <div>
-                <strong>Sotuvchilar</strong>
-                <p style="font-size: 11px; opacity: 0.8;">Ishonchli hamkorlar</p>
+                <strong>Ko'plab sotuvchilar</strong>
+                <p>Har kim sotuvchi bo'la oladi</p>
             </div>
         </div>
 
-        <div class="trust-band" style="grid-column: span 2;">
+        <div class="trust-band trust-wide">
             <div class="trust-icon">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
             </div>
             <div>
-                <strong>Oson qaytarish</strong>
-                <p style="font-size: 11px; opacity: 0.8;">Xaridni bekor qilish imkoniyati</p>
+                <strong>Oson bekor qilish</strong>
+                <p>Kutilayotgan buyurtmani bekor qilish mumkin</p>
             </div>
         </div>
     </section>
@@ -73,7 +74,7 @@
 
     <div class="categories-scroll" id="category-filter-container">
         <!-- Kategoriyalar dinamik yuklanadi (API dan) -->
-        <div class="category-circle" onclick="filterByCategory('')">
+        <div class="category-circle active" onclick="filterByCategory('', this)">
             <div class="category-img">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
             </div>
@@ -112,49 +113,39 @@
 <select id="category-filter" style="display: none;">
     <option value="">Barchasi</option>
 </select>
-
-<script src="js/season.js"></script>
-<script src="js/api.js"></script>
-<script src="js/index.js"></script>
+<script src="js/api.js?v=5"></script>
+<script src="js/index.js?v=5"></script>
 
 <script>
-    // Banner animatsiyasi
+    // Banner animatsiyasi: shakllar faslga qarab almashadi
     const shapesContainer = document.getElementById('banner-shapes');
-    const season = document.documentElement.getAttribute('data-season');
-    const shapes = {
-        bahor: '🌸',
-        yoz: '✨',
-        kuz: '🍂',
-        qish: '❄️'
-    };
+    const SHAPES = { bahor: '🌸', yoz: '✨', kuz: '🍂', qish: '❄️' };
 
-    for (let i = 0; i < 14; i++) {
-        const shape = document.createElement('div');
-        shape.className = 'falling-shape';
-        shape.innerText = shapes[season] || '✨';
-        shape.style.left = Math.random() * 100 + '%';
-        shape.style.animationDuration = (Math.random() * 3 + 2) + 's';
-        shape.style.animationDelay = Math.random() * 2 + 's';
-        shape.style.fontSize = (Math.random() * 10 + 10) + 'px';
-        shapesContainer.appendChild(shape);
+    function buildShapes() {
+        const season = document.documentElement.getAttribute('data-season');
+        shapesContainer.innerHTML = '';
+        for (let i = 0; i < 14; i++) {
+            const shape = document.createElement('div');
+            shape.className = 'falling-shape';
+            shape.textContent = SHAPES[season] || '✨';
+            shape.setAttribute('aria-hidden', 'true');
+            shape.style.left = Math.random() * 100 + '%';
+            shape.style.animationDuration = (Math.random() * 3 + 3) + 's';
+            shape.style.animationDelay = (Math.random() * 3) + 's';
+            shape.style.fontSize = (Math.random() * 10 + 12) + 'px';
+            shapesContainer.appendChild(shape);
+        }
     }
+    buildShapes();
+    document.addEventListener('seasonchange', buildShapes);
 
-    // Profil linkini sozlash
-    const profileLink = document.getElementById('bottom-profile-link');
-    const user = JSON.parse(localStorage.getItem('user'));
-    profileLink.href = user ? 'orders.html' : 'login.html';
-
-    // Kategoriya bosilganda filtrlash funksiyasi
-    function filterByCategory(id) {
+    // Kategoriya doirasi bosilganda filtrlash
+    function filterByCategory(id, el) {
         const select = document.getElementById('category-filter');
         select.value = id;
         select.dispatchEvent(new Event('change'));
-
-        // UI vizual aktivlik
-        document.querySelectorAll('.category-circle').forEach(el => {
-            el.querySelector('.category-img').style.borderColor = 'transparent';
-        });
-        event.currentTarget.querySelector('.category-img').style.borderColor = 'var(--gold)';
+        document.querySelectorAll('.category-circle').forEach(c => c.classList.remove('active'));
+        el.classList.add('active');
     }
 </script>
 </body>

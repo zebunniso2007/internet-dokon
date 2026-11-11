@@ -112,7 +112,38 @@ function renderNavAuth() {
     }
 }
 
+// Pastki menyu: faol bo'lim va profil havolasi (har sahifada)
+function setupBottomNav() {
+    const nav = document.querySelector('.bottom-nav');
+    if (!nav) return;
+    const page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+    const profile = document.getElementById('bottom-profile-link');
+    if (profile) profile.href = getUser() ? 'orders.html' : 'login.html';
+
+    const map = {
+        'index.html': 'index.html', 'product.html': 'index.html', 'cart.html': 'cart.html',
+        'orders.html': 'profile', 'login.html': 'profile', 'register.html': 'profile',
+        'seller.html': 'profile', 'admin.html': 'profile'
+    };
+    const target = map[page];
+    nav.querySelectorAll('.bottom-nav-item').forEach(item => {
+        const isProfile = item.id === 'bottom-profile-link';
+        const active = target === 'profile' ? isProfile : item.getAttribute('href') === target;
+        item.classList.toggle('active', active);
+        if (active && !item.querySelector('.icon-bg')) {
+            const svg = item.querySelector('svg');
+            if (svg) {
+                const wrap = document.createElement('div');
+                wrap.className = 'icon-bg';
+                item.insertBefore(wrap, svg);
+                wrap.appendChild(svg);
+            }
+        }
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     renderNavAuth();
     updateCartCount();
+    setupBottomNav();
 });

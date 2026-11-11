@@ -14,7 +14,7 @@ function renderGrid(products) {
             <div class="card-content">
                 <h3 class="card-title">${p.name}</h3>
                 <div class="card-price">${Number(p.price).toLocaleString()} so'm</div>
-                <a class="btn" href="product.html?id=${p.id}" style="display: block; margin-top: 10px; text-align: center; text-decoration: none;">Ko'rish</a>
+                <a class="btn" href="product.html?id=${p.id}" style="display: block; margin-top: 10px;">Ko'rish</a>
             </div>
         </div>
     `).join('');
@@ -35,13 +35,12 @@ async function loadCategories() {
             // Vizual doiralarga qo'shish
             const circle = document.createElement('div');
             circle.className = 'category-circle';
-            circle.onclick = (e) => {
+            circle.onclick = () => {
                 const select = document.getElementById('category-filter');
                 select.value = c.id;
                 select.dispatchEvent(new Event('change'));
-
-                document.querySelectorAll('.category-circle .category-img').forEach(img => img.style.borderColor = 'transparent');
-                circle.querySelector('.category-img').style.borderColor = 'var(--gold)';
+                document.querySelectorAll('.category-circle').forEach(el => el.classList.remove('active'));
+                circle.classList.add('active');
             };
 
             circle.innerHTML = `

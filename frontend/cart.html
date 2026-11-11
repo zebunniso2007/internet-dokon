@@ -4,27 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Savat — Do'konim</title>
-    <link rel="stylesheet" href="css/style.css?v=4">
+    <link rel="stylesheet" href="css/style.css?v=5">
+<script src="js/season.js?v=5"></script>
 </head>
 <body>
 
-<div class="top-announcement">
-    Yetkazib berish bepul — 24 soat ichida!
-</div>
-
 <nav>
     <a href="index.html" class="logo">Do'konim</a>
-    <div class="nav-search" style="visibility: hidden;">
-        <input type="text" class="search-input" placeholder="Mahsulot qidirish...">
-    </div>
     <div class="nav-right">
-        <a href="cart.html" class="nav-icon active" title="Savat" aria-label="Savat">
+        <a href="cart.html" class="nav-icon" title="Savat" aria-label="Savat">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
             <span id="cart-count">0</span>
         </a>
-        <div id="nav-auth">
-            <!-- Dinamik yuklanadi -->
-        </div>
+        <div id="nav-auth"></div>
     </div>
 </nav>
 
@@ -55,14 +47,7 @@
     <p>&copy; 2026 Internet do'kon. Barcha huquqlar himoyalangan.</p>
     <div class="star-divider"><span>✦</span></div>
 </footer>
-
-<script src="js/season.js"></script>
-<script src="js/api.js"></script>
-<script src="js/cart.js"></script>
-<script>
-    const profileLink = document.getElementById('bottom-profile-link');
-    const user = JSON.parse(localStorage.getItem('user'));
-    profileLink.href = user ? 'orders.html' : 'login.html';
-</script>
+<script src="js/api.js?v=5"></script>
+<script src="js/cart.js?v=5"></script>
 </body>
 </html>

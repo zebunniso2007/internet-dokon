@@ -6,18 +6,19 @@ async function loadProduct() {
     try {
         const p = await apiFetch(`/products/${productId}`);
         box.innerHTML = `
-            <div style="display:flex; gap:30px; margin-top:20px; flex-wrap:wrap;">
-                <img src="${p.image_url || 'https://via.placeholder.com/300x300?text=Rasm'}"
-                     style="width:300px; height:300px; object-fit:cover; border-radius:10px;">
-                <div>
+            <div class="product-detail">
+                <img class="product-detail-img" src="${p.image_url || 'https://via.placeholder.com/400x400?text=Rasm'}" alt="${p.name}">
+                <div class="product-detail-info">
                     <h1>${p.name}</h1>
-                    <p style="margin:12px 0; color:#555;">${p.description || ''}</p>
-                    <div class="price" style="font-size:22px;">${Number(p.price).toLocaleString()} so'm</div>
-                    <p style="margin:8px 0; color:#777;">Omborda: ${p.stock_qty} dona</p>
-                    <label>Miqdor: <input id="qty" type="number" value="1" min="1" style="width:70px;"></label>
-                    <br><br>
+                    <p class="product-desc">${p.description || ''}</p>
+                    <div class="product-price">${Number(p.price).toLocaleString()} so'm</div>
+                    <p class="product-stock">Omborda: ${p.stock_qty} dona</p>
+                    <div class="qty-row">
+                        <label for="qty">Miqdor</label>
+                        <input id="qty" type="number" value="1" min="1">
+                    </div>
                     <button onclick="addToCart()">Savatga qo'shish</button>
-                    <p id="msg" style="margin-top:10px;"></p>
+                    <p id="msg"></p>
                 </div>
             </div>
         `;
