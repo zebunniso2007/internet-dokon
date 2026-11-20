@@ -303,6 +303,24 @@ td { padding: 12px; border-top: 1px solid rgba(0, 0, 0, .06); font-size: 14px; v
 .qty-row input { width: 84px; margin: 0; }
 #msg { margin-top: 10px; font-weight: 700; }
 
+/* ===== Sotuvchi bo'ling bloki ===== */
+.seller-cta {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin: 8px 16px 24px;
+    padding: 22px;
+    border-radius: 20px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-top: 4px solid var(--gold);
+}
+.seller-cta[hidden] { display: none; }
+.seller-cta h2 { font-size: clamp(20px, 4vw, 26px); margin-bottom: 4px; }
+.seller-cta p { color: var(--muted); }
+.cta-status { display: inline-block; padding: 10px 16px; border-radius: 10px; background: var(--tint); color: var(--brand); font-weight: 700; font-size: 14px; }
+.top-announcement a { color: #fff; text-decoration: underline; }
+
 /* ===== Pastki menyu (telefon) ===== */
 .bottom-nav {
     position: fixed;
@@ -384,6 +402,7 @@ footer { padding: 28px 16px 96px; text-align: center; font-size: 14px; color: va
     .container { padding: 28px 32px 8px; }
     .categories-scroll { padding: 8px 32px 16px; }
     .product-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; padding: 8px 32px 24px; }
+    .seller-cta { flex-direction: row; align-items: center; justify-content: space-between; margin: 8px 32px 32px; }
     .bottom-nav { display: none; }
     .season-selector { bottom: 20px; right: 20px; }
     footer { padding-bottom: 32px; }

@@ -79,3 +79,35 @@ document.getElementById('search-input').addEventListener('input', (e) => {
 
 loadCategories();
 loadProducts();
+
+// ---- "Sotuvchi bo'ling" bloki: foydalanuvchi holatiga qarab o'zgaradi ----
+// Tugma faqat ARIZA yuboradi. Rolni faqat admin o'zgartira oladi (server tekshiradi).
+function renderSellerCta() {
+    const box = document.getElementById('seller-cta');
+    const desc = document.getElementById('seller-cta-desc');
+    const action = document.getElementById('seller-cta-action');
+    if (!box) return;
+    const user = getUser();
+    box.hidden = false;
+
+    if (!user) {
+        desc.textContent = "Mahsulotlaringizni shu sayt orqali soting. Avval ro'yxatdan o'ting, so'ng ariza yuborasiz.";
+        action.innerHTML = '<a class="btn" href="register.html">Ro\'yxatdan o\'tish</a>';
+    } else if (user.role === 'admin') {
+        box.hidden = true;
+    } else if (user.role === 'seller') {
+        desc.textContent = "Siz sotuvchisiz. Mahsulotlaringizni boshqaring.";
+        action.innerHTML = '<a class="btn" href="seller.html">Mahsulotlarim</a>';
+    } else if (user.seller_status === 'pending') {
+        desc.textContent = "Arizangiz yuborilgan, admin ko'rib chiqmoqda.";
+        action.innerHTML = '<span class="cta-status">Ko\'rib chiqilmoqda</span>';
+    } else if (user.seller_status === 'rejected') {
+        desc.textContent = "Arizangiz rad etilgan. Savol bo'lsa, admin bilan bog'laning.";
+        action.innerHTML = '<span class="cta-status">Ariza rad etilgan</span>';
+    } else {
+        desc.textContent = "Ariza yuboring. Admin tasdiqlagach mahsulot qo'sha olasiz.";
+        action.innerHTML = '<button type="button" onclick="becomeSeller()">Ariza yuborish</button>';
+    }
+}
+document.addEventListener('sessionchange', renderSellerCta);
+renderSellerCta();

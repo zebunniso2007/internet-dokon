@@ -13,6 +13,7 @@ function getUser() {
 function saveSession(token, user) {
     localStorage.setItem('token', token);
     localStorage.setItem('user', JSON.stringify(user));
+    document.dispatchEvent(new Event('sessionchange'));
 }
 
 function logout() {
