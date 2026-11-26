@@ -411,3 +411,9 @@ footer { padding: 28px 16px 96px; text-align: center; font-size: 14px; color: va
 @media (prefers-reduced-motion: reduce) {
     * { animation: none !important; transition: none !important; }
 }
+
+/* ===== T7: pagination ===== */
+.sort-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 10px 0; font-size: 14px; }
+.sort-bar select { padding: 8px 12px; font-size: 16px; border: 1px solid var(--border, #c9b79c); border-radius: 12px; background: var(--surface, #FBF5EA); }
+.load-more-wrap { display: flex; justify-content: center; margin: 20px 0; }
+.load-more-wrap .btn[hidden] { display: none; }

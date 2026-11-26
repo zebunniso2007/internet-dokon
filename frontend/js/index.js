@@ -1,12 +1,11 @@
-let currentProducts = [];
+// Sahifalash holati
+const PAGE_LIMIT = 12;
+let currentPage = 1;
+let loadSeq = 0; // eski so'rov javobi yangisini bosib ketmasligi uchun
+let searchTimer = null;
 
-function renderGrid(products) {
-    const grid = document.getElementById('product-grid');
-    if (products.length === 0) {
-        grid.innerHTML = '<p>Mahsulot topilmadi.</p>';
-        return;
-    }
-    grid.innerHTML = products.map(p => `
+function cardHtml(p) {
+    return `
         <div class="card">
             <div class="card-img-wrapper">
                 <img src="${escapeHtml(p.image_url || 'https://via.placeholder.com/220x220?text=Rasm')}" alt="${escapeHtml(p.name)}" loading="lazy">
@@ -17,7 +16,19 @@ function renderGrid(products) {
                 <a class="btn" href="product.html?id=${p.id}" style="display: block; margin-top: 10px;">Ko'rish</a>
             </div>
         </div>
-    `).join('');
+    `;
+}
+
+// Ro'yxatni noldan chizadi (append=false) yoki oxiriga qo'shadi (append=true)
+function renderGrid(products, append = false) {
+    const grid = document.getElementById('product-grid');
+    if (!append && products.length === 0) {
+        grid.innerHTML = '<p>Mahsulot topilmadi.</p>';
+        return;
+    }
+    const html = products.map(cardHtml).join('');
+    if (append) grid.insertAdjacentHTML('beforeend', html);
+    else grid.innerHTML = html;
 }
 
 async function loadCategories() {
@@ -55,27 +66,66 @@ async function loadCategories() {
 
     select.addEventListener('change', () => {
         document.getElementById('search-input').value = '';
-        loadProducts(select.value);
+        loadProducts(false);
     });
 }
 
-async function loadProducts(categoryId = '') {
+// Joriy filtrlardan so'rov manzilini yasaydi
+function buildProductsUrl(page) {
+    const params = new URLSearchParams();
+    const categoryId = document.getElementById('category-filter').value;
+    const term = document.getElementById('search-input').value.trim();
+    const sort = document.getElementById('sort-select').value;
+    if (categoryId) params.set('category_id', categoryId);
+    if (term) params.set('q', term);
+    params.set('sort', sort);
+    params.set('page', page);
+    params.set('limit', PAGE_LIMIT);
+    return `/products?${params.toString()}`;
+}
+
+// append=false: 1-sahifadan boshlaydi; append=true: keyingi sahifani oxiriga qo'shadi
+async function loadProducts(append = false) {
     const grid = document.getElementById('product-grid');
-    grid.innerHTML = '<p>Yuklanmoqda...</p>';
+    const moreBtn = document.getElementById('load-more');
+    const seq = ++loadSeq;
+    const page = append ? currentPage + 1 : 1;
+    if (append) {
+        moreBtn.disabled = true;
+        moreBtn.textContent = 'Yuklanmoqda...';
+    } else {
+        moreBtn.hidden = true;
+        grid.innerHTML = '<p>Yuklanmoqda...</p>';
+    }
     try {
-        const url = categoryId ? `/products?category_id=${categoryId}` : '/products';
-        currentProducts = await apiFetch(url);
-        renderGrid(currentProducts);
+        const data = await apiFetch(buildProductsUrl(page));
+        if (seq !== loadSeq) return;
+        currentPage = data.page;
+        renderGrid(data.items, append);
+        moreBtn.hidden = !data.has_more;
     } catch (e) {
-        grid.innerHTML = `<p>Xatolik: ${e.message}</p>`;
+        if (seq !== loadSeq) return;
+        if (append) {
+            alert('Xatolik: ' + e.message);
+        } else {
+            grid.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
+        }
+    } finally {
+        if (seq === loadSeq) {
+            moreBtn.disabled = false;
+            moreBtn.textContent = 'Yana yuklash';
+        }
     }
 }
 
-document.getElementById('search-input').addEventListener('input', (e) => {
-    const term = e.target.value.toLowerCase().trim();
-    const filtered = currentProducts.filter(p => p.name.toLowerCase().includes(term));
-    renderGrid(filtered);
+// Qidiruv: yozishdan to'xtagach (300 ms) 1-sahifadan qayta yuklanadi
+document.getElementById('search-input').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => loadProducts(false), 300);
 });
+
+document.getElementById('sort-select').addEventListener('change', () => loadProducts(false));
+document.getElementById('load-more').addEventListener('click', () => loadProducts(true));
 
 loadCategories();
 loadProducts();

@@ -1,17 +1,62 @@
 const { execute } = require('../config/db');
 
-// GET /api/products?category_id=1
+// Saralash: ORDER BY ga faqat oq ro'yxatdagi literal qo'yiladi (foydalanuvchi qiymati emas)
+const SORTS = {
+    yangi: 'created_at DESC, id DESC',
+    arzon: 'price ASC, id DESC',
+    qimmat: 'price DESC, id DESC'
+};
+const DEFAULT_LIMIT = 12;
+const MAX_LIMIT = 50;
+
+// Musbat butun son bo'lmasa standart qiymatga qaytadi
+function toPositiveInt(value, fallback) {
+    const n = Number.parseInt(value, 10);
+    return Number.isInteger(n) && n >= 1 ? n : fallback;
+}
+
+// GET /api/products?category_id=1&q=olma&sort=arzon&page=1&limit=12
+// page va limit YO'Q bo'lsa - to'liq massiv (eski sahifalar uchun);
+// page yoki limit bo'lsa - { items, total, page, limit, has_more }
 async function getAll(req, res, next) {
     try {
-        const { category_id } = req.query;
-        let sql = 'SELECT id, name, description, price, stock_qty, category_id, image_url FROM products';
+        const { category_id, q } = req.query;
+        const sortKey = typeof req.query.sort === 'string' && Object.hasOwn(SORTS, req.query.sort)
+            ? req.query.sort : 'yangi';
+        const orderBy = SORTS[sortKey];
+
         const params = [];
+        const conds = [];
         if (category_id) {
-            sql += ' WHERE category_id = ?';
+            conds.push('category_id = ?');
             params.push(category_id);
         }
-        const rows = await execute(sql, params);
-        res.json(rows);
+        if (typeof q === 'string' && q.trim()) {
+            // LIKE belgilarini (% _ \) oddiy matn sifatida qidiramiz
+            const safe = q.trim().replace(/[\\%_]/g, ch => '\\' + ch);
+            conds.push('name LIKE ?');
+            params.push(`%${safe}%`);
+        }
+        const where = conds.length ? ' WHERE ' + conds.join(' AND ') : '';
+        const base = 'SELECT id, name, description, price, stock_qty, category_id, image_url FROM products' + where;
+
+        if (req.query.page === undefined && req.query.limit === undefined) {
+            const rows = await execute(base + ' ORDER BY ' + orderBy, params);
+            return res.json(rows);
+        }
+
+        const page = toPositiveInt(req.query.page, 1);
+        const limit = Math.min(toPositiveInt(req.query.limit, DEFAULT_LIMIT), MAX_LIMIT);
+        const offset = (page - 1) * limit;
+
+        const countRows = await execute('SELECT COUNT(*) AS total FROM products' + where, params);
+        const total = Number(countRows[0].total);
+        // limit va offset tekshirilgan butun sonlar, shuning uchun qator ichiga qo'yish xavfsiz
+        const items = await execute(
+            `${base} ORDER BY ${orderBy} LIMIT ${limit} OFFSET ${offset}`,
+            params
+        );
+        res.json({ items, total, page, limit, has_more: offset + items.length < total });
     } catch (err) {
         next(err);
     }
