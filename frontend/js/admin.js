@@ -78,7 +78,14 @@ async function loadAllOrders() {
 }
 
 async function changeStatus(orderId, status) {
-    await apiFetch(`/orders/${orderId}/status`, { method: 'PUT', body: { status } });
+    try {
+        await apiFetch(`/orders/${orderId}/status`, { method: 'PUT', body: { status } });
+    } catch (e) {
+        // Masalan: bekor qilingan buyurtma holatini o'zgartirib bo'lmaydi
+        alert(e.message);
+    }
+    // Muvaffaqiyatda ham, xatoda ham ro'yxat serverdagi haqiqiy holat bilan yangilanadi
+    await loadAllOrders();
 }
 
 // ---- Sotuvchi arizalari ----

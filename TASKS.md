@@ -93,7 +93,7 @@ Suggested split (adjust together): Developer A takes frontend-heavy tasks (T5, T
 Mark finished tasks with `[x]`. Recommended order: T1, T2, T3, T4, T5, T6, then optional ones.
 
 ### T1. Inventory and quantity validation (critical)
-- [ ] Current bugs: ordering does not reduce `stock_qty`; products with zero stock can be ordered; a negative `quantity` sent to the cart API lowers the order total.
+- [x] Current bugs: ordering does not reduce `stock_qty`; products with zero stock can be ordered; a negative `quantity` sent to the cart API lowers the order total.
 - Backend:
   - `config/db.js`: add and export `withTransaction(fn)` (get connection, `beginTransaction`, run `fn(conn)`, `commit`; on error `rollback`; always `release`).
   - `cartController.addItem`: `quantity` must be an integer >= 1 (else 400). Product must exist (404). (quantity already in cart + new quantity) must not exceed `stock_qty`, else 400 with a message like "Omborda faqat N dona bor, savatingizda M dona". If `stock_qty` is 0: "Bu mahsulot omborda tugagan".
@@ -111,8 +111,8 @@ Mark finished tasks with `[x]`. Recommended order: T1, T2, T3, T4, T5, T6, then 
 - Done when: a customer sees exactly what they bought; a seller sees only lines for their own products.
 
 ### T3. Admin: manage sellers and split the panel into tabs
-- [ ] Backend: `GET /api/auth/sellers` (admin; role `seller` or status `rejected`), `PUT /api/auth/sellers/:id/revoke` (role `customer`, status `none`; products are kept), `PUT /api/auth/sellers/:id/reconsider` (rejected to pending). Admin product list with owner name and delete.
-- [ ] Frontend: `admin.html` as JS tabs: Arizalar, Sotuvchilar, Kategoriyalar, Mahsulotlar, Buyurtmalar. Tabs scroll horizontally on phones. Existing features must keep working.
+- [x] Backend: `GET /api/auth/sellers` (admin; role `seller` or status `rejected`), `PUT /api/auth/sellers/:id/revoke` (role `customer`, status `none`; products are kept), `PUT /api/auth/sellers/:id/reconsider` (rejected to pending). Admin product list with owner name and delete.
+- [x] Frontend: `admin.html` as JS tabs: Arizalar, Sotuvchilar, Kategoriyalar, Mahsulotlar, Buyurtmalar. Tabs scroll horizontally on phones. Existing features must keep working.
 - Done when: no SQL is needed to demote a seller or to reconsider a rejected application.
 
 ### T4. Seller product edit and delete errors
@@ -125,11 +125,11 @@ Mark finished tasks with `[x]`. Recommended order: T1, T2, T3, T4, T5, T6, then 
 - [x] The "Profil" links (navbar and bottom nav) go to `profile.html` instead of `orders.html`; add `profile.html` to the map in `setupBottomNav` (`js/api.js`); update `localStorage` user after a name change.
 
 ### T6. Security hardening
-- [ ] `requireAuth`: after verifying the token, load the user's current role from the DB and set `req.user.role` from it (a revoked seller loses access immediately). Return 401 if the user no longer exists.
-- [ ] Rate limit login: max 10 failed attempts per IP+email per 15 minutes, then 429. No new package: in-memory `Map` with cleanup.
-- [ ] `app.js`: `express.json({ limit: '100kb' })`. Make CORS origins configurable via an env variable (default: allow all in development).
-- [ ] At startup, print a console warning (never the value) if `JWT_SECRET` is shorter than 32 characters.
-- [ ] Validation on product create and update: name not empty and <= 200 chars, price > 0, `stock_qty` integer >= 0, `image_url` (if present) starts with `http://` or `https://`.
+- [x] `requireAuth`: after verifying the token, load the user's current role from the DB and set `req.user.role` from it (a revoked seller loses access immediately). Return 401 if the user no longer exists.
+- [x] Rate limit login: max 10 failed attempts per IP+email per 15 minutes, then 429. No new package: in-memory `Map` with cleanup.
+- [x] `app.js`: `express.json({ limit: '100kb' })`. Make CORS origins configurable via an env variable (default: allow all in development).
+- [x] At startup, print a console warning (never the value) if `JWT_SECRET` is shorter than 32 characters.
+- [x] Validation on product create and update: name not empty and <= 200 chars, price > 0, `stock_qty` integer >= 0, `image_url` (if present) starts with `http://` or `https://`.
 
 ### T7. Pagination and sorting (optional)
 - [x] `GET /api/products?page=&limit=&sort=` where sort is `yangi | arzon | qimmat`; default limit 12. Home page "Yana yuklash" button. Search and category filter keep working.
