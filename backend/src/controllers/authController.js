@@ -1,10 +1,18 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { execute } = require('../config/db');
+const { passwordVersion } = require('../middleware/auth');
 
+const MAX_PASSWORD_BYTES = 72; // bcrypt 72 baytdan keyingisini e'tiborsiz qoldiradi
+
+// user.password_hash majburiy: tokenga uning izi (pv) yoziladi, hash'ning o'zi emas.
+// Parol o'zgarsa pv mos kelmay qoladi va eski tokenlar bekor bo'ladi.
 function generateToken(user) {
+    if (!user.password_hash) {
+        throw new Error('generateToken: password_hash berilmadi');
+    }
     return jwt.sign(
-        { id: user.id, role: user.role },
+        { id: user.id, role: user.role, pv: passwordVersion(user.password_hash) },
         process.env.JWT_SECRET,
         { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
     );
@@ -28,6 +36,12 @@ async function register(req, res, next) {
         if (!full_name || !email || !password) {
             return res.status(400).json({ message: 'Barcha maydonlarni to\'ldiring' });
         }
+        if (typeof email !== 'string' || typeof password !== 'string') {
+            return res.status(400).json({ message: 'Email va parol matn bo\'lishi kerak' });
+        }
+        if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
+            return res.status(400).json({ message: 'Parol 72 baytdan oshmasligi kerak' });
+        }
 
         const existing = await execute('SELECT id FROM users WHERE email = ?', [email]);
         if (existing.length > 0) {
@@ -41,7 +55,10 @@ async function register(req, res, next) {
         );
 
         const newUser = { id: result.insertId, full_name, email, role: 'customer', seller_status: 'none' };
-        res.status(201).json({ token: generateToken(newUser), user: publicUser(newUser) });
+        res.status(201).json({
+            token: generateToken({ ...newUser, password_hash: hash }),
+            user: publicUser(newUser)
+        });
     } catch (err) {
         next(err);
     }
@@ -51,6 +68,9 @@ async function register(req, res, next) {
 async function login(req, res, next) {
     try {
         const { email, password } = req.body;
+        if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
+            return res.status(400).json({ message: 'Email va parolni kiriting' });
+        }
         const rows = await execute(
             'SELECT id, full_name, email, password_hash, role, seller_status FROM users WHERE email = ?',
             [email]
@@ -73,8 +93,9 @@ async function login(req, res, next) {
 // (admin ariza tasdiqlagach, foydalanuvchi qayta login qilmasdan sotuvchi bo'ladi)
 async function me(req, res, next) {
     try {
+        // password_hash faqat token izi (pv) uchun o'qiladi, javobga chiqmaydi
         const rows = await execute(
-            'SELECT id, full_name, email, role, seller_status FROM users WHERE id = ?',
+            'SELECT id, full_name, email, password_hash, role, seller_status FROM users WHERE id = ?',
             [req.user.id]
         );
         if (rows.length === 0) {
@@ -127,10 +148,13 @@ async function changePassword(req, res, next) {
             return res.status(400).json({ message: 'Yangi parol kamida 6 belgidan iborat bo\'lsin' });
         }
         // bcrypt 72 baytdan keyingisini e'tiborsiz qoldiradi
-        if (Buffer.byteLength(new_password, 'utf8') > 72) {
+        if (Buffer.byteLength(new_password, 'utf8') > MAX_PASSWORD_BYTES) {
             return res.status(400).json({ message: 'Yangi parol 72 baytdan oshmasligi kerak' });
         }
-        const rows = await execute('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
+        const rows = await execute(
+            'SELECT id, role, password_hash FROM users WHERE id = ?',
+            [req.user.id]
+        );
         if (rows.length === 0) {
             return res.status(404).json({ message: 'Foydalanuvchi topilmadi' });
         }
@@ -141,7 +165,9 @@ async function changePassword(req, res, next) {
         }
         const hash = await bcrypt.hash(new_password, 10);
         await execute('UPDATE users SET password_hash = ? WHERE id = ?', [hash, req.user.id]);
-        res.json({ message: 'Parol o\'zgartirildi' });
+        // Eski tokenlar bekor bo'ldi; joriy sessiya uchun yangi token beramiz
+        const token = generateToken({ id: rows[0].id, role: rows[0].role, password_hash: hash });
+        res.json({ message: 'Parol o\'zgartirildi', token });
     } catch (err) {
         next(err);
     }
