@@ -17,12 +17,43 @@ async function loadCategories() {
     } catch (e) { console.error(e); }
 }
 
+// Tahrirlash rejimi: null bo'lsa yangi mahsulot, aks holda tahrirlanayotgan mahsulot id si
+let editingId = null;
+let myProducts = [];
+
+function setEditMode(product) {
+    document.getElementById('s-msg').textContent = '';
+    if (!product) {
+        editingId = null;
+        document.getElementById('seller-form').reset();
+        document.getElementById('form-title').textContent = "Yangi mahsulot qo'shish";
+        document.getElementById('s-submit').textContent = "Qo'shish";
+        document.getElementById('s-cancel').hidden = true;
+        return;
+    }
+    editingId = product.id;
+    // Qiymatlar .value orqali qo'yiladi (HTML ga emas)
+    document.getElementById('s_name').value = product.name || '';
+    document.getElementById('s_description').value = product.description || '';
+    document.getElementById('s_price').value = product.price;
+    document.getElementById('s_stock').value = product.stock_qty;
+    document.getElementById('s_category').value = product.category_id || '';
+    document.getElementById('s_image').value = product.image_url || '';
+    document.getElementById('form-title').textContent = 'Mahsulotni tahrirlash';
+    document.getElementById('s-submit').textContent = 'Saqlash';
+    document.getElementById('s-cancel').hidden = false;
+    document.getElementById('seller-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+document.getElementById('s-cancel').addEventListener('click', () => setEditMode(null));
+
 document.getElementById('seller-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = document.getElementById('s-msg');
+    const wasEditing = editingId !== null;
     try {
-        await apiFetch('/products', {
-            method: 'POST',
+        await apiFetch(wasEditing ? `/products/${editingId}` : '/products', {
+            method: wasEditing ? 'PUT' : 'POST',
             body: {
                 name: document.getElementById('s_name').value,
                 description: document.getElementById('s_description').value,
@@ -32,9 +63,9 @@ document.getElementById('seller-form').addEventListener('submit', async (e) => {
                 image_url: document.getElementById('s_image').value
             }
         });
+        setEditMode(null); // formani tozalaydi, yangi-mahsulot rejimiga qaytaradi
         msg.style.color = 'green';
-        msg.textContent = "Mahsulot qo'shildi ✓";
-        e.target.reset();
+        msg.textContent = wasEditing ? 'Mahsulot yangilandi ✓' : "Mahsulot qo'shildi ✓";
         loadMyProducts();
     } catch (err) {
         msg.style.color = 'red';
@@ -46,6 +77,7 @@ async function loadMyProducts() {
     const box = document.getElementById('my-products-box');
     try {
         const products = await apiFetch('/products/mine');
+        myProducts = products;
         if (products.length === 0) {
             box.innerHTML = "<p>Hali mahsulot qo'shmagansiz.</p>";
             return;
@@ -58,22 +90,35 @@ async function loadMyProducts() {
                         <td>${escapeHtml(p.name)}</td>
                         <td>${Number(p.price).toLocaleString()} so'm</td>
                         <td>${p.stock_qty}</td>
-                        <td><button class="btn-danger" onclick="deleteProduct(${p.id})">O'chirish</button></td>
+                        <td class="row-actions">
+                            <button type="button" class="btn-edit" data-id="${Number(p.id)}">Tahrirlash</button>
+                            <button class="btn-danger" onclick="deleteProduct(${Number(p.id)})">O'chirish</button>
+                        </td>
                     </tr>
                 `).join('')}
             </table>
         `;
     } catch (e) {
-        box.innerHTML = `<p>Xatolik: ${e.message}</p>`;
+        box.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
     }
 }
+
+// Tahrirlash tugmasi: id data-atribut orqali olinadi, ma'lumot keshdan topiladi
+document.getElementById('my-products-box').addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-edit');
+    if (!btn) return;
+    const product = myProducts.find(p => p.id === Number(btn.dataset.id));
+    if (product) setEditMode(product);
+});
 
 async function deleteProduct(id) {
     if (!confirm("Haqiqatan ham shu mahsulotni o'chirmoqchimisiz?")) return;
     try {
         await apiFetch(`/products/${id}`, { method: 'DELETE' });
+        if (editingId === id) setEditMode(null);
         loadMyProducts();
     } catch (e) {
+        // Masalan 409: "Bu mahsulot buyurtmalarda mavjud, o'chirib bo'lmaydi..."
         alert(e.message);
     }
 }

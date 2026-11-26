@@ -411,3 +411,10 @@ footer { padding: 28px 16px 96px; text-align: center; font-size: 14px; color: va
 @media (prefers-reduced-motion: reduce) {
     * { animation: none !important; transition: none !important; }
 }
+
+/* ===== T4: tahrirlash ===== */
+.row-actions { white-space: nowrap; }
+.row-actions button { margin: 2px 4px 2px 0; }
+td .btn-edit { padding: 8px 12px; background: var(--accent); }
+.btn-cancel { background: var(--muted); margin-left: 8px; }
+.btn-cancel[hidden] { display: none; }

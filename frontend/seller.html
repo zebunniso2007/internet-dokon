@@ -22,7 +22,7 @@
 <div class="container">
     <h1>Mening mahsulotlarim</h1>
 
-    <h2 style="margin-top:20px;">Yangi mahsulot qo'shish</h2>
+    <h2 id="form-title" style="margin-top:20px;">Yangi mahsulot qo'shish</h2>
     <form id="seller-form" style="max-width:500px; margin-left:0;">
         <label>Nomi</label>
         <input type="text" id="s_name" required>
@@ -38,7 +38,8 @@
         </select>
         <label>Rasm URL (ixtiyoriy)</label>
         <input type="text" id="s_image">
-        <button type="submit">Qo'shish</button>
+        <button type="submit" id="s-submit">Qo'shish</button>
+        <button type="button" id="s-cancel" class="btn-cancel" hidden>Bekor qilish</button>
         <p class="error" id="s-msg"></p>
     </form>
 
