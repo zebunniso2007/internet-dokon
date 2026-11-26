@@ -94,4 +94,63 @@ async function cancelOrder(req, res, next) {
     }
 }
 
-module.exports = { createOrder, getMyOrders, getAllOrders, updateStatus, cancelOrder };
+// GET /api/orders/seller (sotuvchi yoki admin)
+// Sotuvchining O'Z mahsulotlari bo'yicha buyurtma qatorlari; admin hammasini ko'radi.
+// Mijozdan faqat full_name chiqadi (email va boshqa ma'lumotlar yo'q).
+async function getSellerOrders(req, res, next) {
+    try {
+        const isAdmin = req.user.role === 'admin';
+        const params = [];
+        let where = '';
+        if (!isAdmin) {
+            where = 'WHERE p.seller_id = ?';
+            params.push(req.user.id);
+        }
+        const rows = await execute(
+            `SELECT o.id AS order_id, o.created_at, o.status,
+                    p.id AS product_id, p.name AS product_name,
+                    oi.quantity, oi.price, u.full_name AS customer_name
+             FROM order_items oi
+             JOIN orders o ON o.id = oi.order_id
+             JOIN products p ON p.id = oi.product_id
+             JOIN users u ON u.id = o.user_id
+             ${where}
+             ORDER BY o.created_at DESC, o.id DESC, oi.id`,
+            params
+        );
+        res.json(rows);
+    } catch (err) {
+        next(err);
+    }
+}
+
+// GET /api/orders/:id (egasi yoki admin; boshqalarga 404)
+async function getOrderById(req, res, next) {
+    try {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id < 1) {
+            return res.status(404).json({ message: 'Buyurtma topilmadi' });
+        }
+        const orders = await execute(
+            'SELECT id, user_id, total_price, status, created_at FROM orders WHERE id = ?',
+            [id]
+        );
+        const order = orders[0];
+        if (!order || (req.user.role !== 'admin' && order.user_id !== req.user.id)) {
+            return res.status(404).json({ message: 'Buyurtma topilmadi' });
+        }
+        const items = await execute(
+            `SELECT oi.product_id, p.name AS product_name, oi.quantity, oi.price
+             FROM order_items oi JOIN products p ON p.id = oi.product_id
+             WHERE oi.order_id = ?
+             ORDER BY oi.id`,
+            [id]
+        );
+        const { user_id, ...orderData } = order;
+        res.json({ ...orderData, items });
+    } catch (err) {
+        next(err);
+    }
+}
+
+module.exports = { createOrder, getMyOrders, getAllOrders, updateStatus, cancelOrder, getSellerOrders, getOrderById };

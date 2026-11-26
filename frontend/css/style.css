@@ -411,3 +411,9 @@ footer { padding: 28px 16px 96px; text-align: center; font-size: 14px; color: va
 @media (prefers-reduced-motion: reduce) {
     * { animation: none !important; transition: none !important; }
 }
+
+/* ===== T2: buyurtma tafsilotlari ===== */
+.order-row { cursor: pointer; }
+.order-row:hover, .order-row.open { background: var(--tint); }
+.order-detail-row > td { padding: 0; background: var(--tint); }
+.order-detail-row table.order-items { margin: 8px 0; width: 100%; }
