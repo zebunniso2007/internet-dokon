@@ -1,4 +1,4 @@
-const { execute } = require('../config/db');
+const { execute, withTransaction } = require('../config/db');
 
 // Saralash: ORDER BY ga faqat oq ro'yxatdagi literal qo'yiladi (foydalanuvchi qiymati emas)
 const SORTS = {
@@ -156,11 +156,13 @@ async function remove(req, res, next) {
         if (inOrders.length > 0) {
             return res.status(409).json({ message: MSG_BUYURTMADA });
         }
-        // Avval savatdagi qatorlarni o'chiramiz (FK cart_items -> products)
-        // Izoh: db.js da tranzaksiya yo'q (T1 keyin withTransaction qo'shadi), shuning uchun ikki bosqichli yechim
-        await execute('DELETE FROM cart_items WHERE product_id = ?', [req.params.id]);
+        // Savatdagi qatorlar (FK cart_items -> products) va mahsulot bitta tranzaksiyada o'chiriladi:
+        // mahsulot o'chmasa, savat qatorlari ham joyida qoladi (rollback)
         try {
-            await execute('DELETE FROM products WHERE id = ?', [req.params.id]);
+            await withTransaction(async (conn) => {
+                await conn.execute('DELETE FROM cart_items WHERE product_id = ?', [req.params.id]);
+                await conn.execute('DELETE FROM products WHERE id = ?', [req.params.id]);
+            });
         } catch (err) {
             // 1451: oldindan tekshiruvdan keyin buyurtma paydo bo'lib qolgan (poyga holati)
             if (err.errno === 1451 || err.code === 'ER_ROW_IS_REFERENCED_2') {

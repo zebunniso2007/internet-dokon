@@ -46,21 +46,30 @@ test('POST /orders: savatdan buyurtma, jami narx, savat tozalanadi', async () =>
     assert.equal(items.length, 2);
 });
 
-test('POST /orders: ombor sonini kamaytirishi kerak (hozir kamaytirmaydi)',
-    { todo: 'T1: buyurtma stock_qty ni kamaytirmaydi' }, async () => {
-        const p = await ctx.makeProduct(seller, { stock: 5 });
-        await ctx.makeOrder(customer, [{ productId: p.id, quantity: 2 }]);
-        const got = await ctx.api('GET', `/api/products/${p.id}`);
-        assert.equal(got.body.stock_qty, 3);
-    });
+test('POST /orders: ombor sonini kamaytiradi', async () => {
+    const p = await ctx.makeProduct(seller, { stock: 5 });
+    await ctx.makeOrder(customer, [{ productId: p.id, quantity: 2 }]);
+    const got = await ctx.api('GET', `/api/products/${p.id}`);
+    assert.equal(got.body.stock_qty, 3);
+});
 
-test('POST /orders: ombordagidan ko\'p buyurtma 400 bo\'lishi kerak (hozir 201)',
-    { todo: 'T1: ombor yetarliligi tekshirilmaydi' }, async () => {
-        const p = await ctx.makeProduct(seller, { stock: 1 });
-        await ctx.api('POST', '/api/cart', { token: stranger.token, body: { product_id: p.id, quantity: 5 } });
-        const r = await ctx.api('POST', '/api/orders', { token: stranger.token });
-        assert.equal(r.status, 400);
-    });
+test('POST /orders: ombordagidan ko\'p buyurtma 400, hech narsa yozilmaydi', async () => {
+    const p = await ctx.makeProduct(seller, { stock: 3 });
+    const add = await ctx.api('POST', '/api/cart', { token: stranger.token, body: { product_id: p.id, quantity: 3 } });
+    assert.equal(add.status, 201);
+    // Savatga qo'shilgandan keyin ombor kamaydi (masalan sotuvchi o'zgartirdi)
+    await execute('UPDATE products SET stock_qty = 1 WHERE id = ?', [p.id]);
+    const r = await ctx.api('POST', '/api/orders', { token: stranger.token });
+    assert.equal(r.status, 400);
+    assert.ok(r.body.message.includes(p.name), 'xabarda mahsulot nomi bo\'lishi kerak');
+    const got = await ctx.api('GET', `/api/products/${p.id}`);
+    assert.equal(got.body.stock_qty, 1);
+    const orders = await execute('SELECT COUNT(*) AS n FROM orders WHERE user_id = ?', [stranger.id]);
+    assert.equal(orders[0].n, 0);
+    const cart = await ctx.api('GET', '/api/cart', { token: stranger.token });
+    assert.equal(cart.body.length, 1, 'savat joyida qolishi kerak');
+    await execute('DELETE FROM cart_items WHERE user_id = ?', [stranger.id]);
+});
 
 test('GET /orders/my: faqat o\'z buyurtmalari', async () => {
     const p = await ctx.makeProduct(seller);
@@ -111,13 +120,21 @@ test('mijoz va sotuvchi admin yo\'llariga 403', async () => {
     }
 });
 
-test('PUT /orders/:id/status: noto\'g\'ri status 400 bo\'lishi kerak (hozir 500)',
-    { todo: 'T1: status validatsiyasi yo\'q (ENUM xatosi 500)' }, async () => {
-        const p = await ctx.makeProduct(seller);
-        const id = await ctx.makeOrder(customer, [{ productId: p.id, quantity: 1 }]);
-        const r = await ctx.api('PUT', `/api/orders/${id}/status`, { token: admin.token, body: { status: 'nomalum' } });
-        assert.equal(r.status, 400);
-    });
+test('PUT /orders/:id/status: noto\'g\'ri status 400, holat o\'zgarmaydi', async () => {
+    const p = await ctx.makeProduct(seller);
+    const id = await ctx.makeOrder(customer, [{ productId: p.id, quantity: 1 }]);
+    for (const status of ['nomalum', '', undefined, 5]) {
+        const r = await ctx.api('PUT', `/api/orders/${id}/status`, { token: admin.token, body: { status } });
+        assert.equal(r.status, 400, String(status));
+    }
+    const got = await ctx.api('GET', `/api/orders/${id}`, { token: admin.token });
+    assert.equal(got.body.status, 'pending');
+});
+
+test('PUT /orders/:id/status: yo\'q buyurtma 404', async () => {
+    const r = await ctx.api('PUT', '/api/orders/999999999/status', { token: admin.token, body: { status: 'paid' } });
+    assert.equal(r.status, 404);
+});
 
 test('GET /orders/:id: egasi 200 (user_id yo\'q, items bor), admin 200', async () => {
     const p = await ctx.makeProduct(seller, { price: 7 });

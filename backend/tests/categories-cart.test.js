@@ -37,13 +37,14 @@ test('POST /categories: nom yo\'q 400, mijoz va sotuvchi 403, tokensiz 401', asy
     assert.equal((await ctx.api('POST', '/api/categories', { body })).status, 401);
 });
 
-test('POST /categories: takroriy nom 400 bo\'lishi kerak (hozir 500)',
-    { todo: 'takroriy kategoriya nomi UNIQUE xatosini 500 qilib qaytaradi' }, async () => {
-        const name = `${PREFIX}kat_${rnd()}`;
-        await ctx.api('POST', '/api/categories', { token: admin.token, body: { name } });
-        const r = await ctx.api('POST', '/api/categories', { token: admin.token, body: { name } });
-        assert.ok(r.status >= 400 && r.status < 500);
-    });
+test('POST /categories: takroriy nom 409', async () => {
+    const name = `${PREFIX}kat_${rnd()}`;
+    const first = await ctx.api('POST', '/api/categories', { token: admin.token, body: { name } });
+    assert.equal(first.status, 201);
+    const r = await ctx.api('POST', '/api/categories', { token: admin.token, body: { name } });
+    assert.equal(r.status, 409);
+    assert.match(r.body.message, /allaqachon mavjud/);
+});
 
 test('cart: tokensiz 401', async () => {
     assert.equal((await ctx.api('GET', '/api/cart')).status, 401);
@@ -85,15 +86,24 @@ test('cart: begona savat qatorini o\'chira olmaydi, savatlar alohida', async () 
     assert.ok(still.body.some((x) => x.id === row.id), 'begona o\'chira olmasligi kerak');
 });
 
-test('cart: manfiy miqdor 400 bo\'lishi kerak (hozir qabul qilinadi)',
-    { todo: 'T1: cart manfiy quantity ni tekshirmaydi' }, async () => {
-        const p = await ctx.makeProduct(seller);
-        const r = await ctx.api('POST', '/api/cart', { token: customer.token, body: { product_id: p.id, quantity: -5 } });
-        assert.equal(r.status, 400);
-    });
+test('cart: manfiy, nol va kasr miqdor 400, savatga hech narsa qo\'shilmaydi', async () => {
+    const p = await ctx.makeProduct(seller);
+    for (const quantity of [-5, 0, 1.5, 'abc']) {
+        const r = await ctx.api('POST', '/api/cart', { token: customer.token, body: { product_id: p.id, quantity } });
+        assert.equal(r.status, 400, String(quantity));
+    }
+    const cart = await ctx.api('GET', '/api/cart', { token: customer.token });
+    assert.ok(!cart.body.some((x) => x.product_id === p.id));
+});
 
-test('cart: yo\'q mahsulot 4xx bo\'lishi kerak (hozir 500, FK xatosi)',
-    { todo: 'cart mavjud bo\'lmagan product_id uchun 500 qaytaradi' }, async () => {
-        const r = await ctx.api('POST', '/api/cart', { token: customer.token, body: { product_id: 999999999 } });
-        assert.ok(r.status >= 400 && r.status < 500);
-    });
+test('cart: yo\'q mahsulot 404', async () => {
+    const r = await ctx.api('POST', '/api/cart', { token: customer.token, body: { product_id: 999999999 } });
+    assert.equal(r.status, 404);
+});
+
+test('cart: GET javobida stock_qty bor', async () => {
+    const p = await ctx.makeProduct(seller, { stock: 4 });
+    await ctx.api('POST', '/api/cart', { token: customer.token, body: { product_id: p.id, quantity: 1 } });
+    const row = (await ctx.api('GET', '/api/cart', { token: customer.token })).body.find((x) => x.product_id === p.id);
+    assert.equal(row.stock_qty, 4);
+});
