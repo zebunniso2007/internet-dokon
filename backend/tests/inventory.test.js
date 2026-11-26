@@ -185,3 +185,30 @@ test('parallel buyurtmalar: stock=5, 4 mijoz 2 tadan - ko\'pi bilan 2 tasi o\'ta
     assert.equal(bad, 2);
     assert.equal(await stockOf(p.id), 1);
 });
+
+test('withTransaction: deadlock (1213) da qayta urinadi, boshqa xatoda urinmaydi', async () => {
+    let urinish = 0;
+    const natija = await withTransaction(async () => {
+        urinish++;
+        if (urinish < 3) throw Object.assign(new Error('deadlock'), { errno: 1213, code: 'ER_LOCK_DEADLOCK' });
+        return 'ok';
+    });
+    assert.equal(natija, 'ok');
+    assert.equal(urinish, 3);
+
+    // har doim deadlock: 1 + 2 qayta urinishdan keyin xato tashlanadi
+    let jami = 0;
+    await assert.rejects(withTransaction(async () => {
+        jami++;
+        throw Object.assign(new Error('deadlock'), { errno: 1213 });
+    }), /deadlock/);
+    assert.equal(jami, 3);
+
+    // boshqa xato: qayta urinish yo'q
+    let boshqa = 0;
+    await assert.rejects(withTransaction(async () => {
+        boshqa++;
+        throw new Error('boshqa xato');
+    }), /boshqa xato/);
+    assert.equal(boshqa, 1);
+});

@@ -39,6 +39,7 @@ document.getElementById('product-form').addEventListener('submit', async (e) => 
         msg.style.color = 'green';
         msg.textContent = "Mahsulot qo'shildi ✓";
         e.target.reset();
+        if (typeof loadAdminProducts === 'function') loadAdminProducts(); // ro'yxat darhol yangilansin
     } catch (err) {
         msg.style.color = 'red';
         msg.textContent = err.message;

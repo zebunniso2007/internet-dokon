@@ -168,3 +168,28 @@ Existing database that predates a migration: `sudo mysql internet_dokon < backen
 4. A seller cannot edit or delete another seller's product (expect 403).
 5. A customer cannot call admin endpoints (expect 403).
 6. Check the home page and the changed page at 360px width and on desktop.
+
+## 12. Ko'rib chiqishdan qolgan ishlar (xavfsizlik va sifat, T1-T7 dan keyin)
+
+Bu ro'yxat `code-reviewer` va `security-reviewer` hisobotlaridan olingan. CRITICAL yo'q; bugun HIGH va asosiy MEDIUM lar tuzatilgan (limiter, register validatsiyasi, deadlock qayta urinishi, ombor poygasi, narx minimumi).
+
+### Baza o'zgarishini talab qiladi (avval egasidan so'rang, migratsiya yozing)
+- [ ] `cart_items` ga `UNIQUE(user_id, product_id)` va `cartController.addItem` da `INSERT ... ON DUPLICATE KEY UPDATE` (parallel so'rovlar dublikat qator yaratmasin). `schema.sql` + `migration_YYYYMMDD_*.sql`; mavjud dublikatlarni birlashtirish kerak.
+
+### Backend
+- [ ] `GET /api/auth/me` har safar yangi 7 kunlik token beradi: o'g'irlangan token tugamaydi. Mutlaq umr cheklovi (`iat` + 30 kun) yoki tokenni faqat rol/holat o'zgarganda yangilash.
+- [ ] `PUT /api/auth/password` va `POST /api/auth/register` uchun limiter (parolni taxmin qilish, cheksiz bcrypt).
+- [ ] Login limiteri: bitta IP dan ko'p email (password spraying) va IPv6 /64 bloki bo'yicha umumiy hisob.
+- [ ] Login vaqti orqali email mavjudligini aniqlash: foydalanuvchi topilmasa ham soxta hash bilan `bcrypt.compare`.
+- [ ] `GET /api/products` `page`/`limit` siz butun jadvalni qaytaradi: bosh sahifadan boshqa sahifalar ham sahifalashga o'tgach standart `limit` qo'yish.
+- [ ] `config/db.js`: `queueLimit`, `connectTimeout`; savatdagi qatorlar soniga chegara (masalan 50).
+- [ ] `cartController.addItem` qulfsiz (ataylab, deadlock oldini olish uchun): bir vaqtdagi qo'shishlar ombordan biroz oshishi mumkin, buyurtma baribir rad etadi.
+
+### T10 (deploy) bilan birga qilinadi
+- [ ] `app.set('trust proxy', <hop soni>)` (reverse proxy ortida `req.ip` to'g'ri bo'lishi uchun).
+- [ ] `NODE_ENV=production` da `CORS_ORIGINS` bo'sh bo'lsa serverni ishga tushirmaslik (hozir hammaga ochiq).
+- [ ] `NODE_ENV=production` da `JWT_SECRET` 32 belgidan qisqa bo'lsa `process.exit(1)` (hozir faqat ogohlantiradi).
+
+### Qabul qilingan xavflar (hozircha o'zgartirilmaydi)
+- Token `localStorage` da (XSS topilmagan; XSS bo'lsa token o'g'irlanadi).
+- Offset sahifalashda sahifalar orasida yangi mahsulot qo'shilsa, bitta mahsulot ikki marta ko'rinishi mumkin.

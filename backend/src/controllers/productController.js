@@ -129,8 +129,8 @@ function validateProduct(body, current = {}) {
         return { error: `Mahsulot nomi ${MAX_NAME_LENGTH} belgidan oshmasligi kerak` };
     }
     const priceNum = toNumber(price);
-    if (!Number.isFinite(priceNum) || priceNum <= 0) {
-        return { error: 'Narx musbat son bo\'lishi kerak' };
+    if (!Number.isFinite(priceNum) || priceNum < 0.01) {
+        return { error: 'Narx kamida 0.01 bo\'lishi kerak' };
     }
     if (priceNum > MAX_PRICE) {
         return { error: 'Narx juda katta' };
@@ -185,7 +185,7 @@ function validateProduct(body, current = {}) {
     return {
         value: {
             name: name.trim(), description: desc, price: priceNum,
-            stock_qty: stock, category_id: category, image_url: image
+            stock_qty: stock, stock_given: isGiven(stock_qty), category_id: category, image_url: image
         }
     };
 }
@@ -229,11 +229,21 @@ async function update(req, res, next) {
         if (error) {
             return res.status(400).json({ message: error });
         }
-        await execute(
-            `UPDATE products SET name = ?, description = ?, price = ?, stock_qty = ?, category_id = ?, image_url = ?
-             WHERE id = ?`,
-            [p.name, p.description, p.price, p.stock_qty, p.category_id, p.image_url, req.params.id]
-        );
+        // stock_qty berilmasa uni YOZMAYMIZ: o'qish va yozish orasida buyurtma omborni kamaytirgan bo'lsa,
+        // eski qiymat qaytib yozilib ketmasin
+        if (p.stock_given) {
+            await execute(
+                `UPDATE products SET name = ?, description = ?, price = ?, stock_qty = ?, category_id = ?, image_url = ?
+                 WHERE id = ?`,
+                [p.name, p.description, p.price, p.stock_qty, p.category_id, p.image_url, req.params.id]
+            );
+        } else {
+            await execute(
+                `UPDATE products SET name = ?, description = ?, price = ?, category_id = ?, image_url = ?
+                 WHERE id = ?`,
+                [p.name, p.description, p.price, p.category_id, p.image_url, req.params.id]
+            );
+        }
         res.json({ message: 'Mahsulot yangilandi' });
     } catch (err) {
         if (err.errno === ER_NO_REFERENCED_ROW) {

@@ -14,7 +14,7 @@ function generateToken(user) {
     return jwt.sign(
         { id: user.id, role: user.role, pv: passwordVersion(user.password_hash) },
         process.env.JWT_SECRET,
-        { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+        { algorithm: 'HS256', expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
     );
 }
 
@@ -36,8 +36,17 @@ async function register(req, res, next) {
         if (!full_name || !email || !password) {
             return res.status(400).json({ message: 'Barcha maydonlarni to\'ldiring' });
         }
-        if (typeof email !== 'string' || typeof password !== 'string') {
-            return res.status(400).json({ message: 'Email va parol matn bo\'lishi kerak' });
+        if (typeof full_name !== 'string' || typeof email !== 'string' || typeof password !== 'string') {
+            return res.status(400).json({ message: 'Ism, email va parol matn bo\'lishi kerak' });
+        }
+        if (full_name.trim().length > 100) {
+            return res.status(400).json({ message: 'Ism 100 belgidan oshmasligi kerak' });
+        }
+        if (email.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            return res.status(400).json({ message: 'Email noto\'g\'ri' });
+        }
+        if (password.length < 6) {
+            return res.status(400).json({ message: 'Parol kamida 6 belgidan iborat bo\'lsin' });
         }
         if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
             return res.status(400).json({ message: 'Parol 72 baytdan oshmasligi kerak' });

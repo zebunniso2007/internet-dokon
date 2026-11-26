@@ -61,6 +61,31 @@ test('rate limit: muvaffaqiyatli kirish hisobni tozalaydi', async () => {
     assert.equal((await login(u.email, u.password)).status, 200);
 });
 
+test('rate limit: parallel so\'rovlar bilan aylanib o\'tib bo\'lmaydi (aynan max ta 401, qolgani 429)', async () => {
+    const u = await ctx.makeUser();
+    const N = settings.maxFailures + 8;
+    const results = await Promise.all(Array.from({ length: N }, () => login(u.email, 'xato_parol')));
+    const statuses = results.map((r) => r.status);
+    assert.equal(statuses.filter((c) => c === 401).length, settings.maxFailures);
+    assert.equal(statuses.filter((c) => c === 429).length, N - settings.maxFailures);
+});
+
+test('rate limit: juda uzun email xotirani to\'ldirmaydi va ishlayveradi (kalit qisqa)', async () => {
+    const r = await login('a'.repeat(90000) + '@example.test', 'xato_parol');
+    assert.equal(r.status, 401);
+});
+
+test('rate limit: 400 (parol berilmagan) urinish hisobiga kirmaydi', async () => {
+    const u = await ctx.makeUser();
+    for (let i = 0; i < settings.maxFailures + 3; i++) {
+        const r = await fetch(`${base}/api/auth/login`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: u.email })
+        });
+        assert.equal(r.status, 400);
+    }
+    assert.equal((await login(u.email, u.password)).status, 200);
+});
+
 // --- requireAuth ---
 
 test('requireAuth: roli bekor qilingan sotuvchi darhol 403 oladi (token eski bo\'lsa ham)', async () => {
@@ -157,15 +182,23 @@ test('mahsulot yangilash: maydon yetishmasa 400 (500 emas), noto\'g\'ri qiymat 4
 
 // --- errorHandler ---
 
-test('errorHandler: 500 da ichki xabar mijozga chiqmaydi', async () => {
-    // full_name ustuni VARCHAR(150): juda uzun ism bazada kutilmagan xatoga olib keladi
-    const r = await ctx.api('POST', '/api/auth/register', {
-        body: { full_name: 'a'.repeat(300), email: `${PREFIX}${rnd()}@example.test`, password: 'wave_test_Parol123' }
-    });
-    // MySQL strict rejimida (standart) "Data too long" -> 500
-    assert.equal(r.status, 500);
-    assert.equal(r.body.message, 'Serverda kutilmagan xatolik yuz berdi');
-    assert.doesNotMatch(JSON.stringify(r.body), /Data too long|full_name|INSERT/i);
+test('register: ism, email va parol validatsiyasi (500 emas, 400)', async () => {
+    const ok = { full_name: 'Sinov', email: `${PREFIX}${rnd()}@example.test`, password: 'wave_test_Parol123' };
+    const cases = [
+        ['uzun ism', { ...ok, full_name: 'a'.repeat(300) }],
+        ['ism obyekt', { ...ok, full_name: { a: 1 } }],
+        ['uzun email', { ...ok, email: 'a'.repeat(200) + '@example.test' }],
+        ['email formati', { ...ok, email: 'emailemas' }],
+        ['qisqa parol', { ...ok, password: '12345' }],
+        ['72 baytdan uzun parol', { ...ok, password: 'ж'.repeat(40) }]
+    ];
+    for (const [nom, body] of cases) {
+        const r = await ctx.api('POST', '/api/auth/register', { body });
+        assert.equal(r.status, 400, nom);
+        assert.doesNotMatch(JSON.stringify(r.body), /Data too long|INSERT/i, nom);
+    }
+    // to'g'ri ma'lumot o'tadi
+    assert.equal((await ctx.api('POST', '/api/auth/register', { body: ok })).status, 201);
 });
 
 test('errorHandler: status yo\'q xatoda umumiy xabar, 4xx da o\'z xabari', () => {
@@ -211,4 +244,11 @@ test('JSON limit: 100kb dan katta tana 413, buzuq JSON 400', async () => {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"email":'
     });
     assert.equal(broken.status, 400);
+});
+
+test('mahsulot: narx 0.01 dan kichik (0.004) 400 bo\'ladi', async () => {
+    const r = await ctx.api('POST', '/api/products', {
+        token: seller.token, body: { name: pname(), price: 0.004, stock_qty: 1 }
+    });
+    assert.equal(r.status, 400);
 });

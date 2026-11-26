@@ -3,6 +3,11 @@ const productId = params.get('id');
 const box = document.getElementById('product-detail');
 
 async function loadProduct() {
+    // ?id= faqat raqam bo'lishi kerak (boshqa yo'llarga murojaat qilinmasin)
+    if (!/^\d+$/.test(productId || '')) {
+        box.innerHTML = '<p>Mahsulot topilmadi</p>';
+        return;
+    }
     try {
         const p = await apiFetch(`/products/${productId}`);
         // Ombor: 0 bo'lsa "Omborda yo'q", tugma o'chiriladi; miqdor ombordan oshmasin

@@ -28,7 +28,7 @@ async function restoreStock(conn, orderId) {
 async function createOrder(req, res, next) {
     try {
         const result = await withTransaction(async (conn) => {
-            // ORDER BY p.id: qulflar doim bir xil tartibda olinadi (deadlock ehtimoli kamayadi)
+            // ORDER BY p.id tartibni yaxshilaydi, lekin kafolatlamaydi: deadlock bo'lsa withTransaction qayta urinadi
             const [items] = await conn.execute(
                 `SELECT c.product_id, c.quantity, p.name, p.price, p.stock_qty
                  FROM cart_items c JOIN products p ON p.id = c.product_id
@@ -53,6 +53,9 @@ async function createOrder(req, res, next) {
             // Pul hisobi tiyinlarda (butun son), kasr xatolari yig'ilmasin
             const totalCents = items.reduce(
                 (sum, i) => sum + Math.round(Number(i.price) * 100) * i.quantity, 0);
+            if (totalCents > 9999999999) { // DECIMAL(10,2) chegarasi
+                throw httpError(400, 'Buyurtma summasi juda katta');
+            }
             const total = totalCents / 100;
 
             const [orderResult] = await conn.execute(
