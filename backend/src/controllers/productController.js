@@ -8,6 +8,7 @@ const SORTS = {
 };
 const DEFAULT_LIMIT = 12;
 const MAX_LIMIT = 50;
+const MAX_PAGE = 100000; // offset ilmiy yozuvga (1e+24) aylanib ketmasligi uchun
 
 // Musbat butun son bo'lmasa standart qiymatga qaytadi
 function toPositiveInt(value, fallback) {
@@ -45,7 +46,7 @@ async function getAll(req, res, next) {
             return res.json(rows);
         }
 
-        const page = toPositiveInt(req.query.page, 1);
+        const page = Math.min(toPositiveInt(req.query.page, 1), MAX_PAGE);
         const limit = Math.min(toPositiveInt(req.query.limit, DEFAULT_LIMIT), MAX_LIMIT);
         const offset = (page - 1) * limit;
 

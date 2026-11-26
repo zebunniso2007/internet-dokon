@@ -92,7 +92,7 @@ Barcha yo'llar `/api` prefiksi bilan. Himoyalangan yo'llar `Authorization: Beare
 | auth | `GET /api/auth/seller-requests` | Admin |
 | auth | `PUT /api/auth/seller-requests/:id/approve` | Admin |
 | auth | `PUT /api/auth/seller-requests/:id/reject` | Admin |
-| products | `GET /api/products` | Hammaga |
+| products | `GET /api/products` | Hammaga. Parametrlar: `category_id`, `q` (qidiruv), `sort` (`yangi`, `arzon`, `qimmat`), `page`, `limit` (standart 12, eng ko'pi 50). `page`/`limit` bo'lmasa to'liq massiv, bo'lsa `{items, total, page, limit, has_more}` |
 | products | `GET /api/products/mine` | Sotuvchi, admin |
 | products | `GET /api/products/:id` | Hammaga |
 | products | `POST /api/products` | Sotuvchi, admin |
