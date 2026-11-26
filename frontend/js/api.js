@@ -128,8 +128,8 @@ function renderNavAuth() {
         }
         el.innerHTML = `
             ${roleLink}
-            <a href="orders.html" class="nav-icon" title="Buyurtmalarim" aria-label="Buyurtmalarim">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
+            <a href="profile.html" class="nav-icon" title="Profil" aria-label="Profil">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
             </a>
             <a href="#" onclick="logout()" class="nav-icon" title="Chiqish" aria-label="Chiqish">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
@@ -146,12 +146,12 @@ function setupBottomNav() {
     if (!nav) return;
     const page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
     const profile = document.getElementById('bottom-profile-link');
-    if (profile) profile.href = getUser() ? 'orders.html' : 'login.html';
+    if (profile) profile.href = getUser() ? 'profile.html' : 'login.html';
 
     const map = {
         'index.html': 'index.html', 'product.html': 'index.html', 'cart.html': 'cart.html',
         'orders.html': 'profile', 'login.html': 'profile', 'register.html': 'profile',
-        'seller.html': 'profile', 'admin.html': 'profile'
+        'seller.html': 'profile', 'admin.html': 'profile', 'profile.html': 'profile'
     };
     const target = map[page];
     nav.querySelectorAll('.bottom-nav-item').forEach(item => {
