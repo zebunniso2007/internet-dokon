@@ -1,4 +1,4 @@
-const { execute } = require('../config/db');
+const { execute, withTransaction } = require('../config/db');
 
 // Saralash: ORDER BY ga faqat oq ro'yxatdagi literal qo'yiladi (foydalanuvchi qiymati emas)
 const SORTS = {
@@ -100,42 +100,155 @@ async function getById(req, res, next) {
     }
 }
 
+// --- Mahsulot validatsiyasi (create va update uchun) ---
+const MAX_NAME_LENGTH = 200;
+const MAX_PRICE = 99999999.99; // DECIMAL(10,2)
+const MAX_STOCK = 2147483647; // INT
+const MAX_IMAGE_URL_LENGTH = 500;
+const MAX_DESCRIPTION_LENGTH = 1000;
+const ER_NO_REFERENCED_ROW = 1452; // category_id mavjud emas (FK)
+
+const isGiven = (v) => v !== undefined && v !== null && v !== '';
+
+// Faqat son yoki bo'sh bo'lmagan matnni songa aylantiradi, boshqasi NaN
+function toNumber(v) {
+    if (typeof v === 'number') return v;
+    if (typeof v === 'string' && v.trim()) return Number(v);
+    return NaN;
+}
+
+// Xato bo'lsa { error }, aks holda { value } qaytaradi.
+// current - update da berilmagan ixtiyoriy maydonlar uchun eski qiymatlar
+function validateProduct(body, current = {}) {
+    const { name, description, price, stock_qty, category_id, image_url } = body || {};
+
+    if (typeof name !== 'string' || !name.trim()) {
+        return { error: 'Mahsulot nomi bo\'sh bo\'lmasligi kerak' };
+    }
+    if (name.trim().length > MAX_NAME_LENGTH) {
+        return { error: `Mahsulot nomi ${MAX_NAME_LENGTH} belgidan oshmasligi kerak` };
+    }
+    const priceNum = toNumber(price);
+    if (!Number.isFinite(priceNum) || priceNum < 0.01) {
+        return { error: 'Narx kamida 0.01 bo\'lishi kerak' };
+    }
+    if (priceNum > MAX_PRICE) {
+        return { error: 'Narx juda katta' };
+    }
+
+    let stock = current.stock_qty ?? 0;
+    if (isGiven(stock_qty)) {
+        const n = toNumber(stock_qty);
+        if (!Number.isInteger(n) || n < 0 || n > MAX_STOCK) {
+            return { error: 'Ombordagi soni 0 yoki undan katta butun son bo\'lishi kerak' };
+        }
+        stock = n;
+    }
+
+    let image = current.image_url ?? null;
+    if (image_url !== undefined) {
+        image = null;
+        if (isGiven(image_url)) {
+            if (typeof image_url !== 'string' || !/^https?:\/\//i.test(image_url.trim())) {
+                return { error: 'Rasm manzili http:// yoki https:// bilan boshlanishi kerak' };
+            }
+            if (image_url.trim().length > MAX_IMAGE_URL_LENGTH) {
+                return { error: `Rasm manzili ${MAX_IMAGE_URL_LENGTH} belgidan oshmasligi kerak` };
+            }
+            image = image_url.trim();
+        }
+    }
+
+    let desc = current.description ?? null;
+    if (description !== undefined) {
+        if (description !== null && typeof description !== 'string') {
+            return { error: 'Tavsif matn bo\'lishi kerak' };
+        }
+        if (description && description.length > MAX_DESCRIPTION_LENGTH) {
+            return { error: `Tavsif ${MAX_DESCRIPTION_LENGTH} belgidan oshmasligi kerak` };
+        }
+        desc = description || null;
+    }
+
+    let category = current.category_id ?? null;
+    if (category_id !== undefined) {
+        category = null;
+        if (isGiven(category_id)) {
+            const n = toNumber(category_id);
+            if (!Number.isInteger(n) || n < 1) {
+                return { error: 'category_id musbat butun son bo\'lishi kerak' };
+            }
+            category = n;
+        }
+    }
+
+    return {
+        value: {
+            name: name.trim(), description: desc, price: priceNum,
+            stock_qty: stock, stock_given: isGiven(stock_qty), category_id: category, image_url: image
+        }
+    };
+}
+
 // POST /api/products (sotuvchi yoki admin)
 async function create(req, res, next) {
     try {
-        const { name, description, price, stock_qty, category_id, image_url } = req.body;
-        if (!name || !price) {
-            return res.status(400).json({ message: 'name va price majburiy' });
+        const { error, value: p } = validateProduct(req.body);
+        if (error) {
+            return res.status(400).json({ message: error });
         }
         await execute(
             `INSERT INTO products (name, description, price, stock_qty, category_id, image_url, seller_id)
              VALUES (?, ?, ?, ?, ?, ?, ?)`,
-            [name, description || null, price, stock_qty || 0, category_id || null, image_url || null, req.user.id]
+            [p.name, p.description, p.price, p.stock_qty, p.category_id, p.image_url, req.user.id]
         );
         res.status(201).json({ message: 'Mahsulot qo\'shildi' });
     } catch (err) {
+        if (err.errno === ER_NO_REFERENCED_ROW) {
+            return res.status(400).json({ message: 'Kategoriya topilmadi' });
+        }
         next(err);
     }
 }
 
 // PUT /api/products/:id (faqat o'z mahsuloti yoki admin)
+// name va price majburiy; berilmagan (undefined) ixtiyoriy maydonlar o'zgarmaydi
 async function update(req, res, next) {
     try {
-        const existing = await execute('SELECT seller_id FROM products WHERE id = ?', [req.params.id]);
+        const existing = await execute(
+            'SELECT seller_id, description, stock_qty, category_id, image_url FROM products WHERE id = ?',
+            [req.params.id]
+        );
         if (existing.length === 0) {
             return res.status(404).json({ message: 'Mahsulot topilmadi' });
         }
         if (req.user.role !== 'admin' && existing[0].seller_id !== req.user.id) {
             return res.status(403).json({ message: 'Bu mahsulot sizga tegishli emas' });
         }
-        const { name, description, price, stock_qty, category_id, image_url } = req.body;
-        await execute(
-            `UPDATE products SET name = ?, description = ?, price = ?, stock_qty = ?, category_id = ?, image_url = ?
-             WHERE id = ?`,
-            [name, description, price, stock_qty, category_id, image_url, req.params.id]
-        );
+        const { error, value: p } = validateProduct(req.body, existing[0]);
+        if (error) {
+            return res.status(400).json({ message: error });
+        }
+        // stock_qty berilmasa uni YOZMAYMIZ: o'qish va yozish orasida buyurtma omborni kamaytirgan bo'lsa,
+        // eski qiymat qaytib yozilib ketmasin
+        if (p.stock_given) {
+            await execute(
+                `UPDATE products SET name = ?, description = ?, price = ?, stock_qty = ?, category_id = ?, image_url = ?
+                 WHERE id = ?`,
+                [p.name, p.description, p.price, p.stock_qty, p.category_id, p.image_url, req.params.id]
+            );
+        } else {
+            await execute(
+                `UPDATE products SET name = ?, description = ?, price = ?, category_id = ?, image_url = ?
+                 WHERE id = ?`,
+                [p.name, p.description, p.price, p.category_id, p.image_url, req.params.id]
+            );
+        }
         res.json({ message: 'Mahsulot yangilandi' });
     } catch (err) {
+        if (err.errno === ER_NO_REFERENCED_ROW) {
+            return res.status(400).json({ message: 'Kategoriya topilmadi' });
+        }
         next(err);
     }
 }
@@ -156,11 +269,13 @@ async function remove(req, res, next) {
         if (inOrders.length > 0) {
             return res.status(409).json({ message: MSG_BUYURTMADA });
         }
-        // Avval savatdagi qatorlarni o'chiramiz (FK cart_items -> products)
-        // Izoh: db.js da tranzaksiya yo'q (T1 keyin withTransaction qo'shadi), shuning uchun ikki bosqichli yechim
-        await execute('DELETE FROM cart_items WHERE product_id = ?', [req.params.id]);
+        // Savatdagi qatorlar (FK cart_items -> products) va mahsulot bitta tranzaksiyada o'chiriladi:
+        // mahsulot o'chmasa, savat qatorlari ham joyida qoladi (rollback)
         try {
-            await execute('DELETE FROM products WHERE id = ?', [req.params.id]);
+            await withTransaction(async (conn) => {
+                await conn.execute('DELETE FROM cart_items WHERE product_id = ?', [req.params.id]);
+                await conn.execute('DELETE FROM products WHERE id = ?', [req.params.id]);
+            });
         } catch (err) {
             // 1451: oldindan tekshiruvdan keyin buyurtma paydo bo'lib qolgan (poyga holati)
             if (err.errno === 1451 || err.code === 'ER_ROW_IS_REFERENCED_2') {

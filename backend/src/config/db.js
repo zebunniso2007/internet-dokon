@@ -26,4 +26,41 @@ async function execute(sql, params = []) {
     return rows;
 }
 
-module.exports = { initDB, execute };
+// Tranzaksiya: bitta connection olib, fn(conn) ni ichida bajaradi.
+// Hammasi muvaffaqiyatli bo'lsa commit, xato bo'lsa rollback; connection har doim qaytariladi.
+// MySQL deadlock (1213) topsa tranzaksiya to'liq qaytadan bajariladi (fn butunlay tranzaksiya ichida
+// ishlashi, tashqi holatni o'zgartirmasligi shart).
+// Ishlatish: await withTransaction(async (conn) => { await conn.execute(sql, params); ... })
+const MAX_DEADLOCK_RETRIES = 2;
+
+async function runTransaction(fn) {
+    const conn = await pool.getConnection();
+    try {
+        await conn.beginTransaction();
+        const result = await fn(conn);
+        await conn.commit();
+        return result;
+    } catch (err) {
+        try {
+            await conn.rollback();
+        } catch (rollbackErr) {
+            console.error('Rollback xatosi:', rollbackErr);
+        }
+        throw err;
+    } finally {
+        conn.release();
+    }
+}
+
+async function withTransaction(fn) {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await runTransaction(fn);
+        } catch (err) {
+            const deadlock = err && (err.errno === 1213 || err.code === 'ER_LOCK_DEADLOCK');
+            if (!deadlock || attempt >= MAX_DEADLOCK_RETRIES) throw err;
+        }
+    }
+}
+
+module.exports = { initDB, execute, withTransaction };

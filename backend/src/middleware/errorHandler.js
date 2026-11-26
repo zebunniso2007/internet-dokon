@@ -1,8 +1,21 @@
+const GENERIC_MESSAGE = 'Serverda kutilmagan xatolik yuz berdi';
+
+// express.json() xatolari uchun o'zbekcha xabarlar
+const BODY_ERROR_MESSAGES = {
+    'entity.too.large': 'So\'rov hajmi juda katta',
+    'entity.parse.failed': 'So\'rov tanasidagi JSON noto\'g\'ri'
+};
+
 function errorHandler(err, req, res, next) {
+    // Serverda to'liq log qoladi (mijozga emas)
     console.error(err);
-    res.status(err.status || 500).json({
-        message: err.message || 'Serverda kutilmagan xatolik yuz berdi'
-    });
+    const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
+    if (status >= 500) {
+        // Kutilmagan xato: ichki xabar yoki SQL tafsiloti mijozga chiqmaydi
+        return res.status(status).json({ message: GENERIC_MESSAGE });
+    }
+    const message = BODY_ERROR_MESSAGES[err.type] || err.message || GENERIC_MESSAGE;
+    res.status(status).json({ message });
 }
 
 module.exports = errorHandler;

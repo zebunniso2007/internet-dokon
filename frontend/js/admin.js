@@ -39,6 +39,7 @@ document.getElementById('product-form').addEventListener('submit', async (e) => 
         msg.style.color = 'green';
         msg.textContent = "Mahsulot qo'shildi ✓";
         e.target.reset();
+        if (typeof loadAdminProducts === 'function') loadAdminProducts(); // ro'yxat darhol yangilansin
     } catch (err) {
         msg.style.color = 'red';
         msg.textContent = err.message;
@@ -78,7 +79,14 @@ async function loadAllOrders() {
 }
 
 async function changeStatus(orderId, status) {
-    await apiFetch(`/orders/${orderId}/status`, { method: 'PUT', body: { status } });
+    try {
+        await apiFetch(`/orders/${orderId}/status`, { method: 'PUT', body: { status } });
+    } catch (e) {
+        // Masalan: bekor qilingan buyurtma holatini o'zgartirib bo'lmaydi
+        alert(e.message);
+    }
+    // Muvaffaqiyatda ham, xatoda ham ro'yxat serverdagi haqiqiy holat bilan yangilanadi
+    await loadAllOrders();
 }
 
 // ---- Sotuvchi arizalari ----
@@ -117,10 +125,144 @@ async function decideSeller(id, action) {
     try {
         await apiFetch(`/auth/seller-requests/${id}/${action}`, { method: 'PUT' });
         loadSellerRequests();
+        loadSellers();
     } catch (e) {
         alert(e.message);
     }
 }
 
-loadAllOrders();
-loadSellerRequests();
+// ---- Sotuvchilar (T3) ----
+const statusLabels = { approved: 'Tasdiqlangan', rejected: 'Rad etilgan', pending: 'Kutilmoqda', none: '-' };
+
+async function loadSellers() {
+    const box = document.getElementById('sellers-box');
+    try {
+        const list = await apiFetch('/auth/sellers');
+        if (list.length === 0) {
+            box.innerHTML = "<p>Sotuvchilar yo'q.</p>";
+            return;
+        }
+        box.innerHTML = `
+            <div class="table-scroll"><table>
+                <tr><th>Ism</th><th>Email</th><th>Holati</th><th></th></tr>
+                ${list.map(s => `
+                    <tr>
+                        <td>${escapeHtml(s.full_name)}</td>
+                        <td>${escapeHtml(s.email)}</td>
+                        <td>${escapeHtml(statusLabels[s.seller_status] || s.seller_status)}</td>
+                        <td class="row-actions">
+                            ${s.role === 'seller'
+                                ? `<button class="btn-danger" onclick="revokeSeller(${s.id})">Bekor qilish</button>`
+                                : `<button onclick="reconsiderSeller(${s.id})">Qayta ko'rib chiqish</button>`}
+                        </td>
+                    </tr>
+                `).join('')}
+            </table></div>
+        `;
+    } catch (e) {
+        box.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
+    }
+}
+
+async function revokeSeller(id) {
+    if (!confirm("Sotuvchilikni bekor qilasizmi? Mahsulotlari saqlanadi.")) return;
+    try {
+        await apiFetch(`/auth/sellers/${id}/revoke`, { method: 'PUT' });
+        loadSellers();
+    } catch (e) {
+        alert(e.message);
+    }
+}
+
+async function reconsiderSeller(id) {
+    try {
+        await apiFetch(`/auth/sellers/${id}/reconsider`, { method: 'PUT' });
+        loadSellers();
+        loadSellerRequests();
+    } catch (e) {
+        alert(e.message);
+    }
+}
+
+// ---- Mahsulotlar (T3) ----
+async function loadAdminProducts() {
+    const box = document.getElementById('products-admin-box');
+    try {
+        const list = await apiFetch('/products/admin/list');
+        if (list.length === 0) {
+            box.innerHTML = "<p>Mahsulotlar yo'q.</p>";
+            return;
+        }
+        box.innerHTML = `
+            <div class="table-scroll"><table>
+                <tr><th>Nomi</th><th>Egasi</th><th>Narxi</th><th>Soni</th><th></th></tr>
+                ${list.map(p => `
+                    <tr>
+                        <td>${escapeHtml(p.name)}</td>
+                        <td>${escapeHtml(p.seller_name || '-')}</td>
+                        <td>${Number(p.price).toLocaleString()} so'm</td>
+                        <td>${Number(p.stock_qty)}</td>
+                        <td class="row-actions"><button class="btn-danger" onclick="deleteAdminProduct(${p.id})">O'chirish</button></td>
+                    </tr>
+                `).join('')}
+            </table></div>
+        `;
+    } catch (e) {
+        box.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
+    }
+}
+
+async function deleteAdminProduct(id) {
+    if (!confirm("Mahsulotni o'chirasizmi?")) return;
+    const msg = document.getElementById('products-msg');
+    msg.textContent = '';
+    try {
+        await apiFetch(`/products/${id}`, { method: 'DELETE' });
+        loadAdminProducts();
+    } catch (e) {
+        // 409: buyurtmalarda mavjud, o'chirib bo'lmaydi
+        msg.style.color = 'red';
+        msg.textContent = e.message;
+    }
+}
+
+// ---- Tablar (T3) ----
+const tabLoaders = {
+    requests: loadSellerRequests,
+    sellers: loadSellers,
+    products: loadAdminProducts,
+    orders: loadAllOrders
+};
+const tabButtons = Array.from(document.querySelectorAll('.admin-tab'));
+
+function selectTab(name, focus) {
+    tabButtons.forEach(btn => {
+        const active = btn.dataset.tab === name;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        btn.tabIndex = active ? 0 : -1;
+        document.getElementById('panel-' + btn.dataset.tab).hidden = !active;
+        if (active) {
+            btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            if (focus) btn.focus();
+        }
+    });
+    if (tabLoaders[name]) tabLoaders[name]();
+}
+
+tabButtons.forEach((btn, i) => {
+    btn.addEventListener('click', () => selectTab(btn.dataset.tab));
+    btn.addEventListener('keydown', (e) => {
+        let next = null;
+        if (e.key === 'ArrowRight') next = (i + 1) % tabButtons.length;
+        else if (e.key === 'ArrowLeft') next = (i - 1 + tabButtons.length) % tabButtons.length;
+        else if (e.key === 'Home') next = 0;
+        else if (e.key === 'End') next = tabButtons.length - 1;
+        if (next !== null) {
+            e.preventDefault();
+            selectTab(tabButtons[next].dataset.tab, true);
+        }
+    });
+});
+
+selectTab('requests');

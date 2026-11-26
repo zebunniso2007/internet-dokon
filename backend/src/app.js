@@ -10,8 +10,14 @@ const orderRoutes = require('./routes/orderRoutes');
 
 const app = express();
 
-app.use(cors());
-app.use(express.json());
+// CORS: CORS_ORIGINS="https://a.uz,https://b.uz" bo'lsa faqat shular; bo'sh bo'lsa hammaga (development)
+const corsOrigins = (process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+app.use(cors(corsOrigins.length ? { origin: corsOrigins } : undefined));
+// Juda katta JSON tanalar 413 bilan rad etiladi
+app.use(express.json({ limit: '100kb' }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);

@@ -3,8 +3,16 @@ const productId = params.get('id');
 const box = document.getElementById('product-detail');
 
 async function loadProduct() {
+    // ?id= faqat raqam bo'lishi kerak (boshqa yo'llarga murojaat qilinmasin)
+    if (!/^\d+$/.test(productId || '')) {
+        box.innerHTML = '<p>Mahsulot topilmadi</p>';
+        return;
+    }
     try {
         const p = await apiFetch(`/products/${productId}`);
+        // Ombor: 0 bo'lsa "Omborda yo'q", tugma o'chiriladi; miqdor ombordan oshmasin
+        const stock = Math.max(0, Number(p.stock_qty) || 0);
+        const soldOut = stock === 0;
         box.innerHTML = `
             <div class="product-detail">
                 <img class="product-detail-img" src="${escapeHtml(p.image_url || 'https://via.placeholder.com/400x400?text=Rasm')}" alt="${escapeHtml(p.name)}">
@@ -12,12 +20,14 @@ async function loadProduct() {
                     <h1>${escapeHtml(p.name)}</h1>
                     <p class="product-desc">${escapeHtml(p.description)}</p>
                     <div class="product-price">${Number(p.price).toLocaleString()} so'm</div>
-                    <p class="product-stock">Omborda: ${p.stock_qty} dona</p>
+                    ${soldOut
+                        ? '<p class="product-stock sold-out">Omborda yo\'q</p>'
+                        : `<p class="product-stock">Omborda: ${stock} dona</p>`}
                     <div class="qty-row">
                         <label for="qty">Miqdor</label>
-                        <input id="qty" type="number" value="1" min="1">
+                        <input id="qty" type="number" value="1" min="1" max="${stock}" step="1"${soldOut ? ' disabled' : ''}>
                     </div>
-                    <button onclick="addToCart()">Savatga qo'shish</button>
+                    <button id="add-to-cart-btn" onclick="addToCart()"${soldOut ? ' disabled' : ''}>Savatga qo'shish</button>
                     <p id="msg"></p>
                 </div>
             </div>
@@ -33,7 +43,19 @@ async function addToCart() {
         window.location.href = 'login.html';
         return;
     }
-    const quantity = Number(document.getElementById('qty').value) || 1;
+    const qtyInput = document.getElementById('qty');
+    const quantity = Number(qtyInput.value);
+    const max = Number(qtyInput.max) || 0;
+    if (!Number.isInteger(quantity) || quantity < 1) {
+        msg.textContent = 'Miqdor 1 yoki undan katta butun son bo\'lishi kerak';
+        msg.style.color = 'red';
+        return;
+    }
+    if (quantity > max) {
+        msg.textContent = `Omborda faqat ${max} dona bor`;
+        msg.style.color = 'red';
+        return;
+    }
     try {
         await apiFetch('/cart', { method: 'POST', body: { product_id: Number(productId), quantity } });
         msg.textContent = 'Savatga qo\'shildi ✓';

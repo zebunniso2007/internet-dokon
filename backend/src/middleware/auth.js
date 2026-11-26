@@ -1,16 +1,54 @@
+const crypto = require('node:crypto');
 const jwt = require('jsonwebtoken');
+const { execute } = require('../config/db');
 
-function requireAuth(req, res, next) {
+// Parol "izi" (password version): sha256(password_hash) ning birinchi 16 hex belgisi.
+// Tokenga hash'ning o'zi emas, faqat shu iz yoziladi. Parol o'zgarsa hash ham, iz ham
+// o'zgaradi va eski tokenlar avtomatik bekor bo'ladi (sxema o'zgarmaydi).
+function passwordVersion(passwordHash) {
+    return crypto.createHash('sha256').update(String(passwordHash)).digest('hex').slice(0, 16);
+}
+
+// Ikki qatorni vaqt bo'yicha bir xil tezlikda solishtirish
+function safeEqual(a, b) {
+    const bufA = Buffer.from(String(a));
+    const bufB = Buffer.from(String(b));
+    return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+}
+
+const MSG_INVALID = 'Token yaroqsiz yoki muddati tugagan';
+
+// Tokenni tekshiradi, so'ng foydalanuvchining HOZIRGI rolini bazadan oladi.
+// Shunda roli bekor qilingan sotuvchi darhol huquqini yo'qotadi.
+async function requireAuth(req, res, next) {
     const header = req.headers.authorization;
     if (!header || !header.startsWith('Bearer ')) {
         return res.status(401).json({ message: 'Token topilmadi, avval login qiling' });
     }
     const token = header.split(' ')[1];
+    let payload;
     try {
-        req.user = jwt.verify(token, process.env.JWT_SECRET);
-        next();
+        payload = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
     } catch {
-        return res.status(401).json({ message: 'Token yaroqsiz yoki muddati tugagan' });
+        return res.status(401).json({ message: MSG_INVALID });
+    }
+    // pv da'vosi yo'q (eski) tokenlar ham qabul qilinmaydi: foydalanuvchi qayta kiradi
+    if (!payload || typeof payload.pv !== 'string' || !Number.isInteger(payload.id)) {
+        return res.status(401).json({ message: MSG_INVALID });
+    }
+    try {
+        const rows = await execute('SELECT id, role, password_hash FROM users WHERE id = ?', [payload.id]);
+        const user = rows[0];
+        if (!user) {
+            return res.status(401).json({ message: 'Foydalanuvchi topilmadi, qayta login qiling' });
+        }
+        if (!safeEqual(payload.pv, passwordVersion(user.password_hash))) {
+            return res.status(401).json({ message: 'Parol o\'zgargan, qayta login qiling' });
+        }
+        req.user = { id: user.id, role: user.role };
+        next();
+    } catch (err) {
+        next(err);
     }
 }
 
@@ -28,4 +66,4 @@ function requireSellerOrAdmin(req, res, next) {
     next();
 }
 
-module.exports = { requireAuth, requireAdmin, requireSellerOrAdmin };
+module.exports = { requireAuth, requireAdmin, requireSellerOrAdmin, passwordVersion };
