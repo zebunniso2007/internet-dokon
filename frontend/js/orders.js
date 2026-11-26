@@ -23,18 +23,58 @@ async function loadOrders() {
             <table>
                 <tr><th>№</th><th>Sana</th><th>Summa</th><th>Holati</th><th>Amal</th></tr>
                 ${orders.map(o => `
-                    <tr>
+                    <tr class="order-row" data-id="${o.id}" tabindex="0" title="Tafsilotlarni ko'rish">
                         <td>${o.id}</td>
                         <td>${new Date(o.created_at).toLocaleString()}</td>
                         <td>${Number(o.total_price).toLocaleString()} so'm</td>
                         <td>${statusLabels[o.status] || o.status}</td>
-                        <td>${o.status === 'pending' ? `<button class="btn-danger" onclick="cancelOrder(${o.id})">Bekor qilish</button>` : ''}</td>
+                        <td>${o.status === 'pending' ? `<button class="btn-danger" onclick="event.stopPropagation(); cancelOrder(${o.id})">Bekor qilish</button>` : ''}</td>
                     </tr>
                 `).join('')}
             </table>
         `;
+        box.querySelectorAll('.order-row').forEach(row => {
+            row.addEventListener('click', () => toggleOrderItems(row));
+            row.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleOrderItems(row); }
+            });
+        });
     } catch (e) {
         box.innerHTML = `<p>Xatolik: ${e.message}</p>`;
+    }
+}
+
+// Qatorni bosganda buyurtma tarkibini ochish/yopish
+async function toggleOrderItems(row) {
+    const next = row.nextElementSibling;
+    if (next && next.classList.contains('order-detail-row')) {
+        next.remove();
+        row.classList.remove('open');
+        return;
+    }
+    row.classList.add('open');
+    const detail = document.createElement('tr');
+    detail.className = 'order-detail-row';
+    detail.innerHTML = '<td colspan="5">Yuklanmoqda...</td>';
+    row.after(detail);
+    try {
+        const order = await apiFetch(`/orders/${row.dataset.id}`);
+        detail.innerHTML = `
+            <td colspan="5">
+                <table class="order-items">
+                    <tr><th>Mahsulot</th><th>Soni</th><th>Narxi</th><th>Jami</th></tr>
+                    ${order.items.map(i => `
+                        <tr>
+                            <td>${escapeHtml(i.product_name)}</td>
+                            <td>${i.quantity}</td>
+                            <td>${Number(i.price).toLocaleString()} so'm</td>
+                            <td>${(Number(i.price) * i.quantity).toLocaleString()} so'm</td>
+                        </tr>
+                    `).join('')}
+                </table>
+            </td>`;
+    } catch (e) {
+        detail.innerHTML = `<td colspan="5">Xatolik: ${escapeHtml(e.message)}</td>`;
     }
 }
 
