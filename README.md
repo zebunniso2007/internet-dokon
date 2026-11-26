@@ -128,3 +128,17 @@ frontend/
   css/style.css          dizayn
   js/                    sahifa skriptlari, api.js markaziy fayl
 ```
+
+## Testlar
+
+```
+cd backend
+npm install
+npm test
+```
+
+- Testlar Node.js ichki `node:test` kutubxonasida yozilgan (yangi paket kerak emas), `backend/tests/` papkasida.
+- Testlar HAQIQIY `internet_dokon` bazasida ishlaydi, shuning uchun `backend/.env` to'g'ri sozlangan bo'lishi kerak.
+- Har test yaratgan hamma narsa (foydalanuvchi, mahsulot, kategoriya, buyurtma) nomi `wave_test_` bilan boshlanadi va fayl oxirida o'chiriladi. Mavjud ma'lumotga tegilmaydi.
+- Test o'rtada to'xtab qolsa, qoldiqni `wave_test_%` bo'yicha qidirib qo'lda o'chirish mumkin.
+- `todo` bilan belgilangan testlar ma'lum xatolarni bildiradi (xato tuzatilganda ular o'tadi).
