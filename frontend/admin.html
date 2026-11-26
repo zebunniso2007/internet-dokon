@@ -22,37 +22,62 @@
 <div class="container">
     <h1>Admin panel</h1>
 
-    <h2 style="margin-top:20px;">Sotuvchi arizalari</h2>
-    <div id="seller-requests-box"><p>Yuklanmoqda...</p></div>
+    <div class="admin-tabs" role="tablist" aria-label="Admin bo'limlari">
+        <button type="button" role="tab" class="admin-tab active" id="tab-requests" data-tab="requests" aria-selected="true" aria-controls="panel-requests">Arizalar</button>
+        <button type="button" role="tab" class="admin-tab" id="tab-sellers" data-tab="sellers" aria-selected="false" aria-controls="panel-sellers" tabindex="-1">Sotuvchilar</button>
+        <button type="button" role="tab" class="admin-tab" id="tab-categories" data-tab="categories" aria-selected="false" aria-controls="panel-categories" tabindex="-1">Kategoriyalar</button>
+        <button type="button" role="tab" class="admin-tab" id="tab-products" data-tab="products" aria-selected="false" aria-controls="panel-products" tabindex="-1">Mahsulotlar</button>
+        <button type="button" role="tab" class="admin-tab" id="tab-orders" data-tab="orders" aria-selected="false" aria-controls="panel-orders" tabindex="-1">Buyurtmalar</button>
+    </div>
 
-    <h2 style="margin-top:40px;">Yangi kategoriya qo'shish</h2>
-    <form id="category-form" style="max-width:400px; margin-left:0;">
-        <label>Kategoriya nomi</label>
-        <input type="text" id="c_name" required>
-        <button type="submit">Qo'shish</button>
-        <p class="error" id="c-msg"></p>
-    </form>
+    <section class="admin-panel" id="panel-requests" role="tabpanel" aria-labelledby="tab-requests">
+        <h2>Sotuvchi arizalari</h2>
+        <div id="seller-requests-box"><p>Yuklanmoqda...</p></div>
+    </section>
 
-    <h2 style="margin-top:40px;">Yangi mahsulot qo'shish</h2>
-    <form id="product-form" style="max-width:500px; margin-left:0;">
-        <label>Nomi</label>
-        <input type="text" id="p_name" required>
-        <label>Tavsif</label>
-        <textarea id="p_description" rows="2"></textarea>
-        <label>Narxi (so'm)</label>
-        <input type="number" id="p_price" required>
-        <label>Ombordagi soni</label>
-        <input type="number" id="p_stock" value="0">
-        <label>Kategoriya ID</label>
-        <input type="number" id="p_category" placeholder="kategoriyalar ro'yxatidan ID">
-        <label>Rasm URL (ixtiyoriy)</label>
-        <input type="text" id="p_image">
-        <button type="submit">Qo'shish</button>
-        <p class="error" id="p-msg"></p>
-    </form>
+    <section class="admin-panel" id="panel-sellers" role="tabpanel" aria-labelledby="tab-sellers" hidden>
+        <h2>Sotuvchilar</h2>
+        <div id="sellers-box"><p>Yuklanmoqda...</p></div>
+    </section>
 
-    <h2 style="margin-top:40px;">Barcha buyurtmalar</h2>
-    <div id="orders-admin-box"><p>Yuklanmoqda...</p></div>
+    <section class="admin-panel" id="panel-categories" role="tabpanel" aria-labelledby="tab-categories" hidden>
+        <h2>Yangi kategoriya qo'shish</h2>
+        <form id="category-form" style="max-width:400px; margin-left:0;">
+            <label>Kategoriya nomi</label>
+            <input type="text" id="c_name" required>
+            <button type="submit">Qo'shish</button>
+            <p class="error" id="c-msg"></p>
+        </form>
+    </section>
+
+    <section class="admin-panel" id="panel-products" role="tabpanel" aria-labelledby="tab-products" hidden>
+        <h2>Barcha mahsulotlar</h2>
+        <p class="error" id="products-msg"></p>
+        <div id="products-admin-box"><p>Yuklanmoqda...</p></div>
+
+        <h2 style="margin-top:40px;">Yangi mahsulot qo'shish</h2>
+        <form id="product-form" style="max-width:500px; margin-left:0;">
+            <label>Nomi</label>
+            <input type="text" id="p_name" required>
+            <label>Tavsif</label>
+            <textarea id="p_description" rows="2"></textarea>
+            <label>Narxi (so'm)</label>
+            <input type="number" id="p_price" required>
+            <label>Ombordagi soni</label>
+            <input type="number" id="p_stock" value="0">
+            <label>Kategoriya ID</label>
+            <input type="number" id="p_category" placeholder="kategoriyalar ro'yxatidan ID">
+            <label>Rasm URL (ixtiyoriy)</label>
+            <input type="text" id="p_image">
+            <button type="submit">Qo'shish</button>
+            <p class="error" id="p-msg"></p>
+        </form>
+    </section>
+
+    <section class="admin-panel" id="panel-orders" role="tabpanel" aria-labelledby="tab-orders" hidden>
+        <h2>Barcha buyurtmalar</h2>
+        <div id="orders-admin-box"><p>Yuklanmoqda...</p></div>
+    </section>
 </div>
 
 <div class="bottom-nav">
