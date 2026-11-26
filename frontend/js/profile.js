@@ -79,6 +79,10 @@ passForm.addEventListener('submit', async (e) => {
     try {
         const data = await apiFetch('/auth/password', { method: 'PUT', body: { old_password, new_password } });
         if (!data) return;
+        // Parol o'zgargach eski token bekor bo'ladi: serverdan kelgan yangi tokenni saqlaymiz
+        if (data.token) {
+            saveSession(data.token, getUser());
+        }
         passForm.reset();
         showMsg(msg, data.message, true);
     } catch (err) {

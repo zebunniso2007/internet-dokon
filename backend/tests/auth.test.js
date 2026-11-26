@@ -56,11 +56,27 @@ test('login: noto\'g\'ri parol va yo\'q email 401', async () => {
     assert.equal(none.status, 401);
 });
 
-test('login: email/parol yuborilmasa 400 bo\'lishi kerak (hozir 500)',
-    { todo: 'login validatsiyasi yo\'q: undefined parametr 500 beradi' }, async () => {
-        const r = await ctx.api('POST', '/api/auth/login', { body: {} });
-        assert.equal(r.status, 400);
+test('login: email/parol yuborilmasa yoki matn bo\'lmasa 400', async () => {
+    for (const body of [
+        {}, { email: newEmail() }, { password: 'x' },
+        { email: ['a@b.c'], password: 'x' }, { email: newEmail(), password: 12345 },
+        { email: { $ne: '' }, password: { $ne: '' } }
+    ]) {
+        const r = await ctx.api('POST', '/api/auth/login', { body });
+        assert.equal(r.status, 400, JSON.stringify(body));
+    }
+});
+
+test('register: parol 72 baytdan oshsa yoki email matn bo\'lmasa 400', async () => {
+    const long = await ctx.api('POST', '/api/auth/register', {
+        body: { full_name: `${PREFIX}ali`, email: newEmail(), password: 'я'.repeat(40) }
     });
+    assert.equal(long.status, 400);
+    const arr = await ctx.api('POST', '/api/auth/register', {
+        body: { full_name: `${PREFIX}ali`, email: [newEmail()], password: PASSWORD }
+    });
+    assert.equal(arr.status, 400);
+});
 
 test('GET /auth/me: token, user va orders_count', async () => {
     const u = await ctx.makeUser();
@@ -173,6 +189,10 @@ test('PUT /auth/password: to\'g\'ri eski parol bilan o\'zgaradi', async () => {
         token: u.token, body: { old_password: u.password, new_password: 'wave_test_yangi1' }
     });
     assert.equal(r.status, 200);
+    // T6: parol o'zgargach yangi token qaytadi, eski token bekor bo'ladi
+    assert.ok(r.body.token);
+    assert.equal((await ctx.api('GET', '/api/auth/me', { token: r.body.token })).status, 200);
+    assert.equal((await ctx.api('GET', '/api/auth/me', { token: u.token })).status, 401);
     const old = await ctx.api('POST', '/api/auth/login', { body: { email: u.email, password: u.password } });
     assert.equal(old.status, 401);
     const nw = await ctx.api('POST', '/api/auth/login', { body: { email: u.email, password: 'wave_test_yangi1' } });
