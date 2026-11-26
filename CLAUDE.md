@@ -30,11 +30,18 @@ Rol JWT ichida saqlanadi. API yo'llarining to'liq ro'yxati `TASKS.md` 5-bo'limid
 ## Git (muhim)
 - Kod yozilgandan keyin **o'zgarishlarni saqlash (commit) kerak**: kodni saqlamasak, yozishdan ma'no yo'q.
 - Har bir tugallangan va tekshirilgan vazifadan keyin commit qiling. Xabar qisqa, buyruq ohangida, o'zbekcha (masalan: `ombor hisobi qo'shildi`). Bir commit = bitta mantiqiy o'zgarish.
-- Vazifalar uchun alohida branch oching (`feature/t1-ombor`), to'g'ridan-to'g'ri `main` ga yozmang. Branch'ni `main` ga qo'shishni (merge) loyiha egasi hal qiladi.
+- Vazifalar uchun alohida branch oching (`feature/t1-ombor`), to'g'ridan-to'g'ri `main` ga yozmang.
+- **Push va merge tartibi (egasi ruxsat bergan):** har to'lqin (bir guruh vazifa) tugagach, hamma tekshiruv (testlar, ko'rib chiqish) o'tgandan keyin asosiy agent branch'larni `main` ga birlashtiradi (`--no-ff`) va oddiy `git push origin main` qiladi. Subagentlar push va merge QILMAYDI, faqat o'z branch'ida commit qiladi. Push'dan oldin `git fetch` bilan `origin/main` ajralmaganini tekshiring. `--force`, `--force-with-lease`, tarixni qayta yozish (`rebase` ulashilgan commitlarda, `reset --hard`) TAQIQLANGAN: GitHub'dagi kod boshqa odamlarniki ham bo'lishi mumkin. Ajralish chiqsa, to'xtab egasiga ayting.
 - Katta o'zgarishdan oldin ish daraxti toza ekanini tekshiring (`git status`); toza bo'lmasa, avval nima borligini ayting.
 - **`git add -A`, `git add .`, `git add -u` va `git commit -a` TAQIQLANGAN.** Faqat o'zgargan fayllarni nomma-nom qo'shing (`git add yo'l/fayl`), `git status` va `git diff --cached --stat` bilan tekshirib, keyin commit qiling. Sabab: `.gitignore` ga qo'shish esdan chiqqan maxfiy fayl behosdan commitga tushib ketishi mumkin.
 - Hech qachon commit qilmang: `.env`, `node_modules/`, `*.zip`, kalit/parol saqlovchi har qanday fayl.
-- `git push`, `--force`, `reset --hard`, branch o'chirish: faqat egasi aytganda.
+- Branch o'chirish va `reset --hard`: faqat egasi aytganda.
+
+## Testlar (majburiy)
+- Har bir yangi funksiya yoki tuzatish bilan birga test yoziladi va `backend/tests/` papkasida saqlanadi. Testsiz vazifa tugagan hisoblanmaydi.
+- Ishga tushirish: `cd backend && npm test` (Node'ning ichki `node:test` kutubxonasi, yangi paket kerak emas).
+- Testlar haqiqiy `internet_dokon` bazasida ishlaydi: har test o'z ma'lumotini `wave_test_` bilan boshlanadigan email/nom bilan yaratadi va oxirida o'chiradi. Mavjud ma'lumotga tegmaydi.
+- Frontend uchun avtomatik test yo'q, shuning uchun har frontend vazifasida qo'lda sinash qadamlari hisobotga yoziladi.
 
 ## Qoidalar
 - `backend/.env` faylini **o'qimang, o'zgartirmang va hech qayerga chiqarmang**.
