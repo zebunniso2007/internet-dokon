@@ -5,10 +5,13 @@ let loadSeq = 0; // eski so'rov javobi yangisini bosib ketmasligi uchun
 let searchTimer = null;
 
 function cardHtml(p) {
+    // Ombor 0 bo'lsa kartada "Tugagan" belgisi
+    const soldOut = (Number(p.stock_qty) || 0) <= 0;
     return `
-        <div class="card">
+        <div class="card${soldOut ? ' is-sold-out' : ''}">
             <div class="card-img-wrapper">
                 <img src="${escapeHtml(p.image_url || 'https://via.placeholder.com/220x220?text=Rasm')}" alt="${escapeHtml(p.name)}" loading="lazy">
+                ${soldOut ? '<span class="sold-out sold-out-badge">Tugagan</span>' : ''}
             </div>
             <div class="card-content">
                 <h3 class="card-title">${escapeHtml(p.name)}</h3>
