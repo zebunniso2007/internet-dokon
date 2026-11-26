@@ -4,9 +4,10 @@ const {
     listSellerRequests, approveSeller, rejectSeller
 } = require('../controllers/authController');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
+const { loginRateLimit } = require('../middleware/loginRateLimit');
 
 router.post('/register', register);
-router.post('/login', login);
+router.post('/login', loginRateLimit, login);
 router.get('/me', requireAuth, me);
 router.put('/profile', requireAuth, updateProfile);
 router.put('/password', requireAuth, changePassword);
