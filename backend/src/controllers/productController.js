@@ -99,7 +99,24 @@ async function remove(req, res, next) {
         if (req.user.role !== 'admin' && existing[0].seller_id !== req.user.id) {
             return res.status(403).json({ message: 'Bu mahsulot sizga tegishli emas' });
         }
-        await execute('DELETE FROM products WHERE id = ?', [req.params.id]);
+        const MSG_BUYURTMADA = 'Bu mahsulot buyurtmalarda mavjud, o\'chirib bo\'lmaydi. Omborni 0 qilib qo\'ying';
+        // Oldindan tekshiruv: buyurtmada bo'lsa savatni ham tegmasdan 409 qaytaramiz
+        const inOrders = await execute('SELECT 1 FROM order_items WHERE product_id = ? LIMIT 1', [req.params.id]);
+        if (inOrders.length > 0) {
+            return res.status(409).json({ message: MSG_BUYURTMADA });
+        }
+        // Avval savatdagi qatorlarni o'chiramiz (FK cart_items -> products)
+        // Izoh: db.js da tranzaksiya yo'q (T1 keyin withTransaction qo'shadi), shuning uchun ikki bosqichli yechim
+        await execute('DELETE FROM cart_items WHERE product_id = ?', [req.params.id]);
+        try {
+            await execute('DELETE FROM products WHERE id = ?', [req.params.id]);
+        } catch (err) {
+            // 1451: oldindan tekshiruvdan keyin buyurtma paydo bo'lib qolgan (poyga holati)
+            if (err.errno === 1451 || err.code === 'ER_ROW_IS_REFERENCED_2') {
+                return res.status(409).json({ message: MSG_BUYURTMADA });
+            }
+            throw err;
+        }
         res.json({ message: 'Mahsulot o\'chirildi' });
     } catch (err) {
         next(err);
