@@ -17,12 +17,51 @@ async function loadCategories() {
     } catch (e) { console.error(e); }
 }
 
+// Tahrirlash rejimi: null bo'lsa yangi mahsulot, aks holda tahrirlanayotgan mahsulot id si
+let editingId = null;
+let myProducts = [];
+
+function setEditMode(product) {
+    document.getElementById('s-msg').textContent = '';
+    if (!product) {
+        editingId = null;
+        document.getElementById('seller-form').reset();
+        document.getElementById('form-title').textContent = "Yangi mahsulot qo'shish";
+        document.getElementById('s-submit').textContent = "Qo'shish";
+        document.getElementById('s-cancel').hidden = true;
+        return;
+    }
+    editingId = product.id;
+    // Qiymatlar .value orqali qo'yiladi (HTML ga emas)
+    document.getElementById('s_name').value = product.name || '';
+    document.getElementById('s_description').value = product.description || '';
+    document.getElementById('s_price').value = product.price;
+    document.getElementById('s_stock').value = product.stock_qty;
+    // Kategoriyalar hali yuklanmagan bo'lsa ham qiymat yo'qolmasligi uchun vaqtincha option qo'shiladi
+    const catSelect = document.getElementById('s_category');
+    if (product.category_id && ![...catSelect.options].some(o => o.value === String(product.category_id))) {
+        const opt = document.createElement('option');
+        opt.value = product.category_id;
+        opt.textContent = `Kategoriya #${product.category_id}`;
+        catSelect.appendChild(opt);
+    }
+    catSelect.value = product.category_id || '';
+    document.getElementById('s_image').value = product.image_url || '';
+    document.getElementById('form-title').textContent = 'Mahsulotni tahrirlash';
+    document.getElementById('s-submit').textContent = 'Saqlash';
+    document.getElementById('s-cancel').hidden = false;
+    document.getElementById('seller-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+document.getElementById('s-cancel').addEventListener('click', () => setEditMode(null));
+
 document.getElementById('seller-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = document.getElementById('s-msg');
+    const wasEditing = editingId !== null;
     try {
-        await apiFetch('/products', {
-            method: 'POST',
+        await apiFetch(wasEditing ? `/products/${editingId}` : '/products', {
+            method: wasEditing ? 'PUT' : 'POST',
             body: {
                 name: document.getElementById('s_name').value,
                 description: document.getElementById('s_description').value,
@@ -32,9 +71,9 @@ document.getElementById('seller-form').addEventListener('submit', async (e) => {
                 image_url: document.getElementById('s_image').value
             }
         });
+        setEditMode(null); // formani tozalaydi, yangi-mahsulot rejimiga qaytaradi
         msg.style.color = 'green';
-        msg.textContent = "Mahsulot qo'shildi ✓";
-        e.target.reset();
+        msg.textContent = wasEditing ? 'Mahsulot yangilandi ✓' : "Mahsulot qo'shildi ✓";
         loadMyProducts();
     } catch (err) {
         msg.style.color = 'red';
@@ -46,6 +85,7 @@ async function loadMyProducts() {
     const box = document.getElementById('my-products-box');
     try {
         const products = await apiFetch('/products/mine');
+        myProducts = products;
         if (products.length === 0) {
             box.innerHTML = "<p>Hali mahsulot qo'shmagansiz.</p>";
             return;
@@ -58,25 +98,77 @@ async function loadMyProducts() {
                         <td>${escapeHtml(p.name)}</td>
                         <td>${Number(p.price).toLocaleString()} so'm</td>
                         <td>${p.stock_qty}</td>
-                        <td><button class="btn-danger" onclick="deleteProduct(${p.id})">O'chirish</button></td>
+                        <td class="row-actions">
+                            <button type="button" class="btn-edit" data-id="${Number(p.id)}">Tahrirlash</button>
+                            <button class="btn-danger" onclick="deleteProduct(${Number(p.id)})">O'chirish</button>
+                        </td>
                     </tr>
                 `).join('')}
             </table>
         `;
     } catch (e) {
-        box.innerHTML = `<p>Xatolik: ${e.message}</p>`;
+        box.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
     }
 }
+
+// Tahrirlash tugmasi: id data-atribut orqali olinadi, ma'lumot keshdan topiladi
+document.getElementById('my-products-box').addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-edit');
+    if (!btn) return;
+    const product = myProducts.find(p => p.id === Number(btn.dataset.id));
+    if (product) setEditMode(product);
+});
 
 async function deleteProduct(id) {
     if (!confirm("Haqiqatan ham shu mahsulotni o'chirmoqchimisiz?")) return;
     try {
         await apiFetch(`/products/${id}`, { method: 'DELETE' });
+        if (editingId === id) setEditMode(null);
         loadMyProducts();
     } catch (e) {
+        // Masalan 409: "Bu mahsulot buyurtmalarda mavjud, o'chirib bo'lmaydi..."
         alert(e.message);
+    }
+}
+
+// ===== T2: sotuvchi mahsulotlari bo'yicha buyurtmalar =====
+const orderStatusLabels = {
+    pending: 'Kutilmoqda',
+    paid: "To'langan",
+    shipped: 'Yuborilgan',
+    completed: 'Yakunlangan',
+    cancelled: 'Bekor qilingan'
+};
+
+async function loadSellerOrders() {
+    const box = document.getElementById('seller-orders-box');
+    try {
+        const rows = await apiFetch('/orders/seller');
+        if (rows.length === 0) {
+            box.innerHTML = "<p>Hali mahsulotlaringiz bo'yicha buyurtma yo'q.</p>";
+            return;
+        }
+        box.innerHTML = `
+            <table>
+                <tr><th>Buyurtma №</th><th>Sana</th><th>Mahsulot</th><th>Mijoz</th><th>Soni</th><th>Narxi</th><th>Holati</th></tr>
+                ${rows.map(r => `
+                    <tr>
+                        <td>${r.order_id}</td>
+                        <td>${new Date(r.created_at).toLocaleString()}</td>
+                        <td>${escapeHtml(r.product_name)}</td>
+                        <td>${escapeHtml(r.customer_name)}</td>
+                        <td>${r.quantity}</td>
+                        <td>${Number(r.price).toLocaleString()} so'm</td>
+                        <td>${escapeHtml(orderStatusLabels[r.status] || r.status)}</td>
+                    </tr>
+                `).join('')}
+            </table>
+        `;
+    } catch (e) {
+        box.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
     }
 }
 
 loadCategories();
 loadMyProducts();
+loadSellerOrders();

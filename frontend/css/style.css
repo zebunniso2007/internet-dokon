@@ -411,3 +411,35 @@ footer { padding: 28px 16px 96px; text-align: center; font-size: 14px; color: va
 @media (prefers-reduced-motion: reduce) {
     * { animation: none !important; transition: none !important; }
 }
+
+/* ===== T2: buyurtma tafsilotlari ===== */
+.order-row { cursor: pointer; }
+.order-row:hover, .order-row.open { background: var(--tint); }
+.order-detail-row > td { padding: 0; background: var(--tint); }
+.order-detail-row table.order-items { margin: 8px 0; width: 100%; }
+
+/* ===== T5: profil ===== */
+.profile-card, .profile-form { max-width: 420px; margin: 16px auto; padding: 20px; border-radius: 16px; background: #fff; border: 1px solid var(--line); }
+.profile-form[hidden] { display: none; }
+.profile-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.profile-row > span:first-child { color: var(--muted); }
+.profile-row strong { text-align: right; overflow-wrap: anywhere; }
+.profile-row .mono { font-family: monospace; }
+.role-badge { padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight: 800; color: #fff; background: var(--muted); }
+.role-badge.role-seller { background: var(--accent); }
+.role-badge.role-admin { background: var(--brand); }
+.profile-orders-link { display: block; margin-top: 16px; text-align: center; text-decoration: none; }
+.profile-form .error.ok { color: var(--accent); }
+
+/* ===== T4: tahrirlash ===== */
+.row-actions { white-space: nowrap; }
+.row-actions button { margin: 2px 4px 2px 0; }
+td .btn-edit { padding: 8px 12px; background: var(--accent); }
+.btn-cancel { background: var(--muted); margin-left: 8px; }
+.btn-cancel[hidden] { display: none; }
+
+/* ===== T7: pagination ===== */
+.sort-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 10px 0; font-size: 14px; }
+.sort-bar select { padding: 8px 12px; font-size: 16px; border: 1px solid var(--border, #c9b79c); border-radius: 12px; background: var(--surface, #FBF5EA); }
+.load-more-wrap { display: flex; justify-content: center; margin: 20px 0; }
+.load-more-wrap .btn[hidden] { display: none; }

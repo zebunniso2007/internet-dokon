@@ -1,0 +1,144 @@
+# Internet do'kon
+
+Universitetning "Individual loyiha" fani uchun oddiy internet do'kon (kiyim-kechak va oziq-ovqat). Xaridorlar mahsulotlarni ko'radi, savatga qo'shadi va buyurtma beradi. Foydalanuvchilar sotuvchi bo'lish uchun ariza topshiradi, admin uni tasdiqlaydi.
+
+## Talablar
+
+- Node.js 18 yoki undan yuqori
+- MySQL 8 (yoki 5.7+)
+- Frontend uchun oddiy statik server: `python3` yoki VS Code Live Server
+
+## O'rnatish
+
+### 1. Ma'lumotlar bazasi
+
+```bash
+mysql -u root -p < backend/sql/schema.sql       # internet_dokon bazasi va jadvallar
+mysql -u root -p < backend/sql/seed.sql         # ixtiyoriy: kategoriyalar (takroran ishga tushirsa bo'ladi)
+```
+
+Eslatma: `schema.sql` bazani yaratadi, lekin jadvallarni `IF NOT EXISTS` siz yaratadi. Baza yoki jadvallar allaqachon mavjud bo'lsa, avval `SHOW TABLES;` bilan tekshiring, aks holda xato chiqadi.
+
+### 2. Backend sozlamalari
+
+```bash
+cd backend
+cp .env.example .env
+```
+
+`backend/.env` faylida quyidagilarni to'ldiring:
+
+| O'zgaruvchi | Izoh |
+|---|---|
+| `PORT` | Server porti (standart `5000`) |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | MySQL ulanish ma'lumotlari |
+| `JWT_SECRET` | Uzun tasodifiy qator (tavsiya: kamida 32 belgi) |
+| `JWT_EXPIRES_IN` | Token muddati, masalan `7d` |
+
+`.env` faylini Git'ga qo'shmang.
+
+### 3. Paketlarni o'rnatish va serverni ishga tushirish
+
+```bash
+npm install
+npm run dev      # http://localhost:5000 (nodemon bilan)
+```
+
+Tekshirish: `http://localhost:5000/` manzili `Internet do'kon API (MySQL) ishlayapti` xabarini qaytarishi kerak.
+
+### 4. Frontend'ni ishga tushirish
+
+Ikkinchi terminalda:
+
+```bash
+cd frontend
+python3 -m http.server 8080      # http://localhost:8080
+```
+
+Yoki VS Code'da `frontend/index.html` ni **Live Server** bilan oching. Frontend backend manziliga `frontend/js/api.js` dagi `API_BASE` orqali murojaat qiladi (standart: port 5000).
+
+## Birinchi admin
+
+Admin rolini faqat SQL orqali beriladi. Avval `register.html` orqali oddiy akkaunt oching, so'ng:
+
+```sql
+UPDATE users SET role = 'admin' WHERE email = 'sizning@emailingiz.com';
+```
+
+Keyin saytdan qayta kiring, "Admin" bo'limi ko'rinadi.
+
+## Rollar
+
+| Rol | Imkoniyatlari |
+|---|---|
+| `customer` | Mahsulotlarni ko'rish, savat, buyurtma, buyurtmani bekor qilish, sotuvchilikka ariza |
+| `seller` | O'z mahsulotlarini boshqarish va ular bo'yicha buyurtmalarni ko'rish |
+| `admin` | Sotuvchi arizalarini tasdiqlash/rad etish, kategoriya qo'shish, barcha buyurtmalar holatini o'zgartirish |
+
+Sotuvchi bo'lish: `PUT /api/auth/become-seller` arizani `pending` holatiga o'tkazadi, admin tasdiqlagach rol `seller` bo'ladi.
+
+## API qisqa jadvali
+
+Barcha yo'llar `/api` prefiksi bilan. Himoyalangan yo'llar `Authorization: Bearer <token>` sarlavhasini talab qiladi.
+
+| Yo'nalish | Endpoint | Kim uchun |
+|---|---|---|
+| auth | `POST /api/auth/register` | Hammaga |
+| auth | `POST /api/auth/login` | Hammaga |
+| auth | `GET /api/auth/me` | Kirgan foydalanuvchi |
+| auth | `PUT /api/auth/profile` | Kirgan foydalanuvchi (ismni o'zgartirish) |
+| auth | `PUT /api/auth/password` | Kirgan foydalanuvchi (parolni o'zgartirish) |
+| auth | `PUT /api/auth/become-seller` | Kirgan foydalanuvchi |
+| auth | `GET /api/auth/seller-requests` | Admin |
+| auth | `PUT /api/auth/seller-requests/:id/approve` | Admin |
+| auth | `PUT /api/auth/seller-requests/:id/reject` | Admin |
+| products | `GET /api/products` | Hammaga. Parametrlar: `category_id`, `q` (qidiruv), `sort` (`yangi`, `arzon`, `qimmat`), `page`, `limit` (standart 12, eng ko'pi 50). `page`/`limit` bo'lmasa to'liq massiv, bo'lsa `{items, total, page, limit, has_more}` |
+| products | `GET /api/products/mine` | Sotuvchi, admin |
+| products | `GET /api/products/:id` | Hammaga |
+| products | `POST /api/products` | Sotuvchi, admin |
+| products | `PUT /api/products/:id` | Egasi yoki admin |
+| products | `DELETE /api/products/:id` | Egasi yoki admin |
+| categories | `GET /api/categories` | Hammaga |
+| categories | `POST /api/categories` | Admin |
+| cart | `GET /api/cart` | Kirgan foydalanuvchi |
+| cart | `POST /api/cart` | Kirgan foydalanuvchi |
+| cart | `DELETE /api/cart/:id` | Kirgan foydalanuvchi |
+| orders | `POST /api/orders` | Kirgan foydalanuvchi |
+| orders | `GET /api/orders/my` | Kirgan foydalanuvchi |
+| orders | `GET /api/orders/seller` | Sotuvchi, admin (o'z mahsulotlari bo'yicha buyurtma qatorlari) |
+| orders | `GET /api/orders/:id` | Buyurtma egasi yoki admin |
+| orders | `PUT /api/orders/:id/cancel` | Kirgan foydalanuvchi |
+| orders | `GET /api/orders` | Admin |
+| orders | `PUT /api/orders/:id/status` | Admin |
+
+## Loyiha tuzilmasi
+
+```
+backend/
+  server.js              kirish nuqtasi
+  sql/schema.sql         baza sxemasi
+  sql/seed.sql           kategoriyalar
+  src/app.js             Express ilovasi, marshrutlar
+  src/routes/            API marshrutlari
+  src/controllers/       biznes mantiq
+  src/middleware/        auth, xatoliklarni qayta ishlash
+  src/config/db.js       MySQL ulanishi
+frontend/
+  *.html                 sahifalar
+  css/style.css          dizayn
+  js/                    sahifa skriptlari, api.js markaziy fayl
+```
+
+## Testlar
+
+```
+cd backend
+npm install
+npm test
+```
+
+- Testlar Node.js ichki `node:test` kutubxonasida yozilgan (yangi paket kerak emas), `backend/tests/` papkasida.
+- Testlar HAQIQIY `internet_dokon` bazasida ishlaydi, shuning uchun `backend/.env` to'g'ri sozlangan bo'lishi kerak.
+- Har test yaratgan hamma narsa (foydalanuvchi, mahsulot, kategoriya, buyurtma) nomi `wave_test_` bilan boshlanadi va fayl oxirida o'chiriladi. Mavjud ma'lumotga tegilmaydi.
+- Test o'rtada to'xtab qolsa, qoldiqni `wave_test_%` bo'yicha qidirib qo'lda o'chirish mumkin.
+- `todo` bilan belgilangan testlar ma'lum xatolarni bildiradi (xato tuzatilganda ular o'tadi).

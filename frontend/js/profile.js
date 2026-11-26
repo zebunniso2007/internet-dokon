@@ -1,0 +1,89 @@
+// Profil sahifasi: ma'lumot, ism va parol o'zgartirish
+const box = document.getElementById('profile-box');
+const nameForm = document.getElementById('name-form');
+const passForm = document.getElementById('pass-form');
+
+const roleLabels = { customer: 'Xaridor', seller: 'Sotuvchi', admin: 'Admin' };
+const sellerLabels = {
+    none: 'Ariza yuborilmagan',
+    pending: "Ko'rib chiqilmoqda",
+    approved: 'Tasdiqlangan',
+    rejected: 'Rad etilgan'
+};
+
+function showMsg(el, text, ok) {
+    el.textContent = text;
+    el.classList.toggle('ok', !!ok);
+}
+
+function renderProfile(user, ordersCount) {
+    const status = user.seller_status || 'none';
+    box.innerHTML = `
+        <div class="profile-card">
+            <div class="profile-row"><span>Ism</span><strong>${escapeHtml(user.full_name)}</strong></div>
+            <div class="profile-row"><span>Email</span><strong>${escapeHtml(user.email)}</strong></div>
+            <div class="profile-row"><span>Rol</span>
+                <span class="role-badge role-${escapeHtml(user.role)}">${escapeHtml(roleLabels[user.role] || user.role)}</span></div>
+            <div class="profile-row"><span>Sotuvchi holati</span>
+                <strong>${escapeHtml(sellerLabels[status] || status)}</strong></div>
+            <div class="profile-row"><span>Buyurtmalar soni</span>
+                <strong class="mono">${Number(ordersCount) || 0}</strong></div>
+            <a href="orders.html" class="btn profile-orders-link">Buyurtmalarim</a>
+        </div>`;
+    document.getElementById('full-name').value = user.full_name;
+}
+
+async function loadProfile() {
+    if (!getToken()) {
+        box.innerHTML = `<p>Profilni ko'rish uchun <a href="login.html">tizimga kiring</a>.</p>`;
+        return;
+    }
+    try {
+        const data = await apiFetch('/auth/me');
+        if (!data) return;
+        saveSession(data.token, data.user);
+        renderNavAuth();
+        renderProfile(data.user, data.orders_count);
+        nameForm.hidden = false;
+        passForm.hidden = false;
+    } catch (e) {
+        box.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
+    }
+}
+
+nameForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('name-msg');
+    const full_name = document.getElementById('full-name').value.trim();
+    if (!full_name) { showMsg(msg, "Ism bo'sh bo'lmasligi kerak", false); return; }
+    try {
+        const data = await apiFetch('/auth/profile', { method: 'PUT', body: { full_name } });
+        if (!data) return;
+        // localStorage dagi foydalanuvchini yangilash (token o'sha-o'sha)
+        saveSession(getToken(), data.user);
+        renderNavAuth();
+        const count = box.querySelector('.mono')?.textContent;
+        renderProfile(data.user, count);
+        showMsg(msg, data.message, true);
+    } catch (err) {
+        showMsg(msg, err.message, false);
+    }
+});
+
+passForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('pass-msg');
+    const old_password = document.getElementById('old-password').value;
+    const new_password = document.getElementById('new-password').value;
+    if (new_password.length < 6) { showMsg(msg, "Yangi parol kamida 6 belgidan iborat bo'lsin", false); return; }
+    try {
+        const data = await apiFetch('/auth/password', { method: 'PUT', body: { old_password, new_password } });
+        if (!data) return;
+        passForm.reset();
+        showMsg(msg, data.message, true);
+    } catch (err) {
+        showMsg(msg, err.message, false);
+    }
+});
+
+loadProfile();

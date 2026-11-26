@@ -106,8 +106,8 @@ Mark finished tasks with `[x]`. Recommended order: T1, T2, T3, T4, T5, T6, then 
 - Done when: ordering more than stock fails with a clear message and changes nothing; a successful order reduces stock; cancelling restores it; negative or zero quantity is rejected; concurrent orders cannot oversell.
 
 ### T2. Order details and seller orders
-- [ ] Backend: `GET /api/orders/:id` (owner or admin; others get 404) returning the order and its items (product name, quantity, price). `GET /api/orders/seller` (seller or admin): order lines for the seller's own products (order id, date, product, quantity, price, status); admin sees all; expose only the customer's first name or full name, no email or other personal data. Register `/my` and `/seller` BEFORE `/:id` in the router.
-- [ ] Frontend: `orders.html` row click expands the items; `seller.html` gets a table for orders of the seller's products.
+- [x] Backend: `GET /api/orders/:id` (owner or admin; others get 404) returning the order and its items (product name, quantity, price). `GET /api/orders/seller` (seller or admin): order lines for the seller's own products (order id, date, product, quantity, price, status); admin sees all; expose only the customer's first name or full name, no email or other personal data. Register `/my` and `/seller` BEFORE `/:id` in the router.
+- [x] Frontend: `orders.html` row click expands the items; `seller.html` gets a table for orders of the seller's products.
 - Done when: a customer sees exactly what they bought; a seller sees only lines for their own products.
 
 ### T3. Admin: manage sellers and split the panel into tabs
@@ -116,13 +116,13 @@ Mark finished tasks with `[x]`. Recommended order: T1, T2, T3, T4, T5, T6, then 
 - Done when: no SQL is needed to demote a seller or to reconsider a rejected application.
 
 ### T4. Seller product edit and delete errors
-- [ ] `seller.html`: "Tahrirlash" button per row fills the form; saving calls `PUT /api/products/:id` (backend exists and checks ownership).
-- [ ] `productController.remove`: first delete the product's rows from `cart_items`; if the product is referenced by orders (MySQL errno 1451) return 409 with "Bu mahsulot buyurtmalarda mavjud, o'chirib bo'lmaydi. Omborni 0 qilib qo'ying". The frontend shows this message.
+- [x] `seller.html`: "Tahrirlash" button per row fills the form; saving calls `PUT /api/products/:id` (backend exists and checks ownership).
+- [x] `productController.remove`: first delete the product's rows from `cart_items`; if the product is referenced by orders (MySQL errno 1451) return 409 with "Bu mahsulot buyurtmalarda mavjud, o'chirib bo'lmaydi. Omborni 0 qilib qo'ying". The frontend shows this message.
 
 ### T5. Profile page
-- [ ] New `frontend/profile.html` in the existing style with bottom nav: name, email, role badge, seller status, number of orders.
-- [ ] Backend: `PUT /api/auth/profile` (`{full_name}`), `PUT /api/auth/password` (`{old_password, new_password}`; verify old password with bcrypt, new password at least 6 characters).
-- [ ] The "Profil" links (navbar and bottom nav) go to `profile.html` instead of `orders.html`; add `profile.html` to the map in `setupBottomNav` (`js/api.js`); update `localStorage` user after a name change.
+- [x] New `frontend/profile.html` in the existing style with bottom nav: name, email, role badge, seller status, number of orders.
+- [x] Backend: `PUT /api/auth/profile` (`{full_name}`), `PUT /api/auth/password` (`{old_password, new_password}`; verify old password with bcrypt, new password at least 6 characters).
+- [x] The "Profil" links (navbar and bottom nav) go to `profile.html` instead of `orders.html`; add `profile.html` to the map in `setupBottomNav` (`js/api.js`); update `localStorage` user after a name change.
 
 ### T6. Security hardening
 - [ ] `requireAuth`: after verifying the token, load the user's current role from the DB and set `req.user.role` from it (a revoked seller loses access immediately). Return 401 if the user no longer exists.
@@ -132,11 +132,11 @@ Mark finished tasks with `[x]`. Recommended order: T1, T2, T3, T4, T5, T6, then 
 - [ ] Validation on product create and update: name not empty and <= 200 chars, price > 0, `stock_qty` integer >= 0, `image_url` (if present) starts with `http://` or `https://`.
 
 ### T7. Pagination and sorting (optional)
-- [ ] `GET /api/products?page=&limit=&sort=` where sort is `yangi | arzon | qimmat`; default limit 12. Home page "Yana yuklash" button. Search and category filter keep working.
+- [x] `GET /api/products?page=&limit=&sort=` where sort is `yangi | arzon | qimmat`; default limit 12. Home page "Yana yuklash" button. Search and category filter keep working.
 
 ### T8. Project README and seed data
-- [ ] Root `README.md`: requirements (Node.js, MySQL), setup (create DB from `schema.sql`, copy `.env.example` to `.env`, `npm install`, `npm run dev`, serving the frontend), how to create the first admin, roles, API summary.
-- [ ] `backend/sql/seed.sql`: only categories (Kiyim, Oziq-ovqat, Elektronika). No fake products with invented image URLs.
+- [x] Root `README.md`: requirements (Node.js, MySQL), setup (create DB from `schema.sql`, copy `.env.example` to `.env`, `npm install`, `npm run dev`, serving the frontend), how to create the first admin, roles, API summary.
+- [x] `backend/sql/seed.sql`: only categories (Kiyim, Oziq-ovqat, Elektronika). No fake products with invented image URLs.
 
 ### T9. Frontend polish
 - [ ] `via.placeholder.com` is an unreliable external service used as image fallback in `index.js` and `product.js`; replace it with an inline SVG data URI.
