@@ -127,8 +127,8 @@ async function changePassword(req, res, next) {
             return res.status(400).json({ message: 'Yangi parol kamida 6 belgidan iborat bo\'lsin' });
         }
         // bcrypt 72 baytdan keyingisini e'tiborsiz qoldiradi
-        if (new_password.length > 72) {
-            return res.status(400).json({ message: 'Yangi parol 72 belgidan oshmasligi kerak' });
+        if (Buffer.byteLength(new_password, 'utf8') > 72) {
+            return res.status(400).json({ message: 'Yangi parol 72 baytdan oshmasligi kerak' });
         }
         const rows = await execute('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
         if (rows.length === 0) {

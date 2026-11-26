@@ -72,7 +72,7 @@ Keyin saytdan qayta kiring, "Admin" bo'limi ko'rinadi.
 | Rol | Imkoniyatlari |
 |---|---|
 | `customer` | Mahsulotlarni ko'rish, savat, buyurtma, buyurtmani bekor qilish, sotuvchilikka ariza |
-| `seller` | Faqat o'z mahsulotlarini qo'shish va ko'rish |
+| `seller` | O'z mahsulotlarini boshqarish va ular bo'yicha buyurtmalarni ko'rish |
 | `admin` | Sotuvchi arizalarini tasdiqlash/rad etish, kategoriya qo'shish, barcha buyurtmalar holatini o'zgartirish |
 
 Sotuvchi bo'lish: `PUT /api/auth/become-seller` arizani `pending` holatiga o'tkazadi, admin tasdiqlagach rol `seller` bo'ladi.
@@ -86,6 +86,8 @@ Barcha yo'llar `/api` prefiksi bilan. Himoyalangan yo'llar `Authorization: Beare
 | auth | `POST /api/auth/register` | Hammaga |
 | auth | `POST /api/auth/login` | Hammaga |
 | auth | `GET /api/auth/me` | Kirgan foydalanuvchi |
+| auth | `PUT /api/auth/profile` | Kirgan foydalanuvchi (ismni o'zgartirish) |
+| auth | `PUT /api/auth/password` | Kirgan foydalanuvchi (parolni o'zgartirish) |
 | auth | `PUT /api/auth/become-seller` | Kirgan foydalanuvchi |
 | auth | `GET /api/auth/seller-requests` | Admin |
 | auth | `PUT /api/auth/seller-requests/:id/approve` | Admin |
@@ -103,6 +105,8 @@ Barcha yo'llar `/api` prefiksi bilan. Himoyalangan yo'llar `Authorization: Beare
 | cart | `DELETE /api/cart/:id` | Kirgan foydalanuvchi |
 | orders | `POST /api/orders` | Kirgan foydalanuvchi |
 | orders | `GET /api/orders/my` | Kirgan foydalanuvchi |
+| orders | `GET /api/orders/seller` | Sotuvchi, admin (o'z mahsulotlari bo'yicha buyurtma qatorlari) |
+| orders | `GET /api/orders/:id` | Buyurtma egasi yoki admin |
 | orders | `PUT /api/orders/:id/cancel` | Kirgan foydalanuvchi |
 | orders | `GET /api/orders` | Admin |
 | orders | `PUT /api/orders/:id/status` | Admin |

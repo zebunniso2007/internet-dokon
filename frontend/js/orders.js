@@ -40,7 +40,7 @@ async function loadOrders() {
             });
         });
     } catch (e) {
-        box.innerHTML = `<p>Xatolik: ${e.message}</p>`;
+        box.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
     }
 }
 
