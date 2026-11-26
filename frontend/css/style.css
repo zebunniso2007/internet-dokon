@@ -411,3 +411,16 @@ footer { padding: 28px 16px 96px; text-align: center; font-size: 14px; color: va
 @media (prefers-reduced-motion: reduce) {
     * { animation: none !important; transition: none !important; }
 }
+
+/* ===== T5: profil ===== */
+.profile-card, .profile-form { max-width: 420px; margin: 16px auto; padding: 20px; border-radius: 16px; background: #fff; border: 1px solid var(--line); }
+.profile-form[hidden] { display: none; }
+.profile-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.profile-row > span:first-child { color: var(--muted); }
+.profile-row strong { text-align: right; overflow-wrap: anywhere; }
+.profile-row .mono { font-family: monospace; }
+.role-badge { padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight: 800; color: #fff; background: var(--muted); }
+.role-badge.role-seller { background: var(--accent); }
+.role-badge.role-admin { background: var(--brand); }
+.profile-orders-link { display: block; margin-top: 16px; text-align: center; text-decoration: none; }
+.profile-form .error.ok { color: var(--accent); }

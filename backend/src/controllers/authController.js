@@ -80,7 +80,68 @@ async function me(req, res, next) {
         if (rows.length === 0) {
             return res.status(404).json({ message: 'Foydalanuvchi topilmadi' });
         }
-        res.json({ token: generateToken(rows[0]), user: publicUser(rows[0]) });
+        // Profil sahifasi uchun buyurtmalar soni (user tuzilmasi o'zgarmaydi)
+        const cnt = await execute('SELECT COUNT(*) AS n FROM orders WHERE user_id = ?', [req.user.id]);
+        res.json({
+            token: generateToken(rows[0]),
+            user: publicUser(rows[0]),
+            orders_count: Number(cnt[0].n)
+        });
+    } catch (err) {
+        next(err);
+    }
+}
+
+// PUT /api/auth/profile - ismni o'zgartirish
+async function updateProfile(req, res, next) {
+    try {
+        const fullName = typeof req.body.full_name === 'string' ? req.body.full_name.trim() : '';
+        if (!fullName) {
+            return res.status(400).json({ message: 'Ism bo\'sh bo\'lmasligi kerak' });
+        }
+        if (fullName.length > 100) {
+            return res.status(400).json({ message: 'Ism 100 belgidan oshmasligi kerak' });
+        }
+        await execute('UPDATE users SET full_name = ? WHERE id = ?', [fullName, req.user.id]);
+        const rows = await execute(
+            'SELECT id, full_name, email, role, seller_status FROM users WHERE id = ?',
+            [req.user.id]
+        );
+        if (rows.length === 0) {
+            return res.status(404).json({ message: 'Foydalanuvchi topilmadi' });
+        }
+        res.json({ message: 'Ism yangilandi', user: publicUser(rows[0]) });
+    } catch (err) {
+        next(err);
+    }
+}
+
+// PUT /api/auth/password - parolni o'zgartirish (eski parol tekshiriladi)
+async function changePassword(req, res, next) {
+    try {
+        const { old_password, new_password } = req.body;
+        if (typeof old_password !== 'string' || typeof new_password !== 'string' || !old_password || !new_password) {
+            return res.status(400).json({ message: 'Eski va yangi parolni kiriting' });
+        }
+        if (new_password.length < 6) {
+            return res.status(400).json({ message: 'Yangi parol kamida 6 belgidan iborat bo\'lsin' });
+        }
+        // bcrypt 72 baytdan keyingisini e'tiborsiz qoldiradi
+        if (new_password.length > 72) {
+            return res.status(400).json({ message: 'Yangi parol 72 belgidan oshmasligi kerak' });
+        }
+        const rows = await execute('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
+        if (rows.length === 0) {
+            return res.status(404).json({ message: 'Foydalanuvchi topilmadi' });
+        }
+        const match = await bcrypt.compare(old_password, rows[0].password_hash);
+        if (!match) {
+            // 400 (401 emas): frontend 401 da avtomatik logout qiladi
+            return res.status(400).json({ message: 'Eski parol noto\'g\'ri' });
+        }
+        const hash = await bcrypt.hash(new_password, 10);
+        await execute('UPDATE users SET password_hash = ? WHERE id = ?', [hash, req.user.id]);
+        res.json({ message: 'Parol o\'zgartirildi' });
     } catch (err) {
         next(err);
     }
@@ -148,7 +209,7 @@ function decideSeller(approve) {
 }
 
 module.exports = {
-    register, login, me, becomeSeller, listSellerRequests,
+    register, login, me, updateProfile, changePassword, becomeSeller, listSellerRequests,
     approveSeller: decideSeller(true),
     rejectSeller: decideSeller(false)
 };
