@@ -37,7 +37,15 @@ function setEditMode(product) {
     document.getElementById('s_description').value = product.description || '';
     document.getElementById('s_price').value = product.price;
     document.getElementById('s_stock').value = product.stock_qty;
-    document.getElementById('s_category').value = product.category_id || '';
+    // Kategoriyalar hali yuklanmagan bo'lsa ham qiymat yo'qolmasligi uchun vaqtincha option qo'shiladi
+    const catSelect = document.getElementById('s_category');
+    if (product.category_id && ![...catSelect.options].some(o => o.value === String(product.category_id))) {
+        const opt = document.createElement('option');
+        opt.value = product.category_id;
+        opt.textContent = `Kategoriya #${product.category_id}`;
+        catSelect.appendChild(opt);
+    }
+    catSelect.value = product.category_id || '';
     document.getElementById('s_image').value = product.image_url || '';
     document.getElementById('form-title').textContent = 'Mahsulotni tahrirlash';
     document.getElementById('s-submit').textContent = 'Saqlash';

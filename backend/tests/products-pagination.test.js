@@ -149,3 +149,27 @@ test('q: mos kelmasa bo\'sh, total 0', async () => {
     assert.equal(r.body.total, 0);
     assert.deepEqual(r.body.items, []);
 });
+
+test('category_id noto\'g\'ri turda (massiv, obyekt, matn): 400, 500 emas', async () => {
+    for (const qs of [`category_id=${cat.id}&category_id=${cat.id}`, 'category_id[a]=1', 'category_id=abc', 'category_id=1%20OR%201%3D1']) {
+        const r = await ctx.api('GET', `/api/products?${qs}`);
+        assert.equal(r.status, 400, qs);
+    }
+});
+
+test('category_id bo\'sh qator: filtr qo\'llanmaydi (200)', async () => {
+    const r = await ctx.api('GET', '/api/products?category_id=&page=1&limit=1');
+    assert.equal(r.status, 200);
+});
+
+test('juda uzun q: 100 belgigacha qisqartiriladi, 500 emas', async () => {
+    const r = await ctx.api('GET', url(`q=${'a'.repeat(5000)}`));
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body, []);
+});
+
+test('page MAX_PAGE (1000) dan oshsa cheklanadi', async () => {
+    const r = await ctx.api('GET', url('page=5000&limit=2'));
+    assert.equal(r.status, 200);
+    assert.equal(r.body.page, 1000);
+});

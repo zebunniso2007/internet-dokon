@@ -86,6 +86,7 @@ function buildProductsUrl(page) {
 
 // append=false: 1-sahifadan boshlaydi; append=true: keyingi sahifani oxiriga qo'shadi
 async function loadProducts(append = false) {
+    clearTimeout(searchTimer); // kutayotgan qidiruv taymeri ortiqcha qayta yuklamasin
     const grid = document.getElementById('product-grid');
     const moreBtn = document.getElementById('load-more');
     const seq = ++loadSeq;

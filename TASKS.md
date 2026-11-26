@@ -116,7 +116,7 @@ Mark finished tasks with `[x]`. Recommended order: T1, T2, T3, T4, T5, T6, then 
 - Done when: no SQL is needed to demote a seller or to reconsider a rejected application.
 
 ### T4. Seller product edit and delete errors
-- [ ] `seller.html`: "Tahrirlash" button per row fills the form; saving calls `PUT /api/products/:id` (backend exists and checks ownership).
+- [x] `seller.html`: "Tahrirlash" button per row fills the form; saving calls `PUT /api/products/:id` (backend exists and checks ownership).
 - [x] `productController.remove`: first delete the product's rows from `cart_items`; if the product is referenced by orders (MySQL errno 1451) return 409 with "Bu mahsulot buyurtmalarda mavjud, o'chirib bo'lmaydi. Omborni 0 qilib qo'ying". The frontend shows this message.
 
 ### T5. Profile page
@@ -132,7 +132,7 @@ Mark finished tasks with `[x]`. Recommended order: T1, T2, T3, T4, T5, T6, then 
 - [ ] Validation on product create and update: name not empty and <= 200 chars, price > 0, `stock_qty` integer >= 0, `image_url` (if present) starts with `http://` or `https://`.
 
 ### T7. Pagination and sorting (optional)
-- [ ] `GET /api/products?page=&limit=&sort=` where sort is `yangi | arzon | qimmat`; default limit 12. Home page "Yana yuklash" button. Search and category filter keep working.
+- [x] `GET /api/products?page=&limit=&sort=` where sort is `yangi | arzon | qimmat`; default limit 12. Home page "Yana yuklash" button. Search and category filter keep working.
 
 ### T8. Project README and seed data
 - [x] Root `README.md`: requirements (Node.js, MySQL), setup (create DB from `schema.sql`, copy `.env.example` to `.env`, `npm install`, `npm run dev`, serving the frontend), how to create the first admin, roles, API summary.

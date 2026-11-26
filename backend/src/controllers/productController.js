@@ -8,7 +8,8 @@ const SORTS = {
 };
 const DEFAULT_LIMIT = 12;
 const MAX_LIMIT = 50;
-const MAX_PAGE = 100000; // offset ilmiy yozuvga (1e+24) aylanib ketmasligi uchun
+const MAX_PAGE = 1000; // offset ilmiy yozuvga (1e+24) aylanib ketmasligi va katta OFFSET sekinlashmasligi uchun
+const MAX_Q_LENGTH = 100; // qidiruv matni uzunligi chegarasi
 
 // Musbat butun son bo'lmasa standart qiymatga qaytadi
 function toPositiveInt(value, fallback) {
@@ -28,13 +29,17 @@ async function getAll(req, res, next) {
 
         const params = [];
         const conds = [];
-        if (category_id) {
+        if (category_id !== undefined && category_id !== '') {
+            // ?category_id[a]=1 yoki ?category_id=1&category_id=2 kabi massiv/obyekt qiymatlar rad etiladi
+            if (typeof category_id !== 'string' || !/^\d{1,10}$/.test(category_id)) {
+                return res.status(400).json({ message: 'category_id musbat butun son bo\'lishi kerak' });
+            }
             conds.push('category_id = ?');
-            params.push(category_id);
+            params.push(Number(category_id));
         }
         if (typeof q === 'string' && q.trim()) {
             // LIKE belgilarini (% _ \) oddiy matn sifatida qidiramiz
-            const safe = q.trim().replace(/[\\%_]/g, ch => '\\' + ch);
+            const safe = q.trim().slice(0, MAX_Q_LENGTH).replace(/[\\%_]/g, ch => '\\' + ch);
             conds.push('name LIKE ?');
             params.push(`%${safe}%`);
         }
