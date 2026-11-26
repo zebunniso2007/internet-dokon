@@ -1,36 +1,86 @@
-const { execute } = require('../config/db');
+const { execute, withTransaction } = require('../config/db');
+
+// Foydalanuvchiga ko'rinadigan xato (status bilan), errorHandler xabarni mijozga chiqaradi
+function httpError(status, message) {
+    return Object.assign(new Error(message), { status });
+}
+
+const ALLOWED_STATUSES = ['pending', 'paid', 'shipped', 'completed', 'cancelled'];
+
+// Buyurtma qatorlari bo'yicha omborni qaytaradi (faqat tranzaksiya ichida chaqiriladi)
+async function restoreStock(conn, orderId) {
+    const [items] = await conn.execute(
+        'SELECT product_id, quantity FROM order_items WHERE order_id = ? ORDER BY product_id',
+        [orderId]
+    );
+    for (const item of items) {
+        await conn.execute(
+            'UPDATE products SET stock_qty = stock_qty + ? WHERE id = ?',
+            [item.quantity, item.product_id]
+        );
+    }
+}
 
 // POST /api/orders
+// Hammasi bitta tranzaksiyada: savat + mahsulotlar FOR UPDATE bilan qulflanadi,
+// ombor tekshiriladi, buyurtma yoziladi, ombor kamayadi, savat tozalanadi.
+// Narx faqat bazadan olinadi (mijoz yuborgan narx hech qachon ishlatilmaydi).
 async function createOrder(req, res, next) {
     try {
-        const items = await execute(
-            `SELECT c.product_id, c.quantity, p.price
-             FROM cart_items c JOIN products p ON p.id = c.product_id
-             WHERE c.user_id = ?`,
-            [req.user.id]
-        );
-        if (items.length === 0) {
-            return res.status(400).json({ message: 'Savat bo\'sh' });
-        }
-
-        const total = items.reduce((sum, i) => sum + Number(i.price) * i.quantity, 0);
-
-        const orderResult = await execute(
-            'INSERT INTO orders (user_id, total_price) VALUES (?, ?)',
-            [req.user.id, total]
-        );
-        const orderId = orderResult.insertId;
-
-        for (const item of items) {
-            await execute(
-                'INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)',
-                [orderId, item.product_id, item.quantity, item.price]
+        const result = await withTransaction(async (conn) => {
+            // ORDER BY p.id: qulflar doim bir xil tartibda olinadi (deadlock ehtimoli kamayadi)
+            const [items] = await conn.execute(
+                `SELECT c.product_id, c.quantity, p.name, p.price, p.stock_qty
+                 FROM cart_items c JOIN products p ON p.id = c.product_id
+                 WHERE c.user_id = ?
+                 ORDER BY p.id
+                 FOR UPDATE`,
+                [req.user.id]
             );
-        }
+            if (items.length === 0) {
+                throw httpError(400, 'Savat bo\'sh');
+            }
 
-        await execute('DELETE FROM cart_items WHERE user_id = ?', [req.user.id]);
+            // Avval hamma qatorni tekshiramiz: bittasi yetmasa hech narsa yozilmaydi
+            for (const item of items) {
+                const stock = Number(item.stock_qty) || 0;
+                if (item.quantity < 1 || item.quantity > stock) {
+                    throw httpError(400,
+                        `"${item.name}" mahsulotidan omborda faqat ${stock} dona bor, savatingizda ${item.quantity} dona`);
+                }
+            }
 
-        res.status(201).json({ message: 'Buyurtma yaratildi', order_id: orderId, total });
+            // Pul hisobi tiyinlarda (butun son), kasr xatolari yig'ilmasin
+            const totalCents = items.reduce(
+                (sum, i) => sum + Math.round(Number(i.price) * 100) * i.quantity, 0);
+            const total = totalCents / 100;
+
+            const [orderResult] = await conn.execute(
+                'INSERT INTO orders (user_id, total_price) VALUES (?, ?)',
+                [req.user.id, total]
+            );
+            const orderId = orderResult.insertId;
+
+            for (const item of items) {
+                await conn.execute(
+                    'INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)',
+                    [orderId, item.product_id, item.quantity, item.price]
+                );
+                const [upd] = await conn.execute(
+                    'UPDATE products SET stock_qty = stock_qty - ? WHERE id = ? AND stock_qty >= ?',
+                    [item.quantity, item.product_id, item.quantity]
+                );
+                if (upd.affectedRows === 0) {
+                    // Qator qulflangani uchun bo'lmasligi kerak; bo'lsa hammasi rollback qilinadi
+                    throw httpError(400, `"${item.name}" mahsuloti omborda yetarli emas`);
+                }
+            }
+
+            await conn.execute('DELETE FROM cart_items WHERE user_id = ?', [req.user.id]);
+            return { orderId, total };
+        });
+
+        res.status(201).json({ message: 'Buyurtma yaratildi', order_id: result.orderId, total: result.total });
     } catch (err) {
         next(err);
     }
@@ -64,10 +114,31 @@ async function getAllOrders(req, res, next) {
 }
 
 // PUT /api/orders/:id/status (faqat admin) { status }
+// cancelled buyurtma holati o'zgarmaydi; boshqa holatdan cancelled ga o'tganda ombor tiklanadi.
 async function updateStatus(req, res, next) {
     try {
         const { status } = req.body;
-        await execute('UPDATE orders SET status = ? WHERE id = ?', [status, req.params.id]);
+        if (typeof status !== 'string' || !ALLOWED_STATUSES.includes(status)) {
+            return res.status(400).json({
+                message: 'Noto\'g\'ri status. Ruxsat etilgan: ' + ALLOWED_STATUSES.join(', ')
+            });
+        }
+        await withTransaction(async (conn) => {
+            const [rows] = await conn.execute(
+                'SELECT status FROM orders WHERE id = ? FOR UPDATE',
+                [req.params.id]
+            );
+            if (rows.length === 0) {
+                throw httpError(404, 'Buyurtma topilmadi');
+            }
+            if (rows[0].status === 'cancelled') {
+                throw httpError(400, 'Bekor qilingan buyurtma holatini o\'zgartirib bo\'lmaydi');
+            }
+            if (status === 'cancelled') {
+                await restoreStock(conn, req.params.id);
+            }
+            await conn.execute('UPDATE orders SET status = ? WHERE id = ?', [status, req.params.id]);
+        });
         res.json({ message: 'Status yangilandi' });
     } catch (err) {
         next(err);
@@ -75,19 +146,23 @@ async function updateStatus(req, res, next) {
 }
 
 // PUT /api/orders/:id/cancel - faqat "kutilmoqda" holatidagi o'z buyurtmasini bekor qilish
+// Tranzaksiyada: buyurtma qulflanadi, ombor tiklanadi, holat cancelled bo'ladi.
 async function cancelOrder(req, res, next) {
     try {
-        const rows = await execute(
-            'SELECT status FROM orders WHERE id = ? AND user_id = ?',
-            [req.params.id, req.user.id]
-        );
-        if (rows.length === 0) {
-            return res.status(404).json({ message: 'Buyurtma topilmadi' });
-        }
-        if (rows[0].status !== 'pending') {
-            return res.status(400).json({ message: 'Faqat "kutilmoqda" holatidagi buyurtmani bekor qilish mumkin' });
-        }
-        await execute('UPDATE orders SET status = ? WHERE id = ?', ['cancelled', req.params.id]);
+        await withTransaction(async (conn) => {
+            const [rows] = await conn.execute(
+                'SELECT status FROM orders WHERE id = ? AND user_id = ? FOR UPDATE',
+                [req.params.id, req.user.id]
+            );
+            if (rows.length === 0) {
+                throw httpError(404, 'Buyurtma topilmadi');
+            }
+            if (rows[0].status !== 'pending') {
+                throw httpError(400, 'Faqat "kutilmoqda" holatidagi buyurtmani bekor qilish mumkin');
+            }
+            await restoreStock(conn, req.params.id);
+            await conn.execute('UPDATE orders SET status = ? WHERE id = ?', ['cancelled', req.params.id]);
+        });
         res.json({ message: 'Buyurtma bekor qilindi' });
     } catch (err) {
         next(err);

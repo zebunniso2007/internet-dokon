@@ -443,3 +443,39 @@ td .btn-edit { padding: 8px 12px; background: var(--accent); }
 .sort-bar select { padding: 8px 12px; font-size: 16px; border: 1px solid var(--border, #c9b79c); border-radius: 12px; background: var(--surface, #FBF5EA); }
 .load-more-wrap { display: flex; justify-content: center; margin: 20px 0; }
 .load-more-wrap .btn[hidden] { display: none; }
+
+/* ===== T1: ombor ===== */
+button:disabled, button:disabled:hover {
+    background: var(--muted);
+    filter: none;
+    transform: none;
+    opacity: .6;
+    cursor: not-allowed;
+}
+input:disabled { opacity: .6; cursor: not-allowed; }
+.sold-out { color: #B3261E; font-weight: 800; }
+.sold-out-badge {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 1;
+    transform: translate(-50%, -50%);
+    padding: 4px 14px;
+    border-radius: 999px;
+    background: rgba(43, 42, 51, .82);
+    color: #fff;
+    font-size: 14px;
+    letter-spacing: .02em;
+    white-space: nowrap;
+}
+.card.is-sold-out img { filter: grayscale(.8); opacity: .7; }
+.cart-warn {
+    margin: 6px 0;
+    padding: 8px 12px;
+    border-left: 4px solid #B3261E;
+    border-radius: 8px;
+    background: #FBE9E7;
+    color: #8C1D18;
+    font-size: 14px;
+    font-weight: 700;
+}
