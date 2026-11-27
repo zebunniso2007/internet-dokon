@@ -10,3 +10,8 @@
 3. **HTTPS**: nginx/Caddy orqali sertifikat (Let's Encrypt). Backend'ni `localhost:5000` da qoldirib, `/api` ni proxy qiling.
 4. **Frontend**: `frontend/` ni statik hostingga (nginx, Netlify, GitHub Pages) qo'ying. `frontend/js/config.js` da `window.DOKON_API_BASE = 'https://api.sizning-sayt.uz/api'` (yoki bitta domen bo'lsa `'/api'`) deb yozing.
 5. Tekshirish: `/` sahifa ochiladi, ro'yxatdan o'tish va buyurtma ishlaydi, brauzer konsolida CORS xatosi yo'q.
+
+## Proxy va `TRUST_PROXY`
+- nginx/Caddy ortida: `TRUST_PROXY=1` (aks holda limitlar hamma foydalanuvchiga umumiy bo'lib qoladi).
+- Backend to'g'ridan-to'g'ri internetga ochiq bo'lsa: `TRUST_PROXY` ni **bo'sh** qoldiring (aks holda `X-Forwarded-For` soxtalashtirilib limit aylanib o'tiladi).
+- Eslatma: tokenni `/me` orqali yangilash 30 kun bilan cheklangan, oxirgi token yana `JWT_EXPIRES_IN` (7 kun) yashaydi.
