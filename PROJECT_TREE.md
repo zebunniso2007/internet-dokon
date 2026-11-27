@@ -29,7 +29,7 @@ internet-dokon/
 │   │   ├── middleware/
 │   │   │   ├── auth.js            requireAuth (rol va parol "izi" bazadan), requireAdmin, requireSellerOrAdmin
 │   │   │   ├── rateLimit.js       Umumiy limit: register (IP), parol almashtirish (foydalanuvchi)
-│   │   │   ├── loginRateLimit.js  Login urinishlarini cheklash (IP+email, 15 daqiqada 10 xato, keyin 429)
+│   │   │   ├── loginRateLimit.js  Login urinishlarini cheklash (IP+email: 15 daqiqada 10 xato; IP umumiy: 50; IPv6 /64 bo'yicha; keyin 429)
 │   │   │   └── errorHandler.js    Xatolarni JSON ga o'giradi, 500 da ichki xabarni yashiradi
 │   │   ├── routes/            Yo'l -> controller bog'lanishi
 │   │   │   ├── authRoutes.js      /api/auth: register, login, me, profile, password, become-seller, seller-requests, sellers

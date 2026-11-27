@@ -15,7 +15,9 @@ function envInt(name, fallback) {
 // Testlar uchun sozlanadigan (env yoki shu obyektni o'zgartirish orqali)
 const settings = {
     maxFailures: envInt('LOGIN_RATE_MAX', 10),
-    windowMs: envInt('LOGIN_RATE_WINDOW_MS', 15 * 60 * 1000)
+    windowMs: envInt('LOGIN_RATE_WINDOW_MS', 15 * 60 * 1000),
+    // Bitta IP dan har xil email bilan urinish (password spraying): IP bo'yicha umumiy chegara
+    ipMaxFailures: envInt('LOGIN_RATE_IP_MAX', 50)
 };
 
 const CLEANUP_INTERVAL_MS = 60 * 1000;
@@ -25,11 +27,24 @@ const attempts = new Map();
 const MAX_ENTRIES = 50000; // xotira DoS dan himoya: to'lganda eng eskisi o'chiriladi
 
 // Email 100 KB gacha bo'lishi mumkin: kalitga to'liq yozmaymiz, sha256 izini olamiz
-function makeKey(req) {
+// IPv6 da hujumchida odatda butun /64 blok bo'ladi: kalit uchun faqat birinchi 4 guruh olinadi
+function normalizeIp(ip) {
+    const s = String(ip || '');
+    if (!s.includes(':') || s.startsWith('::ffff:')) return s; // IPv4 yoki IPv4-mapped
+    const [head] = s.split('%');
+    const [left, right = ''] = head.split('::');
+    const l = left ? left.split(':') : [];
+    const r = right ? right.split(':') : [];
+    const full = [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill('0'), ...r];
+    return full.slice(0, 4).map((g) => g.toLowerCase().replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
+
+function makeKeys(req) {
     const email = typeof req.body?.email === 'string'
         ? req.body.email.normalize('NFKC').trim().toLowerCase() : '';
     const digest = crypto.createHash('sha256').update(email).digest('hex').slice(0, 32);
-    return `${req.ip}|${digest}`;
+    const ip = normalizeIp(req.ip);
+    return { emailKey: `${ip}|${digest}`, ipKey: `${ip}|*` };
 }
 
 // Oynasi tugagan yozuvni qaytarmaydi
@@ -71,23 +86,34 @@ const cleanupTimer = setInterval(() => {
 cleanupTimer.unref();
 
 function loginRateLimit(req, res, next) {
-    const key = makeKey(req);
+    const { emailKey, ipKey } = makeKeys(req);
     const now = Date.now();
-    const entry = getEntry(key, now);
-    if (entry && entry.count >= settings.maxFailures) {
-        const retrySec = Math.max(1, Math.ceil((entry.firstAt + settings.windowMs - now) / 1000));
+    // Ikki chegara: (IP+email) va (IP umumiy). Qaysi biri to'lgan bo'lsa, 429
+    const blocked = [[emailKey, settings.maxFailures], [ipKey, settings.ipMaxFailures]]
+        .map(([key, max]) => ({ entry: getEntry(key, now), max }))
+        .find(({ entry, max }) => entry && entry.count >= max);
+    if (blocked) {
+        const retrySec = Math.max(1, Math.ceil((blocked.entry.firstAt + settings.windowMs - now) / 1000));
         res.set('Retry-After', String(retrySec));
         const minutes = Math.ceil(retrySec / 60);
         return res.status(429).json({
             message: `Juda ko'p muvaffaqiyatsiz urinish. ${minutes} daqiqadan keyin qayta urinib ko'ring`
         });
     }
-    recordAttempt(key, now);
-    // Javob natijasiga qarab: 401 - sanalgan urinish qoladi, 2xx - hisob tozalanadi, boshqasi - qaytariladi
+    recordAttempt(emailKey, now);
+    recordAttempt(ipKey, now);
+    // Javob natijasiga qarab: 401 - sanalgan urinish qoladi; 2xx - faqat (IP+email) tozalanadi
+    // (IP umumiy hisob tozalanmaydi: hujumchi o'z akkaunti bilan kirib uni nolga tushirmasin);
+    // boshqasi (400, 5xx) - qaytariladi
     res.on('finish', () => {
         if (res.statusCode === 401) return;
-        if (res.statusCode >= 200 && res.statusCode < 300) attempts.delete(key);
-        else refundAttempt(key);
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+            attempts.delete(emailKey);
+            refundAttempt(ipKey);
+        } else {
+            refundAttempt(emailKey);
+            refundAttempt(ipKey);
+        }
     });
     next();
 }
@@ -97,4 +123,4 @@ function resetLoginAttempts() {
     attempts.clear();
 }
 
-module.exports = { loginRateLimit, resetLoginAttempts, settings };
+module.exports = { loginRateLimit, resetLoginAttempts, settings, normalizeIp };
