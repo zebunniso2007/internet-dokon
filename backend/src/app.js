@@ -10,6 +10,10 @@ const orderRoutes = require('./routes/orderRoutes');
 
 const app = express();
 
+// Reverse proxy (nginx va h.k.) ortida req.ip to'g'ri bo'lishi uchun: TRUST_PROXY=1 (proxylar soni)
+const trustProxy = parseInt(process.env.TRUST_PROXY, 10);
+if (trustProxy > 0) app.set('trust proxy', trustProxy);
+
 // CORS: CORS_ORIGINS="https://a.uz,https://b.uz" bo'lsa faqat shular; bo'sh bo'lsa hammaga (development)
 const corsOrigins = (process.env.CORS_ORIGINS || '')
     .split(',')

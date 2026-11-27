@@ -1,0 +1,10 @@
+# DEPLOY.md: saytni internetga chiqarish
+
+1. **MySQL**: hosting (masalan, PlanetScale/Railway/o'zingizning VPS) da baza yarating, `backend/sql/schema.sql` va `seed.sql` ni ishga tushiring.
+2. **Backend**: Node 22 bor serverga `backend/` ni qo'ying, `npm ci --omit=dev`. `.env` ni `backend/.env.example` dan nusxalab to'ldiring:
+   - `NODE_ENV=production`, `JWT_SECRET` (kamida 32 tasodifiy belgi: `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`)
+   - `DB_*` hosting bazasi ma'lumotlari, `CORS_ORIGINS=https://sizning-sayt.uz` (majburiy), `TRUST_PROXY=1` (nginx ortida).
+   - Ishga tushirish: `node server.js` (pm2 yoki systemd bilan doimiy).
+3. **HTTPS**: nginx/Caddy orqali sertifikat (Let's Encrypt). Backend'ni `localhost:5000` da qoldirib, `/api` ni proxy qiling.
+4. **Frontend**: `frontend/` ni statik hostingga (nginx, Netlify, GitHub Pages) qo'ying. `frontend/js/config.js` da `window.DOKON_API_BASE = 'https://api.sizning-sayt.uz/api'` (yoki bitta domen bo'lsa `'/api'`) deb yozing.
+5. Tekshirish: `/` sahifa ochiladi, ro'yxatdan o'tish va buyurtma ishlaydi, brauzer konsolida CORS xatosi yo'q.

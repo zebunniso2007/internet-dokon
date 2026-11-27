@@ -139,12 +139,12 @@ Mark finished tasks with `[x]`. Recommended order: T1, T2, T3, T4, T5, T6, then 
 - [x] `backend/sql/seed.sql`: only categories (Kiyim, Oziq-ovqat, Elektronika). No fake products with invented image URLs.
 
 ### T9. Frontend polish
-- [ ] `via.placeholder.com` is an unreliable external service used as image fallback in `index.js` and `product.js`; replace it with an inline SVG data URI.
+- [x] `via.placeholder.com` is an unreliable external service used as image fallback in `index.js` and `product.js`; replace it with an inline SVG data URI.
 - [ ] Empty and loading states for lists, and consistent error messages on every page.
 
 ### T10. Deployment preparation (optional)
-- [ ] `API_BASE` in `frontend/js/api.js` is `http://<current host>:5000/api`; make it configurable for production (for example a small `config.js` or same-origin reverse proxy).
-- [ ] Document hosting steps: hosted MySQL, backend hosting, HTTPS, environment variables, CORS origin.
+- [x] `API_BASE` in `frontend/js/api.js` is `http://<current host>:5000/api`; make it configurable for production (for example a small `config.js` or same-origin reverse proxy).
+- [x] Document hosting (DEPLOY.md) steps: hosted MySQL, backend hosting, HTTPS, environment variables, CORS origin.
 
 ## 10. How to run locally (for the human)
 
@@ -186,9 +186,9 @@ Bu ro'yxat `code-reviewer` va `security-reviewer` hisobotlaridan olingan. CRITIC
 - [ ] `cartController.addItem` qulfsiz (ataylab, deadlock oldini olish uchun): bir vaqtdagi qo'shishlar ombordan biroz oshishi mumkin, buyurtma baribir rad etadi.
 
 ### T10 (deploy) bilan birga qilinadi
-- [ ] `app.set('trust proxy', <hop soni>)` (reverse proxy ortida `req.ip` to'g'ri bo'lishi uchun).
-- [ ] `NODE_ENV=production` da `CORS_ORIGINS` bo'sh bo'lsa serverni ishga tushirmaslik (hozir hammaga ochiq).
-- [ ] `NODE_ENV=production` da `JWT_SECRET` 32 belgidan qisqa bo'lsa `process.exit(1)` (hozir faqat ogohlantiradi).
+- [x] `app.set('trust proxy', <hop soni>)` (reverse proxy ortida `req.ip` to'g'ri bo'lishi uchun).
+- [x] `NODE_ENV=production` da `CORS_ORIGINS` bo'sh bo'lsa serverni ishga tushirmaslik (hozir hammaga ochiq).
+- [x] `NODE_ENV=production` da `JWT_SECRET` 32 belgidan qisqa bo'lsa `process.exit(1)` (hozir faqat ogohlantiradi).
 
 ### Qabul qilingan xavflar (hozircha o'zgartirilmaydi)
 - Token `localStorage` da (XSS topilmagan; XSS bo'lsa token o'g'irlanadi).

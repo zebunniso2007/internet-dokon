@@ -1,5 +1,36 @@
-// Backend manzili - server.js qaysi portda ishlasa, shuni yozing
-const API_BASE = `http://${window.location.hostname}:5000/api`;
+// Backend manzili: js/config.js dagi DOKON_API_BASE, bo'sh bo'lsa development manzili
+const API_BASE = window.DOKON_API_BASE || `http://${window.location.hostname}:5000/api`;
+
+// Rasm yo'q bo'lganda ichki SVG (tashqi xizmatga bog'liq emas)
+function placeholderImg(size = 220) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><rect width="100%" height="100%" fill="#EFE6D6"/><text x="50%" y="50%" fill="#8A7F6E" font-family="sans-serif" font-size="${Math.round(size / 9)}" text-anchor="middle" dominant-baseline="middle">Rasm yo'q</text></svg>`;
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+// Parol maydonlariga "ko'rsatish/yashirish" tugmasi qo'shadi
+function addPasswordToggles() {
+    document.querySelectorAll('input[type="password"]').forEach((input) => {
+        if (input.dataset.toggleAdded) return;
+        input.dataset.toggleAdded = '1';
+        const wrap = document.createElement('div');
+        wrap.className = 'password-wrap';
+        input.parentNode.insertBefore(wrap, input);
+        wrap.appendChild(input);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'password-toggle';
+        btn.textContent = 'Ko\'rsatish';
+        btn.setAttribute('aria-label', 'Parolni ko\'rsatish');
+        btn.addEventListener('click', () => {
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.textContent = show ? 'Yashirish' : 'Ko\'rsatish';
+            btn.setAttribute('aria-label', show ? 'Parolni yashirish' : 'Parolni ko\'rsatish');
+        });
+        wrap.appendChild(btn);
+    });
+}
+document.addEventListener('DOMContentLoaded', addPasswordToggles);
 
 function getToken() {
     return localStorage.getItem('token');
