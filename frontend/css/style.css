@@ -490,14 +490,16 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 .table-scroll { overflow-x: auto; }
 
 /* ===== T9: parol tugmasi va katta ekran shrifti ===== */
-.password-wrap { position: relative; }
-.password-wrap input { width: 100%; padding-right: 96px; }
-.password-toggle {
+.password-wrap { position: relative; margin-top: 4px; }
+.password-wrap input { width: 100%; margin-top: 0; padding-right: 48px; }
+/* "form button" (width:100%, margin-top) va button:active qoidalarini bosib o'tish uchun yuqori o'ziga xoslik */
+form .password-toggle, .password-wrap .password-toggle {
     position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
-    padding: 6px 10px; border: 0; border-radius: 8px; background: transparent;
-    color: var(--brand); font-size: 14px; font-weight: 700; cursor: pointer;
+    width: 36px; height: 36px; margin: 0; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 0; border-radius: 8px; background: transparent; color: var(--brand); cursor: pointer;
 }
-.password-toggle:hover { background: var(--tint); }
+form .password-toggle:hover, form .password-toggle:active { background: var(--tint); filter: none; transform: translateY(-50%); }
 /* Kompyuterda yozuvlar kichik ko'rinmasligi uchun sahifa kattalashtiriladi */
 @media (min-width: 1024px) { body { zoom: 1.15; } }
 .state-msg { padding: 24px 12px; text-align: center; color: var(--muted); }
