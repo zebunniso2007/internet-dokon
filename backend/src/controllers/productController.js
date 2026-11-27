@@ -20,6 +20,8 @@ function toPositiveInt(value, fallback) {
 // GET /api/products?category_id=1&q=olma&sort=arzon&page=1&limit=12
 // page va limit YO'Q bo'lsa - to'liq massiv (eski sahifalar uchun);
 // page yoki limit bo'lsa - { items, total, page, limit, has_more }
+const LEGACY_MAX_ROWS = 500;
+
 async function getAll(req, res, next) {
     try {
         const { category_id, q } = req.query;
@@ -47,7 +49,8 @@ async function getAll(req, res, next) {
         const base = 'SELECT id, name, description, price, stock_qty, category_id, image_url FROM products' + where;
 
         if (req.query.page === undefined && req.query.limit === undefined) {
-            const rows = await execute(base + ' ORDER BY ' + orderBy, params);
+            // Eski format (massiv): butun jadvalni qaytarmaslik uchun yuqori chegara
+            const rows = await execute(`${base} ORDER BY ${orderBy} LIMIT ${LEGACY_MAX_ROWS}`, params);
             return res.json(rows);
         }
 

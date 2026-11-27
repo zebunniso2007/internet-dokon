@@ -179,9 +179,9 @@ Bu ro'yxat `code-reviewer` va `security-reviewer` hisobotlaridan olingan. CRITIC
 ### Backend
 - [x] `GET /api/auth/me` har safar yangi 7 kunlik token beradi: o'g'irlangan token tugamaydi. Mutlaq umr cheklovi (`iat` + 30 kun) yoki tokenni faqat rol/holat o'zgarganda yangilash.
 - [x] `PUT /api/auth/password` va `POST /api/auth/register` uchun limiter (parolni taxmin qilish, cheksiz bcrypt).
-- [ ] Login limiteri: bitta IP dan ko'p email (password spraying) va IPv6 /64 bloki bo'yicha umumiy hisob.
+- [x] Login limiteri: bitta IP dan ko'p email (password spraying) va IPv6 /64 bloki bo'yicha umumiy hisob.
 - [x] Login vaqti orqali email mavjudligini aniqlash: foydalanuvchi topilmasa ham soxta hash bilan `bcrypt.compare`.
-- [ ] `GET /api/products` `page`/`limit` siz butun jadvalni qaytaradi: bosh sahifadan boshqa sahifalar ham sahifalashga o'tgach standart `limit` qo'yish.
+- [x] `GET /api/products` `page`/`limit` siz butun jadvalni qaytaradi: bosh sahifadan boshqa sahifalar ham sahifalashga o'tgach standart `limit` qo'yish.
 - [x] `config/db.js`: `queueLimit`, `connectTimeout` (savat qatorlari chegarasi qilinmadi).
 - [ ] `cartController.addItem` qulfsiz (ataylab, deadlock oldini olish uchun): bir vaqtdagi qo'shishlar ombordan biroz oshishi mumkin, buyurtma baribir rad etadi.
 

@@ -87,3 +87,35 @@ test('/me: sessiya 30 kundan oshsa yangi token berilmaydi, yangi bo\'lsa berilad
     assert.equal(r.body.token, undefined);
     assert.ok(r.body.user);
 });
+
+test('login limiti: IPv6 manzillar /64 bo\'yicha guruhlanadi', () => {
+    const { normalizeIp } = require('../src/middleware/loginRateLimit');
+    assert.equal(normalizeIp('2001:db8:1:2:aaaa:bbbb:cccc:dddd'), normalizeIp('2001:DB8:1:2::1'));
+    assert.notEqual(normalizeIp('2001:db8:1:2::1'), normalizeIp('2001:db8:1:3::1'));
+    assert.equal(normalizeIp('127.0.0.1'), '127.0.0.1');
+    assert.equal(normalizeIp('::ffff:1.2.3.4'), '::ffff:1.2.3.4');
+});
+
+test('login limiti: bitta IP dan har xil emailga urinishlar umumiy chegaradan keyin 429', async () => {
+    const { resetLoginAttempts, settings } = require('../src/middleware/loginRateLimit');
+    resetLoginAttempts();
+    const old = settings.ipMaxFailures;
+    settings.ipMaxFailures = 3;
+    try {
+        const codes = [];
+        for (let i = 0; i < 4; i++) {
+            const r = await ctx.api('POST', '/api/auth/login', { body: { email: `${PREFIX}yoq${i}@example.test`, password: 'xato_parol' } });
+            codes.push(r.status);
+        }
+        assert.deepEqual(codes, [401, 401, 401, 429]);
+    } finally {
+        settings.ipMaxFailures = old;
+        resetLoginAttempts();
+    }
+});
+
+test('GET /products (massiv shakli) 500 qatordan oshmaydi', async () => {
+    const r = await ctx.api('GET', '/api/products');
+    assert.ok(Array.isArray(r.body));
+    assert.ok(r.body.length <= 500);
+});
