@@ -488,3 +488,15 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 .admin-panel[hidden] { display: none; }
 .admin-panel h2 { margin-top: 8px; }
 .table-scroll { overflow-x: auto; }
+
+/* ===== T9: parol tugmasi va katta ekran shrifti ===== */
+.password-wrap { position: relative; }
+.password-wrap input { width: 100%; padding-right: 96px; }
+.password-toggle {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    padding: 6px 10px; border: 0; border-radius: 8px; background: transparent;
+    color: var(--brand); font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.password-toggle:hover { background: var(--tint); }
+/* Kompyuterda yozuvlar kichik ko'rinmasligi uchun sahifa kattalashtiriladi */
+@media (min-width: 1024px) { body { zoom: 1.15; } }

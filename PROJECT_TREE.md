@@ -9,6 +9,7 @@ internet-dokon/
 ├── TASKS.md                   Vazifalar ro'yxati (T1..T10) va bajarilganlik belgilari
 ├── AGENT_SETUP.md             Yangi kompyuterda muhitni sozlash qo'llanmasi (MySQL, .env, npm)
 ├── PROJECT_TREE.md            Shu fayl
+├── DEPLOY.md                  Internetga chiqarish qadamlari
 ├── README.md                  Foydalanuvchi uchun: o'rnatish, ishga tushirish, rollar, API jadvali, testlar
 ├── .gitignore                 .env, node_modules/, *.zip commitga tushmaydi
 │
@@ -65,6 +66,7 @@ internet-dokon/
     ├── README.md              Frontend bo'yicha qisqa izoh
     ├── css/style.css          Butun dizayn tizimi (:root o'zgaruvchilari, 4 fasl, mobil birinchi); har vazifa bloki "===== Tn: ... =====" bilan
     └── js/
+        ├── config.js          Production uchun backend manzili (DOKON_API_BASE)
         ├── api.js             Markaziy: API_BASE, apiFetch (401 da login), sessiya, escapeHtml, navbar va pastki navigatsiya
         ├── season.js          Fasl tanlash (data-season)
         ├── index.js / product.js / cart.js / orders.js / profile.js / seller.js / admin.js   Mos sahifa skriptlari
