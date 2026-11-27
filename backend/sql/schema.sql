@@ -40,6 +40,7 @@ CREATE TABLE cart_items (
     user_id    INT NOT NULL,
     product_id INT NOT NULL,
     quantity   INT DEFAULT 1,
+    UNIQUE KEY uq_cart_user_product (user_id, product_id),
     FOREIGN KEY (user_id) REFERENCES users(id),
     FOREIGN KEY (product_id) REFERENCES products(id)
 );

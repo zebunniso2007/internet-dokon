@@ -38,10 +38,11 @@ async function loadProfile() {
         box.innerHTML = `<p>Profilni ko'rish uchun <a href="login.html">tizimga kiring</a>.</p>`;
         return;
     }
+    box.innerHTML = '<p class="state-msg">Yuklanmoqda...</p>';
     try {
         const data = await apiFetch('/auth/me');
         if (!data) return;
-        saveSession(data.token, data.user);
+        saveSession(data.token || getToken(), data.user);
         renderNavAuth();
         renderProfile(data.user, data.orders_count);
         nameForm.hidden = false;

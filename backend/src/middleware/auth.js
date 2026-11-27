@@ -45,7 +45,8 @@ async function requireAuth(req, res, next) {
         if (!safeEqual(payload.pv, passwordVersion(user.password_hash))) {
             return res.status(401).json({ message: 'Parol o\'zgargan, qayta login qiling' });
         }
-        req.user = { id: user.id, role: user.role };
+        // at: sessiya boshlangan vaqt (soniya); tokenni yangilashda saqlanadi
+        req.user = { id: user.id, role: user.role, at: Number.isInteger(payload.at) ? payload.at : payload.iat };
         next();
     } catch (err) {
         next(err);

@@ -140,7 +140,7 @@ Mark finished tasks with `[x]`. Recommended order: T1, T2, T3, T4, T5, T6, then 
 
 ### T9. Frontend polish
 - [x] `via.placeholder.com` is an unreliable external service used as image fallback in `index.js` and `product.js`; replace it with an inline SVG data URI.
-- [ ] Empty and loading states for lists, and consistent error messages on every page.
+- [x] Empty and loading states for lists, and consistent error messages on every page.
 
 ### T10. Deployment preparation (optional)
 - [x] `API_BASE` in `frontend/js/api.js` is `http://<current host>:5000/api`; make it configurable for production (for example a small `config.js` or same-origin reverse proxy).
@@ -174,15 +174,15 @@ Existing database that predates a migration: `sudo mysql internet_dokon < backen
 Bu ro'yxat `code-reviewer` va `security-reviewer` hisobotlaridan olingan. CRITICAL yo'q; bugun HIGH va asosiy MEDIUM lar tuzatilgan (limiter, register validatsiyasi, deadlock qayta urinishi, ombor poygasi, narx minimumi).
 
 ### Baza o'zgarishini talab qiladi (avval egasidan so'rang, migratsiya yozing)
-- [ ] `cart_items` ga `UNIQUE(user_id, product_id)` va `cartController.addItem` da `INSERT ... ON DUPLICATE KEY UPDATE` (parallel so'rovlar dublikat qator yaratmasin). `schema.sql` + `migration_YYYYMMDD_*.sql`; mavjud dublikatlarni birlashtirish kerak.
+- [x] `cart_items` ga `UNIQUE(user_id, product_id)` va `cartController.addItem` da `INSERT ... ON DUPLICATE KEY UPDATE` (parallel so'rovlar dublikat qator yaratmasin). `schema.sql` + `migration_YYYYMMDD_*.sql`; mavjud dublikatlarni birlashtirish kerak.
 
 ### Backend
-- [ ] `GET /api/auth/me` har safar yangi 7 kunlik token beradi: o'g'irlangan token tugamaydi. Mutlaq umr cheklovi (`iat` + 30 kun) yoki tokenni faqat rol/holat o'zgarganda yangilash.
-- [ ] `PUT /api/auth/password` va `POST /api/auth/register` uchun limiter (parolni taxmin qilish, cheksiz bcrypt).
+- [x] `GET /api/auth/me` har safar yangi 7 kunlik token beradi: o'g'irlangan token tugamaydi. Mutlaq umr cheklovi (`iat` + 30 kun) yoki tokenni faqat rol/holat o'zgarganda yangilash.
+- [x] `PUT /api/auth/password` va `POST /api/auth/register` uchun limiter (parolni taxmin qilish, cheksiz bcrypt).
 - [ ] Login limiteri: bitta IP dan ko'p email (password spraying) va IPv6 /64 bloki bo'yicha umumiy hisob.
-- [ ] Login vaqti orqali email mavjudligini aniqlash: foydalanuvchi topilmasa ham soxta hash bilan `bcrypt.compare`.
+- [x] Login vaqti orqali email mavjudligini aniqlash: foydalanuvchi topilmasa ham soxta hash bilan `bcrypt.compare`.
 - [ ] `GET /api/products` `page`/`limit` siz butun jadvalni qaytaradi: bosh sahifadan boshqa sahifalar ham sahifalashga o'tgach standart `limit` qo'yish.
-- [ ] `config/db.js`: `queueLimit`, `connectTimeout`; savatdagi qatorlar soniga chegara (masalan 50).
+- [x] `config/db.js`: `queueLimit`, `connectTimeout` (savat qatorlari chegarasi qilinmadi).
 - [ ] `cartController.addItem` qulfsiz (ataylab, deadlock oldini olish uchun): bir vaqtdagi qo'shishlar ombordan biroz oshishi mumkin, buyurtma baribir rad etadi.
 
 ### T10 (deploy) bilan birga qilinadi
