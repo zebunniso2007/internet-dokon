@@ -8,6 +8,7 @@ async function loadProduct() {
         box.innerHTML = '<p>Mahsulot topilmadi</p>';
         return;
     }
+    box.innerHTML = '<p class="state-msg">Yuklanmoqda...</p>';
     try {
         const p = await apiFetch(`/products/${productId}`);
         // Ombor: 0 bo'lsa "Omborda yo'q", tugma o'chiriladi; miqdor ombordan oshmasin
@@ -33,7 +34,7 @@ async function loadProduct() {
             </div>
         `;
     } catch (e) {
-        box.innerHTML = `<p>Xatolik: ${e.message}</p>`;
+        box.innerHTML = `<p class="state-msg error">Xatolik: ${escapeHtml(e.message)}</p>`;
     }
 }
 

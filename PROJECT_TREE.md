@@ -9,6 +9,7 @@ internet-dokon/
 ├── TASKS.md                   Vazifalar ro'yxati (T1..T10) va bajarilganlik belgilari
 ├── AGENT_SETUP.md             Yangi kompyuterda muhitni sozlash qo'llanmasi (MySQL, .env, npm)
 ├── PROJECT_TREE.md            Shu fayl
+├── deploy.sh                  Serverga o'rnatish skripti (birinchi deployda .env ni yaratadi)
 ├── DEPLOY.md                  Internetga chiqarish qadamlari
 ├── README.md                  Foydalanuvchi uchun: o'rnatish, ishga tushirish, rollar, API jadvali, testlar
 ├── .gitignore                 .env, node_modules/, *.zip commitga tushmaydi
@@ -27,6 +28,7 @@ internet-dokon/
 │   │   ├── config/db.js       MySQL pool: initDB, execute(sql, params), withTransaction(fn)
 │   │   ├── middleware/
 │   │   │   ├── auth.js            requireAuth (rol va parol "izi" bazadan), requireAdmin, requireSellerOrAdmin
+│   │   │   ├── rateLimit.js       Umumiy limit: register (IP), parol almashtirish (foydalanuvchi)
 │   │   │   ├── loginRateLimit.js  Login urinishlarini cheklash (IP+email, 15 daqiqada 10 xato, keyin 429)
 │   │   │   └── errorHandler.js    Xatolarni JSON ga o'giradi, 500 da ichki xabarni yashiradi
 │   │   ├── routes/            Yo'l -> controller bog'lanishi
@@ -52,6 +54,7 @@ internet-dokon/
 │       ├── orders.test.js             Buyurtmalar, bekor qilish, status
 │       ├── inventory.test.js          Ombor, tranzaksiya, parallel buyurtmalar
 │       ├── seller-orders.test.js      Sotuvchi buyurtmalari, shaxsiy ma'lumot sizmasligi
+│       ├── limits.test.js             Savat UNIQUE, register/parol limiti, /me sessiya muddati
 │       └── admin.test.js              Sotuvchilarni boshqarish, admin mahsulotlar ro'yxati
 │
 └── frontend/                  Oddiy HTML + CSS + vanilla JS (framework yo'q), backend bilan fetch() orqali

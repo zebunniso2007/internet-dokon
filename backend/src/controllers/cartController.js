@@ -52,14 +52,12 @@ async function addItem(req, res, next) {
             return res.status(400).json({ message: `Omborda faqat ${stock} dona bor, savatingizda ${inCart} dona` });
         }
 
-        if (existing.length > 0) {
-            await execute('UPDATE cart_items SET quantity = ? WHERE id = ?', [inCart + quantity, existing[0].id]);
-        } else {
-            await execute(
-                'INSERT INTO cart_items (user_id, product_id, quantity) VALUES (?, ?, ?)',
-                [req.user.id, productId, quantity]
-            );
-        }
+        // UNIQUE(user_id, product_id) tufayli parallel so'rovlarda ham bitta qator bo'ladi
+        await execute(
+            `INSERT INTO cart_items (user_id, product_id, quantity) VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE quantity = LEAST(quantity + VALUES(quantity), ?)`,
+            [req.user.id, productId, quantity, stock]
+        );
         res.status(201).json({ message: 'Savatga qo\'shildi' });
     } catch (err) {
         next(err);

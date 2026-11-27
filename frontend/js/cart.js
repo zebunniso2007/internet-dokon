@@ -5,6 +5,7 @@ async function loadCart() {
         box.innerHTML = `<p>Savatni ko'rish uchun <a href="login.html">tizimga kiring</a>.</p>`;
         return;
     }
+    box.innerHTML = '<p class="state-msg">Yuklanmoqda...</p>';
     try {
         const items = await apiFetch('/cart');
         if (items.length === 0) {
@@ -41,7 +42,7 @@ async function loadCart() {
             <p id="msg" style="margin-top:10px;"></p>
         `;
     } catch (e) {
-        box.innerHTML = `<p>Xatolik: ${e.message}</p>`;
+        box.innerHTML = `<p class="state-msg error">Xatolik: ${escapeHtml(e.message)}</p>`;
     }
 }
 

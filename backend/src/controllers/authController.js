@@ -3,16 +3,20 @@ const jwt = require('jsonwebtoken');
 const { execute } = require('../config/db');
 const { passwordVersion } = require('../middleware/auth');
 
+const MAX_SESSION_SECONDS = 30 * 24 * 3600; // /me orqali yangilash bilan sessiya ko'pi bilan 30 kun
+const BCRYPT_ROUNDS = 10;
+// Foydalanuvchi topilmasa ham bcrypt.compare ishlaydi: javob vaqti bilan email mavjudligi bilinmasin
+const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', BCRYPT_ROUNDS);
 const MAX_PASSWORD_BYTES = 72; // bcrypt 72 baytdan keyingisini e'tiborsiz qoldiradi
 
 // user.password_hash majburiy: tokenga uning izi (pv) yoziladi, hash'ning o'zi emas.
 // Parol o'zgarsa pv mos kelmay qoladi va eski tokenlar bekor bo'ladi.
-function generateToken(user) {
+function generateToken(user, sessionStart) {
     if (!user.password_hash) {
         throw new Error('generateToken: password_hash berilmadi');
     }
     return jwt.sign(
-        { id: user.id, role: user.role, pv: passwordVersion(user.password_hash) },
+        { id: user.id, role: user.role, pv: passwordVersion(user.password_hash), at: sessionStart || Math.floor(Date.now() / 1000) },
         process.env.JWT_SECRET,
         { algorithm: 'HS256', expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
     );
@@ -85,10 +89,10 @@ async function login(req, res, next) {
             [email]
         );
         const user = rows[0];
+        const match = await bcrypt.compare(password, user ? user.password_hash : DUMMY_HASH);
         if (!user) {
             return res.status(401).json({ message: 'Email yoki parol noto\'g\'ri' });
         }
-        const match = await bcrypt.compare(password, user.password_hash);
         if (!match) {
             return res.status(401).json({ message: 'Email yoki parol noto\'g\'ri' });
         }
@@ -112,8 +116,10 @@ async function me(req, res, next) {
         }
         // Profil sahifasi uchun buyurtmalar soni (user tuzilmasi o'zgarmaydi)
         const cnt = await execute('SELECT COUNT(*) AS n FROM orders WHERE user_id = ?', [req.user.id]);
+        // Sessiya 30 kundan oshgan bo'lsa yangi token berilmaydi (eski token o'z muddatida tugaydi)
+        const withinLimit = Math.floor(Date.now() / 1000) - req.user.at < MAX_SESSION_SECONDS;
         res.json({
-            token: generateToken(rows[0]),
+            ...(withinLimit ? { token: generateToken(rows[0], req.user.at) } : {}),
             user: publicUser(rows[0]),
             orders_count: Number(cnt[0].n)
         });

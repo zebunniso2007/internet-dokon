@@ -118,7 +118,7 @@ async function refreshSession() {
     try {
         const data = await apiFetch('/auth/me');
         if (data && data.user) {
-            saveSession(data.token, data.user);
+            saveSession(data.token || getToken(), data.user);
             renderNavAuth();
         }
     } catch (e) { /* jim */ }

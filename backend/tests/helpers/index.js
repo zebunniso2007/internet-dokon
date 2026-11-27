@@ -97,7 +97,7 @@ function createContext() {
     };
 
     // FK tartibida tozalash: faqat wave_test_ ma'lumoti (parametrli SQL)
-    ctx.cleanup = async () => {
+    const cleanupOnce = async () => {
         await execute(
             `DELETE oi FROM order_items oi
              JOIN orders o ON o.id = oi.order_id
@@ -121,6 +121,15 @@ function createContext() {
         await execute('DELETE FROM products WHERE name LIKE ?', [LIKE]);
         await execute('DELETE FROM users WHERE email LIKE ?', [LIKE]);
         await execute('DELETE FROM categories WHERE name LIKE ?', [LIKE]);
+    };
+    // Parallel test fayllari bir vaqtda tozalaganda deadlock bo'lishi mumkin: qayta uriniladi
+    ctx.cleanup = async () => {
+        for (let attempt = 1; ; attempt++) {
+            try { return await cleanupOnce(); } catch (err) {
+                if (err.code !== 'ER_LOCK_DEADLOCK' || attempt >= 5) throw err;
+                await new Promise((r) => setTimeout(r, 50 * attempt));
+            }
+        }
     };
 
     ctx.stop = async () => {

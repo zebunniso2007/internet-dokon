@@ -5,12 +5,13 @@ const {
 } = require('../controllers/authController');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
 const { loginRateLimit } = require('../middleware/loginRateLimit');
+const { registerLimit, passwordLimit } = require('../middleware/rateLimit');
 
-router.post('/register', register);
+router.post('/register', registerLimit.middleware, register);
 router.post('/login', loginRateLimit, login);
 router.get('/me', requireAuth, me);
 router.put('/profile', requireAuth, updateProfile);
-router.put('/password', requireAuth, changePassword);
+router.put('/password', requireAuth, passwordLimit.middleware, changePassword);
 router.put('/become-seller', requireAuth, becomeSeller);
 
 // Sotuvchi arizalarini faqat admin ko'radi va hal qiladi
