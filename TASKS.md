@@ -183,7 +183,7 @@ Bu ro'yxat `code-reviewer` va `security-reviewer` hisobotlaridan olingan. CRITIC
 - [x] Login vaqti orqali email mavjudligini aniqlash: foydalanuvchi topilmasa ham soxta hash bilan `bcrypt.compare`.
 - [x] `GET /api/products` `page`/`limit` siz butun jadvalni qaytaradi: bosh sahifadan boshqa sahifalar ham sahifalashga o'tgach standart `limit` qo'yish.
 - [x] `config/db.js`: `queueLimit`, `connectTimeout` (savat qatorlari chegarasi qilinmadi).
-- [ ] `cartController.addItem` qulfsiz (ataylab, deadlock oldini olish uchun): bir vaqtdagi qo'shishlar ombordan biroz oshishi mumkin, buyurtma baribir rad etadi.
+- [x] `cartController.addItem`: endi UPSERT + `LEAST(.., stock)` bilan, parallel qo'shishlar ombordan oshmaydi; asosiy himoya baribir createOrder tranzaksiyasida.
 
 ### T10 (deploy) bilan birga qilinadi
 - [x] `app.set('trust proxy', <hop soni>)` (reverse proxy ortida `req.ip` to'g'ri bo'lishi uchun).
