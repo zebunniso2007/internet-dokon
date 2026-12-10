@@ -7,24 +7,37 @@
 #   - baza bo'sh bo'lsa sxema yuklanadi, aks holda faqat yangi migratsiyalar qo'llanadi;
 #   - systemd xizmatini (internet-dokon) yaratadi yoki yangilaydi va qayta ishga tushiradi;
 #   - kunlik backup cron'ini bir marta qo'shadi.
-# Nginx avtomatik o'zgartirilmaydi (server boshqa saytlarga ham xizmat qiladi): yo'l-yo'riq chiqariladi.
 #
-# Ishlatish:  ./deploy.sh          (savollar bilan)
-#             ./deploy.sh --yes    (savolsiz; birinchi deployda muhit o'zgaruvchilari kerak)
+# Ishlatish:
+#   ./deploy.sh                 savollar bilan
+#   ./deploy.sh --yes           savolsiz (birinchi deployda muhit o'zgaruvchilari kerak)
+#   ./deploy.sh --nginx         nginx blokini /etc/nginx ga o'zi ulaydi (deploy/nginx/sakuramori.uz.conf shablonidan)
+#   ./deploy.sh --local-test    lokal sinov: systemd --user, root talab qilinmaydi; crontab va unit
+#                               o'zgarishdan oldingi holatiga skript oxirida qaytariladi. pm2 va nginx'ga tegilmaydi.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND="$ROOT/backend"
 ENV_FILE="$BACKEND/.env"
 CONFIG_JS="$ROOT/frontend/js/config.js"
-SERVICE_NAME="internet-dokon"
-SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
-BACKUP_DIR="$HOME/backups/internet-dokon"
+APP_NAME="internet-dokon"
+BACKUP_DIR="${BACKUP_DIR:-$HOME/backups/internet-dokon}"
 BACKUP_SCRIPT="$ROOT/scripts/backup-db.sh"
+NGINX_TEMPLATE="$ROOT/deploy/nginx/sakuramori.uz.conf"
 CRON_MARK="# internet-dokon-backup"
 REQUIRED_NODE_MAJOR=22
+
 INTERACTIVE=1
-[ "${1:-}" = "--yes" ] && INTERACTIVE=0
+LOCAL_TEST=0
+NGINX_AUTO=0
+for arg in "$@"; do
+    case "$arg" in
+        --yes) INTERACTIVE=0 ;;
+        --local-test) LOCAL_TEST=1 ;;
+        --nginx) NGINX_AUTO=1 ;;
+        *) printf 'Noma'\''lum parametr: %s (ruxsat: --yes, --nginx, --local-test)\n' "$arg" >&2; exit 1 ;;
+    esac
+done
 
 say()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m  %s\n' "$*" >&2; }
@@ -49,6 +62,12 @@ ask() {
     printf -v "$var" '%s' "$val"
 }
 
+ask_yn() { # ask_yn "savol": y/ha bo'lsa 0 qaytaradi
+    local a
+    read -r -p "$1 [y/N]: " a
+    [[ "$a" =~ ^[YyHh]$ ]]
+}
+
 # .env dan qiymat o'qiydi (faylni source qilmaymiz)
 env_get() {
     local v
@@ -68,10 +87,13 @@ env_ensure() {
 # Port band bo'lsa 0 qaytaradi
 port_busy() { ss -Htln "sport = :$1" 2>/dev/null | grep -q .; }
 
+# systemd boshqaruvi: local-test'da user xizmati, aks holda tizim xizmati (root kerak)
+sctl() {
+    if [ "$LOCAL_TEST" = 1 ]; then systemctl --user "$@"; else $SUDO systemctl "$@"; fi
+}
+
 # Vaqtinchalik MySQL klient sozlamasi (parol buyruq argumentiga tushmaydi)
 MYCNF=""
-cleanup() { [ -n "$MYCNF" ] && rm -f "$MYCNF"; return 0; }
-trap cleanup EXIT
 write_mycnf() {
     rm -f "$MYCNF"
     MYCNF="$(mktemp)"
@@ -85,6 +107,31 @@ write_mycnf() {
     } > "$MYCNF"
 }
 
+# --- local-test: o'zgarishdan oldingi holatni saqlash va qaytarish ---
+SNAP_DIR=""
+SERVICE_FILE=""
+snapshot_system() {
+    SNAP_DIR="$(mktemp -d)"
+    if crontab -l >/dev/null 2>&1; then crontab -l > "$SNAP_DIR/crontab"; else : > "$SNAP_DIR/crontab.none"; fi
+    if [ -f "$SERVICE_FILE" ]; then cp "$SERVICE_FILE" "$SNAP_DIR/unit"; else : > "$SNAP_DIR/unit.none"; fi
+}
+restore_system() {
+    [ -n "$SNAP_DIR" ] || return 0
+    say "Local test: crontab va systemd unit oldingi holatiga qaytarilmoqda"
+    if [ -f "$SNAP_DIR/crontab.none" ]; then crontab -r >/dev/null 2>&1 || true; else crontab "$SNAP_DIR/crontab"; fi
+    systemctl --user disable --now "$APP_NAME" >/dev/null 2>&1 || true
+    if [ -f "$SNAP_DIR/unit" ]; then cp "$SNAP_DIR/unit" "$SERVICE_FILE"; else rm -f "$SERVICE_FILE"; fi
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    rm -rf "$SNAP_DIR"
+    SNAP_DIR=""
+}
+cleanup() {
+    [ -n "$MYCNF" ] && rm -f "$MYCNF"
+    if [ "$LOCAL_TEST" = 1 ]; then restore_system; fi
+    return 0
+}
+trap cleanup EXIT
+
 # --- 1. Talablar ---
 need node "Node.js $REQUIRED_NODE_MAJOR o'rnating (masalan nvm bilan)."
 need npm "Node.js bilan birga o'rnatiladi."
@@ -93,14 +140,24 @@ need mysqldump "sudo apt install mysql-client"
 need openssl "sudo apt install openssl"
 need curl "sudo apt install curl"
 need ss "sudo apt install iproute2"
+need crontab "sudo apt install cron"
 need systemctl "Bu server systemd bilan ishlashi kerak."
 SUDO=""
-if [ "$(id -u)" -ne 0 ]; then
+if [ "$LOCAL_TEST" = 0 ] && [ "$(id -u)" -ne 0 ]; then
     need sudo "systemd xizmati uchun root huquqi kerak."
     SUDO="sudo"
 fi
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
 [ "$NODE_MAJOR" -ge "$REQUIRED_NODE_MAJOR" ] || die "Node $REQUIRED_NODE_MAJOR+ kerak (hozir: $(node -v))."
+
+if [ "$LOCAL_TEST" = 1 ]; then
+    SERVICE_FILE="$HOME/.config/systemd/user/$APP_NAME.service"
+    WANTED_BY="default.target"
+    warn "LOCAL TEST rejimi: systemd --user, crontab va unit skript oxirida qaytariladi."
+else
+    SERVICE_FILE="/etc/systemd/system/$APP_NAME.service"
+    WANTED_BY="multi-user.target"
+fi
 
 # --- 2. backend/.env ---
 if [ ! -f "$ENV_FILE" ]; then
@@ -236,46 +293,52 @@ EOF
 fi
 
 # --- 6. Servis (systemd) ---
-say "systemd xizmati: $SERVICE_NAME"
-# pm2 bilan eski ishga tushirilgan jarayon bo'lsa, u portni band qilmasligi uchun o'chiramiz
-if command -v pm2 >/dev/null 2>&1 && pm2 describe "$SERVICE_NAME" >/dev/null 2>&1; then
-    warn "pm2 dagi eski '$SERVICE_NAME' jarayoni o'chirildi (systemd bilan almashtirildi)"
-    pm2 delete "$SERVICE_NAME" >/dev/null
+say "systemd xizmati: $APP_NAME"
+[ "$LOCAL_TEST" = 1 ] && snapshot_system
+# pm2 bilan eski ishga tushirilgan jarayon bo'lsa, u portni band qilmasligi uchun o'chiramiz (faqat server uchun)
+if [ "$LOCAL_TEST" = 0 ] && command -v pm2 >/dev/null 2>&1 && pm2 describe "$APP_NAME" >/dev/null 2>&1; then
+    warn "pm2 dagi eski '$APP_NAME' jarayoni o'chirildi (systemd bilan almashtirildi)"
+    pm2 delete "$APP_NAME" >/dev/null
     pm2 save >/dev/null 2>&1 || true
 fi
-if port_busy "$APP_PORT" && ! systemctl is-active --quiet "$SERVICE_NAME"; then
+if port_busy "$APP_PORT" && ! sctl is-active --quiet "$APP_NAME"; then
     die "Port $APP_PORT boshqa jarayon tomonidan band. 'sudo ss -tlnp | grep :$APP_PORT' bilan tekshiring."
 fi
 
 NODE_BIN="$(command -v node)"
 UNIT_TMP="$(mktemp)"
-cat > "$UNIT_TMP" <<EOF
-[Unit]
-Description=internet_dokon backend (Node.js)
-After=network-online.target mysql.service mariadb.service
-Wants=network-online.target
-
-[Service]
-Type=simple
-User=$(id -un)
-WorkingDirectory=$BACKEND
-EnvironmentFile=$ENV_FILE
-ExecStart=$NODE_BIN server.js
-Restart=on-failure
-RestartSec=5
-NoNewPrivileges=true
-
-[Install]
-WantedBy=multi-user.target
-EOF
+{
+    echo "[Unit]"
+    echo "Description=internet_dokon backend (Node.js)"
+    echo "After=network-online.target mysql.service mariadb.service"
+    echo "Wants=network-online.target"
+    echo
+    echo "[Service]"
+    echo "Type=simple"
+    [ "$LOCAL_TEST" = 1 ] || echo "User=$(id -un)"
+    echo "WorkingDirectory=$BACKEND"
+    echo "EnvironmentFile=$ENV_FILE"
+    echo "ExecStart=$NODE_BIN server.js"
+    echo "Restart=on-failure"
+    echo "RestartSec=5"
+    echo "NoNewPrivileges=true"
+    echo
+    echo "[Install]"
+    echo "WantedBy=$WANTED_BY"
+} > "$UNIT_TMP"
 if ! cmp -s "$UNIT_TMP" "$SERVICE_FILE" 2>/dev/null; then
     say "systemd unit yoziladi: $SERVICE_FILE"
-    $SUDO install -m 644 "$UNIT_TMP" "$SERVICE_FILE"
-    $SUDO systemctl daemon-reload
+    mkdir -p "$(dirname "$SERVICE_FILE")"
+    if [ "$LOCAL_TEST" = 1 ]; then
+        install -m 644 "$UNIT_TMP" "$SERVICE_FILE"
+    else
+        $SUDO install -m 644 "$UNIT_TMP" "$SERVICE_FILE"
+    fi
+    sctl daemon-reload
 fi
 rm -f "$UNIT_TMP"
-$SUDO systemctl enable "$SERVICE_NAME" >/dev/null 2>&1 || true
-$SUDO systemctl restart "$SERVICE_NAME"
+sctl enable "$APP_NAME" >/dev/null 2>&1 || true
+sctl restart "$APP_NAME"
 
 # --- 7. Tekshiruv ---
 say "Backend tekshirilmoqda: http://127.0.0.1:$APP_PORT/"
@@ -287,15 +350,14 @@ done
 if [ "$ok" = 1 ]; then
     say "Backend javob beryapti"
 else
-    $SUDO journalctl -u "$SERVICE_NAME" -n 40 --no-pager || true
-    die "Backend javob bermadi. Loglarni ko'ring: sudo journalctl -u $SERVICE_NAME -f"
+    sctl status "$APP_NAME" --no-pager -n 20 || true
+    die "Backend javob bermadi. Loglar: journalctl $([ "$LOCAL_TEST" = 1 ] && echo --user) -u $APP_NAME -n 50"
 fi
 
 # --- 8. Kunlik backup (cron) ---
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
-need crontab "sudo apt install cron"
-CRON_LINE="30 3 * * * \"$BACKUP_SCRIPT\" >> \"$BACKUP_DIR/backup.log\" 2>&1 $CRON_MARK"
+CRON_LINE="30 3 * * * BACKUP_DIR=\"$BACKUP_DIR\" \"$BACKUP_SCRIPT\" >> \"$BACKUP_DIR/backup.log\" 2>&1 $CRON_MARK"
 CURRENT_CRON="$(crontab -l 2>/dev/null || true)"
 if printf '%s\n' "$CURRENT_CRON" | grep -qxF "$CRON_LINE"; then
     say "backup cron allaqachon o'rnatilgan"
@@ -305,54 +367,68 @@ else
     say "backup cron qo'shildi: har kuni 03:30 (saqlash: $BACKUP_DIR)"
 fi
 say "Birinchi backup tekshiruvi"
-"$BACKUP_SCRIPT" || warn "Backup xatolik berdi. Qo'lda ko'ring: $BACKUP_SCRIPT"
+BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || warn "Backup xatolik berdi. Qo'lda ko'ring: $BACKUP_SCRIPT"
 
-# --- 9. Nginx va HTTPS (qo'lda) ---
+# --- 9. Nginx ---
+install_nginx() {
+    local rendered
+    rendered="$(mktemp)"
+    sed -e "s|sakuramori\.uz|$APP_DOMAIN|g" \
+        -e "s|__FRONTEND_DIR__|$ROOT/frontend|g" \
+        -e "s|__APP_PORT__|$APP_PORT|g" "$NGINX_TEMPLATE" > "$rendered"
+    if [ "$LOCAL_TEST" = 1 ]; then
+        say "Local test: nginx konfiguratsiyasi render qilindi (o'rnatilmadi):"
+        cat "$rendered"
+        rm -f "$rendered"
+        return 0
+    fi
+    command -v nginx >/dev/null 2>&1 || { warn "nginx topilmadi. Namuna: $rendered"; return 1; }
+    [ -d /etc/nginx/sites-available ] || { warn "sites-available yo'q. Namunani qo'lda ulang: $rendered"; return 1; }
+    local target="/etc/nginx/sites-available/$APP_DOMAIN" link="/etc/nginx/sites-enabled/$APP_DOMAIN"
+    # boshqa blokda shu domen bormi? (boshqa saytlarga tegmaslik uchun)
+    if grep -rls "server_name.*$APP_DOMAIN" /etc/nginx 2>/dev/null | grep -vxF "$target" | grep -q .; then
+        warn "nginx da $APP_DOMAIN uchun boshqa blok bor. Avtomatik ulanmadi; qo'lda tekshiring."
+        return 1
+    fi
+    if [ -f "$target" ] && ! cmp -s "$rendered" "$target"; then
+        warn "$target allaqachon bor va farq qiladi. Qo'shib yubormadim: qo'lda tekshiring."
+        return 1
+    fi
+    $SUDO install -m 644 "$rendered" "$target"
+    $SUDO ln -sfn "$target" "$link"
+    if $SUDO nginx -t >/dev/null 2>&1; then
+        $SUDO systemctl reload nginx
+        say "nginx ulandi: $APP_DOMAIN -> 127.0.0.1:$APP_PORT"
+    else
+        $SUDO rm -f "$link"
+        warn "nginx -t xato berdi: ulanish olib tashlandi. 'sudo nginx -t' bilan qarang."
+        return 1
+    fi
+    rm -f "$rendered"
+}
+
+if [ "$NGINX_AUTO" = 1 ] || { [ "$INTERACTIVE" = 1 ] && [ "$LOCAL_TEST" = 0 ] && ask_yn "nginx blokini hozir ulaymi ($APP_DOMAIN)?"; }; then
+    install_nginx || true
+elif [ "$LOCAL_TEST" = 1 ]; then
+    install_nginx || true
+fi
+
+# --- Yakuniy yo'l-yo'riq ---
 cat <<EOF
 
 ============================================================
 Backend tayyor: 127.0.0.1:$APP_PORT (faqat server ichida).
-Tashqariga chiqarish uchun nginx kerak. Quyidagilarni qo'lda bajaring:
+Namuna nginx konfiguratsiyasi: $NGINX_TEMPLATE
 
+Qo'lda qolgan qadamlar:
 1) DNS: $APP_DOMAIN A yozuvi shu serverning IP'siga yo'naltirilgan bo'lsin.
-   Tekshirish: getent hosts $APP_DOMAIN     (IP: hostname -I)
+   Tekshirish: getent hosts $APP_DOMAIN
+2) nginx ulanmagan bo'lsa: deploy.sh --nginx (yoki shablonni /etc/nginx/sites-available/$APP_DOMAIN ga nusxalab,
+   sites-enabled ga symlink qiling, so'ng: sudo nginx -t && sudo systemctl reload nginx)
+3) HTTPS: sudo apt install certbot python3-certbot-nginx && sudo certbot --nginx -d $APP_DOMAIN
+4) Frontend o'qiladigan bo'lsin: namei -m $ROOT/frontend/index.html
+5) CORS_ORIGINS da https://$APP_DOMAIN bo'lishi shart (hozir: $(env_get CORS_ORIGINS))
 
-2) nginx bloki (boshqa saytlarga tegmasdan). /etc/nginx/sites-available/$APP_DOMAIN fayli:
-
-server {
-    listen 80;
-    server_name $APP_DOMAIN;
-    root $ROOT/frontend;
-    index index.html;
-
-    location /api/ {
-        proxy_pass http://127.0.0.1:$APP_PORT;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto \$scheme;
-        client_max_body_size 200k;
-    }
-
-    location / {
-        try_files \$uri \$uri/ =404;
-    }
-}
-
-   Yoqish:  sudo ln -s /etc/nginx/sites-available/$APP_DOMAIN /etc/nginx/sites-enabled/
-            sudo nginx -t && sudo systemctl reload nginx
-
-3) HTTPS (sertifikat): sudo apt install certbot python3-certbot-nginx
-                      sudo certbot --nginx -d $APP_DOMAIN
-
-4) Frontend fayllari nginx uchun ochiq bo'lsin: namei -m $ROOT/frontend/index.html
-   (katalog yo'llari 755 bo'lishi kerak, aks holda 403 chiqadi)
-
-5) Sertifikatdan keyin tekshiring: https://$APP_DOMAIN va https://$APP_DOMAIN/api/products
-   CORS_ORIGINS da https://$APP_DOMAIN bo'lishi shart (hozir: $(env_get CORS_ORIGINS)).
-   Sertifikatdan oldin HTTP orqali sinasangiz, CORS_ORIGINS ga http://$APP_DOMAIN ni vergul bilan qo'shing.
-
-Keyingi deploy: ./deploy.sh (mavjud .env va baza ma'lumotlariga tegmaydi).
-Loglar: sudo journalctl -u $SERVICE_NAME -f
-Backup: $BACKUP_DIR
+Keyingi deploy: ./deploy.sh   |   Loglar: journalctl -u $APP_NAME -f   |   Backup: $BACKUP_DIR
 ============================================================
 EOF
