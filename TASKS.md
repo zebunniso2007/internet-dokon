@@ -193,3 +193,40 @@ Bu ro'yxat `code-reviewer` va `security-reviewer` hisobotlaridan olingan. CRITIC
 ### Qabul qilingan xavflar (hozircha o'zgartirilmaydi)
 - Token `localStorage` da (XSS topilmagan; XSS bo'lsa token o'g'irlanadi).
 - Offset sahifalashda sahifalar orasida yangi mahsulot qo'shilsa, bitta mahsulot ikki marta ko'rinishi mumkin.
+
+## 13. Deploy holati va keyingi ishlar (2026-12-10 holati)
+
+Domen: `sakuramori.uz` (provayder: airnet). Server: Interserver VPS. Shu serverda boshqa ilovalar ham ishlaydi (nginx 80/443, portlar 3000, 8000, 8790, 8888), shuning uchun nginx avtomatik o'zgartirilmaydi.
+
+### Qilingan ishlar
+- [x] Production'da backend faqat `127.0.0.1` da tinglaydi: `HOST` sozlamasi (`backend/server.js`, `.env.example`). Lokal tekshirilgan.
+- [x] `deploy.sh` qayta yozildi (idempotent): birinchi marta `.env` yaratadi va bazani sozlaydi; keyingi marta `.env` dagi mavjud qatorlarga tegmaydi, faqat yetishmayotgan kalitlarni qo'shadi; baza bo'sh bo'lsa sxema, aks holda faqat yangi migratsiyalar; systemd xizmatini yaratadi/yangilaydi va restart qiladi; pm2 dagi eski jarayonni almashtiradi; port band bo'lsa to'xtaydi.
+- [x] `deploy.sh` flaglari: `--yes` (savolsiz), `--nginx` (nginx blokini o'zi ulaydi), `--local-test` (lokal sinov: `systemctl --user`, crontab va unit skript oxirida oldingi holatiga qaytariladi, pm2 va nginx'ga tegilmaydi).
+- [x] `scripts/backup-db.sh`: `mysqldump` + gzip, 14 kun saqlaydi, parolni ekranga chiqarmaydi. Cron: har kuni 03:30 (`deploy.sh` bir marta qo'shadi).
+- [x] `deploy/nginx/sakuramori.uz.conf`: shablon (domen, frontend papkasi, port `deploy.sh` tomonidan almashtiriladi). Faqat HTTP; HTTPS'ni certbot qo'shadi.
+- [x] `scripts/test-deploy-local.sh`: lokal to'liq sinov (birinchi deploy, qayta deploy, yetishmayotgan kalit, band port, tiklanish). Repo nusxasida ishlaydi, asosiy `.env` ga tegmaydi, test bazani o'chiradi.
+- [x] `DEPLOY.md` yangilandi (domen, Node 22, port tekshiruvi, bosqichlar, foydali buyruqlar).
+- [x] Backend testlari: 127/127 o'tadi (`npm test`).
+
+### Hali tekshirilmagan
+- [ ] `scripts/test-deploy-local.sh` to'liq yurishi. Sabab: MySQL parolini men o'qiy olmayman; skript parolni o'zi so'raydi. Natijani yuborish kerak.
+- [ ] `deploy.sh` ning system-level (sudo, `/etc/systemd/system`) yo'li faqat serverda sinaladi.
+
+### Rejalashtirilgan ishlar (tartib bo'yicha, kichikdan)
+1. Lokal test natijasini ko'rish va xatolarni tuzatish.
+2. `feature/local-test-nginx` ni `main` ga merge qilish (lokal test o'tgandan keyin).
+3. VPS: `sakuramori.uz` A yozuvini Interserver IP'siga yo'naltirish (airnet DNS).
+4. VPS: Node 22, MySQL, `git clone`, `./deploy.sh --nginx`, so'ng `sudo certbot --nginx -d sakuramori.uz`.
+5. VPS: `CORS_ORIGINS` ni tekshirish (HTTPS dan keyin `https://sakuramori.uz`), birinchi admin yaratish.
+6. Baza backup tiklashni bir marta sinash (test bazaga).
+7. Mahsulot ikki marta chiqishini tuzatish: keyset sahifalash (`id` bo'yicha). API javobi o'zgaradi, alohida kichik ish.
+8. Token: `localStorage` o'rniga `httpOnly` cookie. Katta ish (frontend va backend), keyinroq.
+9. `frontend/js/config.js` git'da kuzatiladi: deploy uni o'zgartiradi. Qaror kerak: production manzilini commit qilish yoki `skip-worktree` ishlatish.
+10. Server xavfsizligi: ufw (faqat 22, 80, 443), SSH faqat kalit bilan, fail2ban. Tavsiya, hali muhokama qilinmagan.
+
+### Qarorlar
+- Node: 22 LTS.
+- Backend: `127.0.0.1:5000`, nginx orqali. Port 5000 VPSda bo'sh (`ss` tekshiruvi).
+- Tokenni shifrlash `localStorage` da foydasiz (kalit ham JS ichida); haqiqiy yechim `httpOnly` cookie.
+- Mahsulot takrori: tuzatiladi, lekin alohida ish sifatida.
+- Sinov muhiti: lokal test faqat user-level systemd bilan (sudo parolsiz emas).
