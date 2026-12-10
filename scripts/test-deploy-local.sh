@@ -39,8 +39,14 @@ UNIT_EXISTED=0
 [ -f "$UNIT" ] && UNIT_EXISTED=1
 
 # --- MySQL ma'lumotlari (parol ekranga chiqmaydi) ---
-read -r -p "Test MySQL foydalanuvchi: " TDB_USER
-read -r -s -p "Parol: " TDB_PASS; echo
+if [ -n "${TEST_DB_USER:-}" ]; then
+    # Avtomatik rejim: foydalanuvchi va parol muhit o'zgaruvchilaridan olinadi
+    TDB_USER="$TEST_DB_USER"
+    TDB_PASS="${TEST_DB_PASS:-}"
+else
+    read -r -p "Test MySQL foydalanuvchi: " TDB_USER
+    read -r -s -p "Parol: " TDB_PASS; echo
+fi
 [ -n "$TDB_USER" ] || { echo "Foydalanuvchi bo'sh bo'lmasligi kerak"; exit 1; }
 {
     echo "[client]"
@@ -105,7 +111,8 @@ check "3. mavjud qatorlar o'zgarmadi (faqat qo'shimcha)" \
 
 # --- 4. Band port: boshqa jarayon portni egallagan bo'lsa to'xtashi kerak ---
 echo "--- 4-sinov: band port ---"
-(cd "$WORK" && python3 -m http.server "$TEST_PORT" --bind 127.0.0.1 >/dev/null 2>&1 & echo $! > "$PIDF")
+python3 -m http.server "$TEST_PORT" --bind 127.0.0.1 --directory "$WORK" >/dev/null 2>&1 &
+echo $! > "$PIDF"
 sleep 1
 run_deploy run4.log --local-test --yes; rc=$?
 check "4. band portda deploy to'xtadi (xato kodi)" [ "$rc" -ne 0 ]

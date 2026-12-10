@@ -208,9 +208,13 @@ Domen: `sakuramori.uz` (provayder: airnet). Server: Interserver VPS. Shu serverd
 - [x] `DEPLOY.md` yangilandi (domen, Node 22, port tekshiruvi, bosqichlar, foydali buyruqlar).
 - [x] Backend testlari: 127/127 o'tadi (`npm test`).
 
+### Tekshirildi
+- [x] `scripts/test-deploy-local.sh`: 27/27 o'tdi (lokal, 2026-12-10). Test foydalanuvchi vaqtincha yaratilib, test bazasi bilan birga o'chirildi. Tizim (crontab, user unit, port) sinovdan oldingi holatga qaytganligi tekshirildi.
+- [x] Sinov topgan xato tuzatildi: band portdagi test serveri to'xtatilmagan edi (`&` zanjiri noto'g'ri edi).
+
 ### Hali tekshirilmagan
-- [ ] `scripts/test-deploy-local.sh` to'liq yurishi. Sabab: MySQL parolini men o'qiy olmayman; skript parolni o'zi so'raydi. Natijani yuborish kerak.
 - [ ] `deploy.sh` ning system-level (sudo, `/etc/systemd/system`) yo'li faqat serverda sinaladi.
+- [ ] `--nginx` ulanishi real nginx'da sinalmagan (lokal nginx yo'q, faqat render tekshirildi).
 
 ### Rejalashtirilgan ishlar (tartib bo'yicha, kichikdan)
 1. Lokal test natijasini ko'rish va xatolarni tuzatish.
