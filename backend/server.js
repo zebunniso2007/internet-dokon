@@ -4,6 +4,8 @@ const { initDB } = require('./src/config/db');
 
 const PORT = process.env.PORT || 5000;
 const MIN_JWT_SECRET_LENGTH = 32;
+// Production'da faqat shu server ichidan (nginx/Caddy orqali) ulanish mumkin; development'da hamma interfeysda
+const HOST = process.env.HOST || (process.env.NODE_ENV === 'production' ? '127.0.0.1' : '0.0.0.0');
 
 // Kalitning QIYMATI hech qachon chop etilmaydi, faqat ogohlantirish
 if ((process.env.JWT_SECRET || '').length < MIN_JWT_SECRET_LENGTH) {
@@ -25,8 +27,8 @@ if (process.env.NODE_ENV === 'production') {
 async function start() {
     try {
         await initDB();
-        app.listen(PORT, () => {
-            console.log(`Server ${PORT}-portda ishga tushdi: http://localhost:${PORT}`);
+        app.listen(PORT, HOST, () => {
+            console.log(`Server ${HOST}:${PORT} manzilida ishga tushdi`);
         });
     } catch (err) {
         console.error('Serverni ishga tushirishda xatolik:', err);
