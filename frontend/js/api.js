@@ -104,14 +104,14 @@ function escapeHtml(v) {
 
 // Sotuvchi bo'lish: ariza yuboriladi, admin tasdiqlashi kerak
 async function becomeSeller() {
-    if (!confirm("Sotuvchi bo'lish uchun ariza yuborasizmi? Admin tasdiqlagach mahsulot qo'sha olasiz.")) return;
+    if (!(await UI.confirm("Sotuvchi bo'lish uchun ariza yuborasizmi? Admin tasdiqlagach mahsulot qo'sha olasiz.", { title: "Sotuvchi bo'lish" }))) return;
     try {
         const data = await apiFetch('/auth/become-seller', { method: 'PUT' });
         saveSession(getToken(), data.user);
         renderNavAuth();
-        alert(data.message);
+        await UI.alert(data.message);
     } catch (e) {
-        alert(e.message);
+        await UI.alert(e.message);
     }
 }
 
@@ -152,7 +152,7 @@ function renderNavAuth() {
                 ? "Sotuvchilik arizangiz ko'rib chiqilmoqda"
                 : "Arizangiz rad etildi. Admin bilan bog'laning";
             roleLink = `
-                <a href="#" onclick="alert(this.title); return false;" class="nav-icon" title="${stText}" aria-label="${stText}">
+                <a href="#" onclick="UI.alert(this.title); return false;" class="nav-icon" title="${stText}" aria-label="${stText}">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                 </a>`;
         } else {
