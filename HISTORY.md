@@ -1,6 +1,6 @@
 # HISTORY.md: bajarilgan ishlar (qisqa). Batafsil rejalar: TASKS.md, server: DEPLOY.md va OPS.md
 
-Sana: 2026-12-16. Hammasi `integrate2` branchida (main ga hali qo'shilmagan bo'lishi mumkin: `git log main..integrate2`).
+Sana: 2026-12-16. VPS agenti uchun prompt: AGENT_VPS_PROMPT.md. Hammasi `integrate2` branchida (main ga hali qo'shilmagan bo'lishi mumkin: `git log main..integrate2`).
 
 ## Bajarildi
 | Ish | Qayerda |
