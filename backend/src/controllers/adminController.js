@@ -16,8 +16,19 @@ function generateTempPassword() {
     return out;
 }
 
+// Vaqtinchalik parol amal qilish muddati (soat). TEMP_PASSWORD_TTL_HOURS bo'sh, noto'g'ri
+// yoki 1..8760 (bir yil) oralig'ida bo'lmasa, standart 24 soat ishlatiladi.
+const DEFAULT_TEMP_TTL_HOURS = 24;
+const MAX_TEMP_TTL_HOURS = 8760;
+function tempPasswordTtlHours() {
+    const raw = String(process.env.TEMP_PASSWORD_TTL_HOURS || '').trim();
+    const n = /^\d+$/.test(raw) ? Number(raw) : 0;
+    return n >= 1 && n <= MAX_TEMP_TTL_HOURS ? n : DEFAULT_TEMP_TTL_HOURS;
+}
+
 // POST /api/auth/users/:id/temp-password (faqat admin)
-// Parol hashi yangilanadi va must_change_password = 1 bo'ladi. Eski tokenlar pv tufayli bekor bo'ladi.
+// Parol hashi yangilanadi, must_change_password = 1 va muddat (temp_password_expires_at) qo'yiladi.
+// Eski tokenlar pv tufayli bekor bo'ladi.
 // Parolning o'zi faqat bir marta javobda qaytadi: bazada faqat bcrypt hash saqlanadi, logga yozilmaydi.
 async function issueTempPassword(req, res, next) {
     try {
@@ -36,10 +47,11 @@ async function issueTempPassword(req, res, next) {
 
         const tempPassword = generateTempPassword();
         const hash = await bcrypt.hash(tempPassword, BCRYPT_ROUNDS);
-        // role shart: so'rov orasida rol admin ga o'zgargan bo'lsa, yozilmaydi
+        // role shart: so'rov orasida rol admin ga o'zgargan bo'lsa, yozilmaydi.
+        // Muddat DB vaqti (NOW()) bo'yicha hisoblanadi: vaqt zonasi muammosi yo'q.
         const result = await execute(
-            "UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ? AND role <> 'admin'",
-            [hash, id]
+            "UPDATE users SET password_hash = ?, must_change_password = 1, temp_password_expires_at = NOW() + INTERVAL ? HOUR WHERE id = ? AND role <> 'admin'",
+            [hash, tempPasswordTtlHours(), id]
         );
         if (result.affectedRows === 0) {
             return res.status(400).json({ message: "Admin uchun vaqtinchalik parol berib bo'lmaydi" });
@@ -133,4 +145,7 @@ async function listProductsAdmin(req, res, next) {
     }
 }
 
-module.exports = { listSellers, revokeSeller, reconsiderSeller, listProductsAdmin, issueTempPassword };
+module.exports = {
+    listSellers, revokeSeller, reconsiderSeller, listProductsAdmin, issueTempPassword,
+    tempPasswordTtlHours, DEFAULT_TEMP_TTL_HOURS
+};

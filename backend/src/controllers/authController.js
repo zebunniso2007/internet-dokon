@@ -85,8 +85,11 @@ async function login(req, res, next) {
         if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
             return res.status(400).json({ message: 'Email va parolni kiriting' });
         }
+        // temp_expired: muddati o'tgan vaqtinchalik parol (yoki muddat yozilmagan). DB vaqti bilan
         const rows = await execute(
-            'SELECT id, full_name, email, password_hash, role, seller_status, must_change_password FROM users WHERE email = ?',
+            `SELECT id, full_name, email, password_hash, role, seller_status, must_change_password,
+                    (must_change_password = 1 AND (temp_password_expires_at IS NULL OR temp_password_expires_at < NOW())) AS temp_expired
+             FROM users WHERE email = ?`,
             [email]
         );
         const user = rows[0];
@@ -94,7 +97,8 @@ async function login(req, res, next) {
         if (!user) {
             return res.status(401).json({ message: 'Email yoki parol noto\'g\'ri' });
         }
-        if (!match) {
+        // Muddati o'tgan vaqtinchalik parol xato parol kabi rad etiladi (token berilmaydi)
+        if (!match || Number(user.temp_expired) === 1) {
             return res.status(401).json({ message: 'Email yoki parol noto\'g\'ri' });
         }
         res.json({ token: generateToken(user), user: publicUser(user) });
@@ -184,8 +188,9 @@ async function changePassword(req, res, next) {
         }
         const hash = await bcrypt.hash(new_password, 10);
         // Vaqtinchalik parol bo'lsa ham shu yerda bekor qilinadi (bitta UPDATE)
+        // Muddat ham tozalanadi (NULL: vaqtinchalik parol yo'q)
         await execute(
-            'UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?',
+            'UPDATE users SET password_hash = ?, must_change_password = 0, temp_password_expires_at = NULL WHERE id = ?',
             [hash, req.user.id]
         );
         // Eski tokenlar bekor bo'ldi; joriy sessiya uchun yangi token beramiz
