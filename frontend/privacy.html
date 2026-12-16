@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="uz" data-season="bahor">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Maxfiylik siyosati — Sakuramori</title>
+    <meta name="description" content="Sakuramori qanday ma'lumotlarni saqlaydi va ulardan qanday foydalanadi.">
+    <meta name="theme-color" content="#F7CAD1">
+    <link rel="canonical" href="https://sakuramori.uz/privacy.html">
+    <link rel="icon" href="favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png">
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+    <link rel="manifest" href="site.webmanifest">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Sakuramori">
+    <meta property="og:locale" content="uz_UZ">
+    <meta property="og:title" content="Maxfiylik siyosati — Sakuramori">
+    <meta property="og:description" content="Sakuramori qanday ma'lumotlarni saqlaydi va ulardan qanday foydalanadi.">
+    <meta property="og:url" content="https://sakuramori.uz/privacy.html">
+    <meta property="og:image" content="https://sakuramori.uz/assets/og-image.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Sakuramori logotipi: oltin halqa ichida pushti sakura guli">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Maxfiylik siyosati — Sakuramori">
+    <meta name="twitter:description" content="Sakuramori qanday ma'lumotlarni saqlaydi va ulardan qanday foydalanadi.">
+    <meta name="twitter:image" content="https://sakuramori.uz/assets/og-image.jpg">
+    <link rel="preload" href="assets/fonts/cormorant-garamond-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="assets/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+
+    <link rel="stylesheet" href="css/style.css?v=10">
+<script src="js/season.js?v=8"></script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Asosiy mazmunga o'tish</a>
+
+<nav>
+    <a href="index.html" class="logo" aria-label="Sakuramori — bosh sahifa"><img class="logo-mark" src="assets/sakuramori-mark.svg" width="38" height="38" alt=""><span class="logo-word">SAKURA<em>mori</em></span></a>
+    <div class="nav-right">
+        <a href="cart.html" class="nav-icon" title="Savat" aria-label="Savat">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+            <span id="cart-count">0</span>
+        </a>
+        <div id="nav-auth"></div>
+    </div>
+</nav>
+
+<main class="container prose" id="main-content">
+<h1>Maxfiylik siyosati</h1>
+<p class="prose-lead">Quyida saytda qanday ma'lumotlar saqlanishi va kimga ko'rinishi yozilgan.</p>
+<p class="draft-note">Bu matn — qoralama. Sariq belgilangan <strong>[TO'LDIRING: ...]</strong> joylar hali egasi tomonidan to'ldirilmagan.</p>
+<p>Oxirgi yangilanish: <span class="todo">[TO'LDIRING: sana]</span></p>
+<h2>Qanday ma'lumotlar saqlanadi</h2>
+<ul>
+<li><strong>Ism va email</strong> — ro'yxatdan o'tishda kiritasiz.</li>
+<li><strong>Parol</strong> — faqat bcrypt yordamida shifrlangan (hash) ko'rinishda saqlanadi. Asl parolni biz ko'ra olmaymiz.</li>
+<li><strong>Buyurtmalar</strong> — nima, qancha va qachon buyurtma qilganingiz, buyurtma holati.</li>
+<li><strong>Telefon raqami va manzil</strong> — buyurtma rasmiylashtirishda (checkout) kiritganingizda.</li>
+<li><strong>Savat</strong> — savatga solingan mahsulotlar.</li>
+</ul>
+<h2>Kimlar ko'ra oladi</h2>
+<ul>
+<li><strong>Administrator</strong> barcha buyurtmalarni ko'ra oladi.</li>
+<li><strong>Sotuvchi</strong> faqat o'z mahsulotlariga tegishli buyurtma qatorlarini ko'radi. Mijozning email manzili va boshqa shaxsiy ma'lumotlari sotuvchiga ko'rsatilmaydi, faqat ismi.</li>
+<li>Boshqa foydalanuvchilar sizning ma'lumotlaringizni ko'rmaydi.</li>
+</ul>
+<h2>To'lov ma'lumotlari</h2>
+<p>Saytda onlayn to'lov yo'q, shuning uchun bank kartasi ma'lumotlari so'ralmaydi va saqlanmaydi.</p>
+<h2>Brauzeringizda saqlanadigan ma'lumot</h2>
+<p>Tizimga kirganingizda kirish tokeni brauzeringizning localStorage xotirasida saqlanadi (shuningdek, profilingizning qisqa nusxasi va tanlagan fasl rangi). &laquo;Chiqish&raquo; tugmasi tokenni o'chiradi. Brauzer ma'lumotlarini tozalash ham uni o'chiradi.</p>
+<h2>Ma'lumotlarni o'chirish va o'zgartirish</h2>
+<p>Ismingizni va parolingizni <a href="profile.html">Profil</a> sahifasida o'zgartirishingiz mumkin. Hisob va ma'lumotlarni o'chirish tartibi: <span class="todo">[TO'LDIRING: qanday so'raladi va qancha vaqtda bajariladi]</span></p>
+<h2>Saqlash muddati va aloqa</h2>
+<p>Ma'lumotlar qancha vaqt saqlanadi: <span class="todo">[TO'LDIRING: saqlash muddati]</span></p>
+<p>Ma'lumotlar uchun mas'ul shaxs va aloqa: <span class="todo">[TO'LDIRING: kompaniya/shaxs nomi va email]</span></p>
+</main>
+
+<div class="bottom-nav">
+    <a href="index.html" class="bottom-nav-item">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+        <span>Asosiy</span>
+    </a>
+    <a href="cart.html" class="bottom-nav-item">
+        <div class="icon-bg">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+        </div>
+        <span>Savat</span>
+    </a>
+    <a href="#" id="bottom-profile-link" class="bottom-nav-item">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+        <span>Profil</span>
+    </a>
+</div>
+
+<footer class="site-footer">
+    <div class="footer-grid">
+        <div class="footer-brand">
+            <img src="assets/sakuramori-mark.svg" width="56" height="56" alt="Sakuramori belgisi" loading="lazy">
+            <div>
+                <strong>SAKURAmori</strong>
+                <p>Barcha xarid va xizmatlar — bir bog'da</p>
+            </div>
+        </div>
+        <div class="footer-col">
+            <h2>Ma'lumot</h2>
+            <ul>
+                <li><a href="about.html">Biz haqimizda</a></li>
+                <li><a href="contact.html">Aloqa</a></li>
+                <li><a href="delivery.html">Yetkazib berish</a></li>
+            </ul>
+        </div>
+        <div class="footer-col">
+            <h2>Huquqiy</h2>
+            <ul>
+                <li><a href="terms.html">Foydalanish shartlari</a></li>
+                <li><a href="privacy.html">Maxfiylik siyosati</a></li>
+            </ul>
+        </div>
+    </div>
+    <p class="footer-bottom">&copy; 2026 Sakuramori. Barcha huquqlar himoyalangan.</p>
+</footer>
+<script src="js/config.js?v=9"></script>
+<script src="js/ui.js?v=10"></script>
+<script src="js/api.js?v=10"></script>
+<script src="js/brand.js?v=10" defer></script>
+</body>
+</html>

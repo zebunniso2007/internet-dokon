@@ -37,10 +37,23 @@ async function loadCart() {
                 `).join('')}
                 <tr class="total-row"><td colspan="3">Umumiy summa</td><td>${total.toLocaleString()} so'm</td></tr>
             </table>
-            <br>
-            <button onclick="checkout()"${hasProblem ? ' disabled' : ''}>Buyurtma berish</button>
-            <p id="msg" style="margin-top:10px;"></p>
+            <form id="checkout-form" class="checkout-form" novalidate>
+                <h2>Yetkazib berish ma'lumotlari</h2>
+                <label for="co-phone">Telefon raqami</label>
+                <input type="tel" id="co-phone" inputmode="tel" autocomplete="tel" placeholder="+998 90 123 45 67" required>
+                <p class="error" id="co-phone-err" role="alert"></p>
+                <label for="co-address">Manzil</label>
+                <textarea id="co-address" rows="3" maxlength="300" autocomplete="street-address" placeholder="Shahar, ko'cha, uy, kvartira" required></textarea>
+                <p class="error" id="co-address-err" role="alert"></p>
+                <label for="co-comment">Izoh (ixtiyoriy)</label>
+                <textarea id="co-comment" rows="2" maxlength="500" placeholder="Masalan: kurer qo'ng'iroq qilsin"></textarea>
+                <p class="error" id="co-comment-err" role="alert"></p>
+                <p class="checkout-note">To'lov usuli: Naqd pul (yetkazib berilganda)</p>
+                <button type="submit" id="checkout-btn"${hasProblem ? ' disabled' : ''}>Buyurtma berish</button>
+                <p id="msg" class="checkout-msg" role="status"></p>
+            </form>
         `;
+        initCheckoutForm();
     } catch (e) {
         box.innerHTML = `<p class="state-msg error">Xatolik: ${escapeHtml(e.message)}</p>`;
     }
@@ -52,17 +65,87 @@ async function removeItem(id) {
     loadCart();
 }
 
-async function checkout() {
-    const msg = document.getElementById('msg');
+// ===== Buyurtma berish formasi (WP-2f) =====
+const CONTACT_KEY = 'dokon_contact'; // oxirgi telefon va manzil (maxfiy ma'lumot emas)
+
+function readSavedContact() {
     try {
-        const result = await apiFetch('/orders', { method: 'POST' });
-        msg.style.color = 'green';
+        const c = JSON.parse(localStorage.getItem(CONTACT_KEY) || '{}');
+        return {
+            phone: typeof c.phone === 'string' ? c.phone : '',
+            address: typeof c.address === 'string' ? c.address : ''
+        };
+    } catch {
+        return { phone: '', address: '' };
+    }
+}
+
+// Server bilan bir xil qoida: +998XXXXXXXXX, 998XXXXXXXXX yoki 9 ta raqam
+function isValidPhone(raw) {
+    const t = String(raw || '').replace(/[\s\-()]/g, '');
+    return /^(\+998|998)?\d{9}$/.test(t);
+}
+
+function setCoErr(id, text) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text || '';
+}
+
+function validateCheckout() {
+    const phone = document.getElementById('co-phone').value;
+    const address = document.getElementById('co-address').value.trim();
+    const comment = document.getElementById('co-comment').value.trim();
+    let ok = true;
+    setCoErr('co-phone-err'); setCoErr('co-address-err'); setCoErr('co-comment-err');
+    if (!isValidPhone(phone)) {
+        setCoErr('co-phone-err', "Telefon raqami noto'g'ri. Masalan: +998901234567"); ok = false;
+    }
+    const aLen = [...address].length;
+    if (aLen < 5 || aLen > 300) {
+        setCoErr('co-address-err', "Manzil 5 dan 300 belgigacha bo'lishi kerak"); ok = false;
+    }
+    if ([...comment].length > 500) {
+        setCoErr('co-comment-err', "Izoh 500 belgidan oshmasligi kerak"); ok = false;
+    }
+    return ok ? { phone: phone.trim(), address, comment } : null;
+}
+
+function initCheckoutForm() {
+    const form = document.getElementById('checkout-form');
+    if (!form) return;
+    const saved = readSavedContact();
+    document.getElementById('co-phone').value = saved.phone;
+    document.getElementById('co-address').value = saved.address;
+    form.addEventListener('submit', (e) => { e.preventDefault(); checkout(); });
+}
+
+let checkoutBusy = false;
+
+async function checkout() {
+    if (checkoutBusy) return;
+    const data = validateCheckout();
+    if (!data) return;
+    const btn = document.getElementById('checkout-btn');
+    const msg = document.getElementById('msg');
+    checkoutBusy = true;
+    if (btn) btn.disabled = true;
+    const body = { phone: data.phone, address: data.address };
+    if (data.comment) body.comment = data.comment;
+    try {
+        const result = await apiFetch('/orders', { method: 'POST', body });
+        if (!result) return; // 401: apiFetch loginga yo'naltirdi
+        try {
+            localStorage.setItem(CONTACT_KEY, JSON.stringify({ phone: data.phone, address: data.address }));
+        } catch { /* xotira to'la bo'lsa ham buyurtma o'tadi */ }
         msg.textContent = `Buyurtma qabul qilindi! Raqami: ${result.order_id}`;
+        msg.style.color = 'green';
         updateCartCount();
         setTimeout(() => window.location.href = 'orders.html', 1200);
+        // Muvaffaqiyatda tugma qayta yoqilmaydi: ikki marta buyurtma berilmasin
     } catch (e) {
-        msg.style.color = 'red';
-        msg.textContent = e.message;
+        UI.toast(e.message, { type: 'error', duration: 5000 });
+        checkoutBusy = false;
+        if (btn) btn.disabled = false;
     }
 }
 

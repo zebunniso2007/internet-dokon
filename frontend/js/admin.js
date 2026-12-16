@@ -15,11 +15,14 @@ document.getElementById('category-form').addEventListener('submit', async (e) =>
         msg.style.color = 'green';
         msg.textContent = "Kategoriya qo'shildi ✓";
         e.target.reset();
+        loadCategories();
     } catch (err) {
         msg.style.color = 'red';
         msg.textContent = err.message;
     }
 });
+
+setupImageUpload({ file: 'p_image_file', url: 'p_image', preview: 'p_image_preview' });
 
 document.getElementById('product-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -57,12 +60,14 @@ async function loadAllOrders() {
             return;
         }
         box.innerHTML = `
-            <table>
-                <tr><th>№</th><th>Mijoz</th><th>Summa</th><th>Holati</th></tr>
+            <div class="table-scroll"><table>
+                <tr><th>№</th><th>Mijoz</th><th>Telefon</th><th>Manzil</th><th>Summa</th><th>Holati</th></tr>
                 ${orders.map(o => `
                     <tr>
                         <td>${o.id}</td>
                         <td>${escapeHtml(o.full_name)}<br><small>${escapeHtml(o.email)}</small></td>
+                        <td>${escapeHtml(o.phone || '—')}</td>
+                        <td>${escapeHtml(o.address || '—')}</td>
                         <td>${Number(o.total_price).toLocaleString()} so'm</td>
                         <td>
                             <select onchange="changeStatus(${o.id}, this.value)">
@@ -71,10 +76,10 @@ async function loadAllOrders() {
                         </td>
                     </tr>
                 `).join('')}
-            </table>
+            </table></div>
         `;
     } catch (e) {
-        box.innerHTML = `<p>Xatolik: ${e.message}</p>`;
+        box.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
     }
 }
 
@@ -99,7 +104,7 @@ async function loadSellerRequests() {
             return;
         }
         box.innerHTML = `
-            <table>
+            <div class="table-scroll"><table>
                 <tr><th>Ism</th><th>Email</th><th>Sana</th><th></th></tr>
                 ${list.map(r => `
                     <tr>
@@ -109,13 +114,14 @@ async function loadSellerRequests() {
                         <td>
                             <button onclick="decideSeller(${r.id}, 'approve')">Tasdiqlash</button>
                             <button class="btn-danger" onclick="decideSeller(${r.id}, 'reject')">Rad etish</button>
+                            <button type="button" class="btn-temp-pass" data-id="${Number(r.id)}">Vaqtinchalik parol</button>
                         </td>
                     </tr>
                 `).join('')}
-            </table>
+            </table></div>
         `;
     } catch (e) {
-        box.innerHTML = `<p>Xatolik: ${e.message}</p>`;
+        box.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
     }
 }
 
@@ -154,6 +160,7 @@ async function loadSellers() {
                             ${s.role === 'seller'
                                 ? `<button class="btn-danger" onclick="revokeSeller(${s.id})">Bekor qilish</button>`
                                 : `<button onclick="reconsiderSeller(${s.id})">Qayta ko'rib chiqish</button>`}
+                            <button type="button" class="btn-temp-pass" data-id="${Number(s.id)}">Vaqtinchalik parol</button>
                         </td>
                     </tr>
                 `).join('')}
@@ -183,6 +190,64 @@ async function reconsiderSeller(id) {
         await UI.alert(e.message);
     }
 }
+
+// ---- Vaqtinchalik parol (WP-5f) ----
+// Parol faqat bir marta ko'rsatiladi (serverda faqat hash saqlanadi).
+// UI.confirm: "Nusxalash" = OK tugmasi, "Yopish" = bekor qilish.
+async function copyText(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch {
+        // Eski brauzer yoki HTTP: vaqtincha textarea orqali nusxalash
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch { ok = false; }
+        ta.remove();
+        return ok;
+    }
+}
+
+async function showTempPassword(password) {
+    let copied = false;
+    for (;;) {
+        const text = `Vaqtinchalik parol:\n\n${password}\n\nParol 24 soat amal qiladi. Uni foydalanuvchiga faqat shaxsan (yopiq kanal orqali) bering. Bu parol qayta ko'rsatilmaydi.`;
+        const copyNow = await UI.confirm(text, { title: 'Vaqtinchalik parol', okText: 'Nusxalash', cancelText: 'Yopish' });
+        if (copyNow) {
+            copied = await copyText(password);
+            UI.toast(copied ? 'Parol nusxalandi' : "Nusxalab bo'lmadi, parolni qo'lda ko'chiring", { type: copied ? 'success' : 'error' });
+            continue;
+        }
+        if (copied) return;
+        // Nusxalanmagan holda yopilsa, parol yo'qolishi mumkin: bir marta so'raymiz
+        const really = await UI.confirm("Parol nusxalanmadi va qayta ko'rsatilmaydi. Baribir yopasizmi?", { title: 'Parolni yo\'qotmang', okText: 'Yopish', cancelText: 'Parolga qaytish', danger: true });
+        if (really) return;
+    }
+}
+
+async function issueTempPassword(id, btn) {
+    if (!(await UI.confirm("Bu foydalanuvchining eski paroli o'chiriladi va yangi vaqtinchalik parol beriladi. Davom etasizmi?", { title: 'Vaqtinchalik parol', danger: true }))) return;
+    if (btn) btn.disabled = true;
+    try {
+        const data = await apiFetch(`/auth/users/${id}/temp-password`, { method: 'POST' });
+        if (data && data.temp_password) await showTempPassword(data.temp_password);
+    } catch (e) {
+        await UI.alert(e.message);
+    } finally {
+        if (btn && document.contains(btn)) btn.disabled = false;
+    }
+}
+
+// Ikkala jadvaldagi tugmalar uchun bitta tinglovchi
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-temp-pass');
+    if (btn) issueTempPassword(Number(btn.dataset.id), btn);
+});
 
 // ---- Mahsulotlar (T3) ----
 async function loadAdminProducts() {
@@ -226,8 +291,94 @@ async function deleteAdminProduct(id) {
     }
 }
 
+// ---- Kategoriyalar: ro'yxat, tahrirlash, o'chirish (WP-8) ----
+async function loadCategories() {
+    const box = document.getElementById('categories-box');
+    try {
+        const list = await apiFetch('/categories');
+        if (list.length === 0) {
+            box.innerHTML = "<p>Kategoriyalar yo'q.</p>";
+            return;
+        }
+        box.innerHTML = `
+            <div class="table-scroll"><table>
+                <tr><th>Nomi</th><th></th></tr>
+                ${list.map(c => `
+                    <tr data-cat-id="${Number(c.id)}">
+                        <td class="cat-name">${escapeHtml(c.name)}</td>
+                        <td class="row-actions">
+                            <button type="button" class="btn-edit" onclick="startEditCategory(${Number(c.id)})">Tahrirlash</button>
+                            <button type="button" class="btn-danger" onclick="deleteCategory(${Number(c.id)})">O'chirish</button>
+                        </td>
+                    </tr>
+                `).join('')}
+            </table></div>
+        `;
+    } catch (e) {
+        box.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
+    }
+}
+
+function startEditCategory(id) {
+    const row = document.querySelector(`#categories-box tr[data-cat-id="${id}"]`);
+    if (!row) return;
+    const cell = row.querySelector('.cat-name');
+    const current = cell.textContent;
+    cell.textContent = '';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = 100;
+    input.value = current;
+    input.className = 'cat-edit-input';
+    input.setAttribute('aria-label', 'Kategoriya nomi');
+    cell.appendChild(input);
+    const actions = row.querySelector('.row-actions');
+    actions.innerHTML = '';
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.textContent = 'Saqlash';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'btn-cancel';
+    cancel.textContent = 'Bekor qilish';
+    actions.append(save, cancel);
+    save.addEventListener('click', () => saveCategory(id, input.value));
+    cancel.addEventListener('click', loadCategories);
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') saveCategory(id, input.value);
+        if (e.key === 'Escape') loadCategories();
+    });
+    input.focus();
+    input.select();
+}
+
+async function saveCategory(id, name) {
+    name = name.trim();
+    if (!name) { UI.toast("Nom bo'sh bo'lmasligi kerak", { type: 'error' }); return; }
+    try {
+        await apiFetch(`/categories/${id}`, { method: 'PUT', body: { name } });
+        UI.toast('Kategoriya yangilandi', { type: 'success' });
+        loadCategories();
+    } catch (e) {
+        UI.toast(e.message, { type: 'error' });
+    }
+}
+
+async function deleteCategory(id) {
+    if (!(await UI.confirm("Kategoriyani o'chirasizmi?", { danger: true }))) return;
+    try {
+        await apiFetch(`/categories/${id}`, { method: 'DELETE' });
+        UI.toast("Kategoriya o'chirildi", { type: 'success' });
+        loadCategories();
+    } catch (e) {
+        // 409: kategoriyada mahsulotlar bor
+        UI.toast(e.message, { type: 'error' });
+    }
+}
+
 // ---- Tablar (T3) ----
 const tabLoaders = {
+    categories: loadCategories,
     requests: loadSellerRequests,
     sellers: loadSellers,
     products: loadAdminProducts,

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="146 18 308 308" width="308" height="308" role="img" aria-label="Sakuramori belgisi">
+<circle cx="300" cy="172" r="150" fill="none" stroke="#D4A83B" stroke-width="5"/>
+<circle cx="300" cy="172" r="138" fill="none" stroke="#D4A83B" stroke-width="1.8"/>
+<g transform="translate(300 178) scale(1.32)" stroke-linejoin="round">
+<path d="M0 0 C-24 -14 -40 -48 -30 -74 Q-24 -88 -12 -84 L0 -72 L12 -84 Q24 -88 30 -74 C40 -48 24 -14 0 0 Z" transform="rotate(0)" fill="#F7CAD1" stroke="#D4A83B" stroke-width="1.36"/>
+<path d="M0 0 C-24 -14 -40 -48 -30 -74 Q-24 -88 -12 -84 L0 -72 L12 -84 Q24 -88 30 -74 C40 -48 24 -14 0 0 Z" transform="rotate(72)" fill="#F3B8C2" stroke="#D4A83B" stroke-width="1.36"/>
+<path d="M0 0 C-24 -14 -40 -48 -30 -74 Q-24 -88 -12 -84 L0 -72 L12 -84 Q24 -88 30 -74 C40 -48 24 -14 0 0 Z" transform="rotate(144)" fill="#F7CAD1" stroke="#D4A83B" stroke-width="1.36"/>
+<path d="M0 0 C-24 -14 -40 -48 -30 -74 Q-24 -88 -12 -84 L0 -72 L12 -84 Q24 -88 30 -74 C40 -48 24 -14 0 0 Z" transform="rotate(216)" fill="#F3B8C2" stroke="#D4A83B" stroke-width="1.36"/>
+<path d="M0 0 C-24 -14 -40 -48 -30 -74 Q-24 -88 -12 -84 L0 -72 L12 -84 Q24 -88 30 -74 C40 -48 24 -14 0 0 Z" transform="rotate(288)" fill="#F7CAD1" stroke="#D4A83B" stroke-width="1.36"/>
+<line x1="3.7" y1="-11.4" x2="17.9" y2="-55.2" stroke="#D4A83B" stroke-width="0.98" stroke-linecap="round"/>
+<circle cx="17.9" cy="-55.2" r="3.6" fill="#FFF8F7" stroke="#D4A83B" stroke-width="0.98"/>
+<line x1="9.7" y1="-7.1" x2="35.6" y2="-25.9" stroke="#D4A83B" stroke-width="0.98" stroke-linecap="round"/>
+<circle cx="35.6" cy="-25.9" r="3.6" fill="#FFF8F7" stroke="#D4A83B" stroke-width="0.98"/>
+<line x1="12.0" y1="-0.0" x2="58.0" y2="-0.0" stroke="#D4A83B" stroke-width="0.98" stroke-linecap="round"/>
+<circle cx="58.0" cy="-0.0" r="3.6" fill="#FFF8F7" stroke="#D4A83B" stroke-width="0.98"/>
+<line x1="9.7" y1="7.1" x2="35.6" y2="25.9" stroke="#D4A83B" stroke-width="0.98" stroke-linecap="round"/>
+<circle cx="35.6" cy="25.9" r="3.6" fill="#FFF8F7" stroke="#D4A83B" stroke-width="0.98"/>
+<line x1="3.7" y1="11.4" x2="17.9" y2="55.2" stroke="#D4A83B" stroke-width="0.98" stroke-linecap="round"/>
+<circle cx="17.9" cy="55.2" r="3.6" fill="#FFF8F7" stroke="#D4A83B" stroke-width="0.98"/>
+<line x1="-3.7" y1="11.4" x2="-13.6" y2="41.8" stroke="#D4A83B" stroke-width="0.98" stroke-linecap="round"/>
+<circle cx="-13.6" cy="41.8" r="3.6" fill="#FFF8F7" stroke="#D4A83B" stroke-width="0.98"/>
+<line x1="-9.7" y1="7.1" x2="-46.9" y2="34.1" stroke="#D4A83B" stroke-width="0.98" stroke-linecap="round"/>
+<circle cx="-46.9" cy="34.1" r="3.6" fill="#FFF8F7" stroke="#D4A83B" stroke-width="0.98"/>
+<line x1="-12.0" y1="0.0" x2="-44.0" y2="0.0" stroke="#D4A83B" stroke-width="0.98" stroke-linecap="round"/>
+<circle cx="-44.0" cy="0.0" r="3.6" fill="#FFF8F7" stroke="#D4A83B" stroke-width="0.98"/>
+<line x1="-9.7" y1="-7.1" x2="-46.9" y2="-34.1" stroke="#D4A83B" stroke-width="0.98" stroke-linecap="round"/>
+<circle cx="-46.9" cy="-34.1" r="3.6" fill="#FFF8F7" stroke="#D4A83B" stroke-width="0.98"/>
+<line x1="-3.7" y1="-11.4" x2="-13.6" y2="-41.8" stroke="#D4A83B" stroke-width="0.98" stroke-linecap="round"/>
+<circle cx="-13.6" cy="-41.8" r="3.6" fill="#FFF8F7" stroke="#D4A83B" stroke-width="0.98"/>
+<circle r="12" fill="#F7CAD1" stroke="#D4A83B" stroke-width="1.36"/>
+</g>
+</svg>

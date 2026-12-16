@@ -28,26 +28,86 @@ Skript qiladi:
 3. Baza bo'sh bo'lsa `schema.sql` va `seed.sql` ni yuklaydi.
 4. `internet-dokon` systemd xizmatini yaratadi, yoqadi va ishga tushiradi (`Restart=on-failure`).
 5. Backend javob berishini tekshiradi.
-6. Kunlik backup cron'ini o'rnatadi (har kuni 03:30, `~/backups/internet-dokon`, 14 kun saqlanadi).
+6. Kunlik backup cron'ini o'rnatadi (har kuni 03:30, `~/backups/internet-dokon`, 14 kun saqlanadi; baza va rasmlar papkasi).
+7. Rasmlar papkasi `/var/lib/dokon/uploads` ni yaratadi (`UPLOAD_DIR`); nginx sozlamasi qo'lda: pastdagi "Mahsulot rasmlari" bo'limi.
 
-## Keyingi deploylar
+## Keyingi deploylar (release buyrug'i)
 ```
-cd ~/internet-dokon && git pull && ./deploy.sh
+cd ~/internet-dokon && git pull && ./deploy.sh && ./scripts/publish-frontend.sh
 ```
+- Oldingi buyruq (`sudo rsync -a --delete frontend/ /var/www/sakuramori/`) o'rniga `scripts/publish-frontend.sh` ishlatiladi. U `frontend/` ni vaqtinchalik nusxaga ko'chiradi, **nusxada** barcha `?v=` ni yangi qiymatga almashtiradi (kesh yangilanadi) va `/var/www/sakuramori` ga rsync qiladi.
+- Repo papkasi o'zgarmaydi, shuning uchun serverda keyingi `git pull` hech qachon "local changes" xatosi bermaydi. (`bump-version.sh` ni serverdagi git papkada to'g'ridan-to'g'ri ISHLATMANG.)
+- Boshqa nishon: `./scripts/publish-frontend.sh /boshqa/papka`. Avval ko'rish: `./scripts/publish-frontend.sh -n` (quruq sinov, hech narsa yozilmaydi).
+- Nishon `/`, bo'sh yoki repo papkasining o'zi bo'lsa skript rad etadi. `/uploads/` (rasm yuklash) `--delete` dan himoyalangan.
 - `.env` dagi mavjud qatorlarga **tegilmaydi**. Yetishmayotgan kalitlar oxiriga qo'shiladi (masalan `HOST`).
 - Baza ma'lumotlari saqlanadi: sxema faqat baza bo'sh bo'lsa yuklanadi. Yangi `migration_YYYYMMDD_*.sql` fayllar faqat bir marta qo'llanadi.
 - Xizmat qayta ishga tushiriladi. Cron qayta qo'shilmaydi.
 
+### Zaxira va orqaga qaytarish (`deploy.sh` parametrlari)
+- Har deployda baza zaxirasi migratsiyadan **oldin** olinadi (olinmasa deploy to'xtaydi). Holat `~/backups/internet-dokon/.deploy-state` fayliga yoziladi (oldingi commit va zaxira fayli).
+- Barcha parametrlar: `./deploy.sh --help`.
+- Orqaga qaytarish (ma'lumot saqlanadi): `./deploy.sh --rollback`. Holat fayli bo'lmasa (birinchi yangilanish): `ROLLBACK_COMMIT=bc42e40 ./deploy.sh --rollback`.
+- Bazani ham deploy oldidagi holatga tiklash (keyingi buyurtmalar yo'qoladi): `./deploy.sh --rollback --restore-db`.
+- Rollbackdan keyin `./scripts/publish-frontend.sh` ni ham ishga tushiring. Oldinga qaytish: `git checkout <branch> && ./deploy.sh`.
+- Birinchi marta `deploy_migrations` jadvali yo'q bo'lsa, yangi migratsiyalar "qo'llangan" deb belgilanib o'tkazib yuboriladi: avval `sudo mysql <baza> -e "SHOW TABLES LIKE 'deploy_migrations'"` bilan tekshiring.
+
 ## Nginx va HTTPS (qo'lda, `deploy.sh` oxirida ko'rsatiladi)
 1. DNS: `sakuramori.uz` A yozuvi serverning IP'siga yo'naltirilgan bo'lsin. Tekshirish: `getent hosts sakuramori.uz`
 2. Nginx bloki `/etc/nginx/sites-available/sakuramori.uz` da. Namuna `deploy.sh` chiqishida. Qisqacha:
-   - `root <repo>/frontend;` (statik sayt)
+   - `root /var/www/sakuramori;` (statik sayt; `publish-frontend.sh` shu yerga nashr qiladi. `deploy.sh --nginx` ni `FRONTEND_DIR=/var/www/sakuramori ./deploy.sh --nginx` bilan ishlating, shunda nginx uy papkangizga kirishi shart bo'lmaydi)
    - `location /api/ { proxy_pass http://127.0.0.1:5000; ... }`
    - Yoqish: `sudo ln -s ... /etc/nginx/sites-enabled/` va `sudo nginx -t && sudo systemctl reload nginx`
 3. HTTPS: `sudo apt install certbot python3-certbot-nginx` va `sudo certbot --nginx -d sakuramori.uz`
-4. Frontend katalogi nginx uchun o'qiladigan bo'lsin (`namei -m <repo>/frontend/index.html`). Aks holda 403 chiqadi.
+4. Frontend katalogi nginx uchun o'qiladigan bo'lsin (`namei -m /var/www/sakuramori/index.html`). Aks holda 403 chiqadi. `publish-frontend.sh` fayllarni 644/755 ruxsat bilan yozadi.
 5. Frontend API manzili `/api` (bitta domen). `frontend/js/config.js` ga `deploy.sh` yozadi.
    Sertifikatdan oldin HTTP orqali sinasangiz, `CORS_ORIGINS` ga `http://sakuramori.uz` ni ham qo'shing.
+
+## Mahsulot rasmlari (yuklash) - bir martalik server sozlamasi
+Rasmlar diskda `/var/lib/dokon/uploads` da saqlanadi (`.env` dagi `UPLOAD_DIR`), saytga nginx beradi (Express emas). Backend xizmati `deploy.sh` ishga tushirgan foydalanuvchi nomidan ishlaydi (`id -un`); quyida shu foydalanuvchi `$USER`.
+
+1. Papka (agar `./deploy.sh` ni server rejimida yurgizgan bo'lsangiz, u buni o'zi qiladi; qo'lda ham xavfsiz):
+```
+sudo mkdir -p /var/lib/dokon/uploads
+sudo chown "$USER":"$USER" /var/lib/dokon/uploads
+sudo chmod 750 /var/lib/dokon/uploads
+grep -q '^UPLOAD_DIR=' ~/internet-dokon/backend/.env || echo 'UPLOAD_DIR=/var/lib/dokon/uploads' >> ~/internet-dokon/backend/.env
+```
+2. nginx o'qiy olishi uchun. **Eng xavfsiz variant: ACL** (nginx foydalanuvchisiga faqat shu papkani o'qish huquqi; boshqa fayllar ochilmaydi, `www-data` ni guruhga qo'shish shart emas):
+```
+sudo apt install -y acl
+sudo chmod 750 /var/lib/dokon   # boshqa foydalanuvchilar papkani ko'ra olmasin; bu papkada boshqa narsa saqlamang
+sudo setfacl -m u:www-data:x /var/lib/dokon
+sudo setfacl -m u:www-data:rx /var/lib/dokon/uploads
+sudo setfacl -d -m u:www-data:rx /var/lib/dokon/uploads
+```
+(`/var/lib/dokon` ga faqat `x`: ichidagi nomni bilsa kiradi, ro'yxatni ko'ra olmaydi. `-d` yangi fayllar uchun avtomatik o'qish huquqi.) Nginx foydalanuvchisi `www-data` emas bo'lsa: `ps -o user= -C nginx | sort -u`.
+   Muqobil (ACL siz): `sudo usermod -aG "$USER" www-data` va `sudo systemctl restart nginx`. Bu `www-data` ga shu foydalanuvchi guruhidagi hamma narsani o'qish huquqini beradi, shuning uchun ACL afzal. `chmod o+x/o+r` qilmang: papka hamma uchun ochiladi.
+3. nginx bloklari: `deploy/nginx/uploads-location.conf.snippet` ichidagi ikki blokni `sakuramori.uz` ning `server { ... }` ichiga qo'shing (yangi o'rnatishda `deploy/nginx/sakuramori.uz.conf` shabloni ularni allaqachon o'z ichiga oladi):
+```
+sudo cp /etc/nginx/sites-available/sakuramori.uz /etc/nginx/sites-available/sakuramori.uz.bak-$(date +%Y%m%d)   # zaxira
+sudo nano /etc/nginx/sites-available/sakuramori.uz        # snippet'ni qo'shing
+sudo nginx -t                                              # XATO bo'lsa reload QILMANG
+sudo systemctl reload nginx
+```
+   **Orqaga qaytarish:** `sudo cp /etc/nginx/sites-available/sakuramori.uz.bak-<sana> /etc/nginx/sites-available/sakuramori.uz && sudo nginx -t && sudo systemctl reload nginx`.
+4. Kodni yangilash: `cd ~/internet-dokon && git pull && ./deploy.sh` (yangi paket `multer` uchun `npm ci` ni deploy.sh o'zi bajaradi).
+5. Tekshirish (login qilingan sotuvchi tokeni bilan; kichik PNG yuboring):
+```
+curl -s -XPOST https://sakuramori.uz/api/uploads -H "Authorization: Bearer <TOKEN>" -F image=@rasm.png
+# -> {"url":"/uploads/<32 hex>.png"}; keyin brauzerda https://sakuramori.uz/uploads/<fayl> ochilishi kerak
+curl -sI https://sakuramori.uz/uploads/<fayl> | grep -i -E 'nosniff|content-security'
+```
+   Rasm yuklansa-yu, ochilmasa: odatda ruxsat muammosi (2-qadam). `sudo -u www-data stat /var/lib/dokon/uploads/<fayl>` bilan tekshiring.
+
+### Backup (bazaga qo'shimcha: rasmlar ham)
+`scripts/backup-db.sh` endi har ishga tushganda baza nusxasi bilan birga `UPLOAD_DIR` ni ham `~/backups/internet-dokon/uploads-<sana>.tar.gz` qilib saqlaydi (14 kundan eskilari o'chadi; rasmlar papkasining o'ziga tegmaydi). Cron qatori o'zgarmaydi (`./deploy.sh` o'rnatgan):
+```
+30 3 * * * BACKUP_DIR="$HOME/backups/internet-dokon" "$HOME/internet-dokon/scripts/backup-db.sh" >> "$HOME/backups/internet-dokon/backup.log" 2>&1 # internet-dokon-backup
+```
+Rasmlarni tiklash: `tar -xzf ~/backups/internet-dokon/uploads-<sana>.tar.gz -C /var/lib/dokon/uploads`.
+
+### Rasm yuklashni o'chirib qo'yish (tezkor orqaga qaytarish)
+nginx dan `location = /api/uploads` va `location /uploads/` bloklarini olib tashlang (`sudo nginx -t && sudo systemctl reload nginx`). Mavjud mahsulotlar va baza o'zgarmaydi, qo'lda URL kiritish ishlayveradi. Papkani o'chirmang (rasmlar yo'qoladi).
 
 ## Birinchi admin
 Ro'yxatdan o'ting, so'ng bazada:
@@ -60,14 +120,18 @@ sudo mysql internet_dokon -e "UPDATE users SET role='admin' WHERE email='sizning
 - Brauzer konsolida CORS xatosi yo'q.
 - `curl -s http://127.0.0.1:5000/` JSON javob beradi.
 
+## Server xavfsizligi
+SSH, ufw, fail2ban, nginx sarlavhalari, MySQL, backup nusxasi va tiklash mashqi: **`OPS.md`** (qadamma-qadam, orqaga qaytarish bilan).
+
 ## Foydali buyruqlar
 | Nima | Buyruq |
 |---|---|
 | Holat | `sudo systemctl status internet-dokon` |
 | Loglar | `sudo journalctl -u internet-dokon -f` |
 | Qayta ishga tushirish | `sudo systemctl restart internet-dokon` |
-| Backup qo'lda | `./scripts/backup-db.sh` |
+| Backup qo'lda (baza + rasmlar) | `./scripts/backup-db.sh` |
 | Backup tiklash | `gunzip -c ~/backups/internet-dokon/<fayl>.sql.gz \| sudo mysql internet_dokon` (avval zaxira oling!) |
+| Backup tiklashni sinash | `OPS.md` 14-bo'lim (vaqtinchalik bazaga, asosiyga tegmaydi) |
 
 ## Eslatmalar
 - `TRUST_PROXY=1` nginx ortida bo'lishi shart. Aks holda limitlar barcha foydalanuvchilar uchun umumiy bo'lib qoladi.

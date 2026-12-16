@@ -1,4 +1,5 @@
 const { execute, withTransaction } = require('../config/db');
+const { isLocalImageUrl, deleteLocalImage } = require('../config/uploads');
 
 // Saralash: ORDER BY ga faqat oq ro'yxatdagi literal qo'yiladi (foydalanuvchi qiymati emas)
 const SORTS = {
@@ -6,6 +7,8 @@ const SORTS = {
     arzon: 'price ASC, id DESC',
     qimmat: 'price DESC, id DESC'
 };
+// Sotuvchi nomi: do'kon nomi, yo'q bo'lsa 'Sakuramori' (email yoki to'liq ism HECH QACHON chiqmaydi)
+const SELLER_NAME_SQL = "COALESCE((SELECT NULLIF(u.shop_name, '') FROM users u WHERE u.id = products.seller_id), 'Sakuramori') AS seller_name";
 const DEFAULT_LIMIT = 12;
 const MAX_LIMIT = 50;
 const MAX_PAGE = 1000; // offset ilmiy yozuvga (1e+24) aylanib ketmasligi va katta OFFSET sekinlashmasligi uchun
@@ -46,7 +49,7 @@ async function getAll(req, res, next) {
             params.push(`%${safe}%`);
         }
         const where = conds.length ? ' WHERE ' + conds.join(' AND ') : '';
-        const base = 'SELECT id, name, description, price, stock_qty, category_id, image_url FROM products' + where;
+        const base = `SELECT id, name, description, price, stock_qty, category_id, image_url, ${SELLER_NAME_SQL} FROM products` + where;
 
         if (req.query.page === undefined && req.query.limit === undefined) {
             // Eski format (massiv): butun jadvalni qaytarmaslik uchun yuqori chegara
@@ -91,7 +94,7 @@ async function getMine(req, res, next) {
 async function getById(req, res, next) {
     try {
         const rows = await execute(
-            'SELECT id, name, description, price, stock_qty, category_id, image_url FROM products WHERE id = ?',
+            `SELECT id, name, description, price, stock_qty, category_id, image_url, ${SELLER_NAME_SQL} FROM products WHERE id = ?`,
             [req.params.id]
         );
         if (rows.length === 0) {
@@ -152,8 +155,10 @@ function validateProduct(body, current = {}) {
     if (image_url !== undefined) {
         image = null;
         if (isGiven(image_url)) {
-            if (typeof image_url !== 'string' || !/^https?:\/\//i.test(image_url.trim())) {
-                return { error: 'Rasm manzili http:// yoki https:// bilan boshlanishi kerak' };
+            // Ruxsat: http(s):// manzil YOKI o'zimiz yuklagan aniq shakldagi /uploads/<32 hex>.<jpg|png|webp>
+            if (typeof image_url !== 'string'
+                || !(/^https?:\/\//i.test(image_url.trim()) || isLocalImageUrl(image_url.trim()))) {
+                return { error: 'Rasm manzili http:// yoki https:// bilan boshlanishi yoki yuklangan rasm bo\'lishi kerak' };
             }
             if (image_url.trim().length > MAX_IMAGE_URL_LENGTH) {
                 return { error: `Rasm manzili ${MAX_IMAGE_URL_LENGTH} belgidan oshmasligi kerak` };
@@ -191,6 +196,18 @@ function validateProduct(body, current = {}) {
             stock_qty: stock, stock_given: isGiven(stock_qty), category_id: category, image_url: image
         }
     };
+}
+
+// Mahalliy rasm faylini o'chiradi, lekin boshqa mahsulot hamon shu manzilni ishlatsa - tegmaydi.
+// Faqat tranzaksiya/UPDATE TUGAGANDAN KEYIN chaqiriladi; xatosi javobni buzmaydi.
+async function cleanupLocalImage(url) {
+    try {
+        if (!isLocalImageUrl(url)) return;
+        const used = await execute('SELECT 1 FROM products WHERE image_url = ? LIMIT 1', [url]);
+        if (used.length === 0) await deleteLocalImage(url);
+    } catch (err) {
+        console.error('Eski rasmni tozalashda xato:', err.message);
+    }
 }
 
 // POST /api/products (sotuvchi yoki admin)
@@ -247,6 +264,10 @@ async function update(req, res, next) {
                 [p.name, p.description, p.price, p.category_id, p.image_url, req.params.id]
             );
         }
+        // Rasm almashgan bo'lsa, eski mahalliy fayl o'chiriladi (UPDATE dan keyin)
+        if (existing[0].image_url && existing[0].image_url !== p.image_url) {
+            await cleanupLocalImage(existing[0].image_url);
+        }
         res.json({ message: 'Mahsulot yangilandi' });
     } catch (err) {
         if (err.errno === ER_NO_REFERENCED_ROW) {
@@ -259,7 +280,7 @@ async function update(req, res, next) {
 // DELETE /api/products/:id (faqat o'z mahsuloti yoki admin)
 async function remove(req, res, next) {
     try {
-        const existing = await execute('SELECT seller_id FROM products WHERE id = ?', [req.params.id]);
+        const existing = await execute('SELECT seller_id, image_url FROM products WHERE id = ?', [req.params.id]);
         if (existing.length === 0) {
             return res.status(404).json({ message: 'Mahsulot topilmadi' });
         }
@@ -286,6 +307,8 @@ async function remove(req, res, next) {
             }
             throw err;
         }
+        // Tranzaksiya commit bo'lgach rasm fayli o'chiriladi
+        await cleanupLocalImage(existing[0].image_url);
         res.json({ message: 'Mahsulot o\'chirildi' });
     } catch (err) {
         next(err);

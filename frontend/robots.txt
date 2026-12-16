@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+Disallow: /seller.html
+Disallow: /cart.html
+Disallow: /orders.html
+Disallow: /profile.html
+Disallow: /login.html
+Disallow: /register.html
+
+Sitemap: https://sakuramori.uz/sitemap.xml

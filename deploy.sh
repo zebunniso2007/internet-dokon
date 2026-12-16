@@ -24,20 +24,57 @@ APP_NAME="internet-dokon"
 BACKUP_DIR="${BACKUP_DIR:-$HOME/backups/internet-dokon}"
 BACKUP_SCRIPT="$ROOT/scripts/backup-db.sh"
 NGINX_TEMPLATE="$ROOT/deploy/nginx/sakuramori.uz.conf"
+# nginx root: standart repo/frontend. Tavsiya: FRONTEND_DIR=/var/www/sakuramori (scripts/publish-frontend.sh nashr qiladi,
+# shunda nginx foydalanuvchining uy papkasiga kirishi shart emas).
+FRONTEND_DIR="${FRONTEND_DIR:-$ROOT/frontend}"
 CRON_MARK="# internet-dokon-backup"
 REQUIRED_NODE_MAJOR=22
 
 INTERACTIVE=1
 LOCAL_TEST=0
 NGINX_AUTO=0
+ROLLBACK=0
+RESTORE_DB=0
+STATE_FILE="$BACKUP_DIR/.deploy-state"
+
+usage() {
+    cat <<'USAGE'
+deploy.sh: internet-dokon ni serverda o'rnatish, yangilash va orqaga qaytarish.
+
+Ishlatish: ./deploy.sh [parametrlar]
+
+  (parametrsiz)     Yangilash: DB zaxirasi -> paketlar -> migratsiyalar -> qayta ishga tushirish -> tekshiruv.
+                    Zaxira migratsiyadan OLDIN olinadi; olinmasa deploy to'xtaydi.
+  --yes             Savolsiz (birinchi deployda kerakli muhit o'zgaruvchilari berilishi shart).
+  --nginx           nginx blokini /etc/nginx ga ulaydi (mavjud farqli faylni bosib yozmaydi).
+  --local-test      Lokal sinov (systemd --user, root kerak emas, crontab/unit oxirida qaytariladi).
+  --rollback        Orqaga qaytarish: kodni oldingi deploy commit'iga qaytaradi, orders.phone/address ga
+                    vaqtincha standart '-' qo'yadi (eski kod buyurtma qabul qila olishi uchun), servisni
+                    qayta ishga tushiradi. Ma'lumotlar saqlanadi (yangi ustunlar qoladi).
+                    Commit holati: deploy oxirida yoziladigan fayl (BACKUP_DIR/.deploy-state);
+                    u yo'q bo'lsa: ROLLBACK_COMMIT=<sha> ./deploy.sh --rollback
+  --restore-db      Faqat --rollback bilan: bazani oxirgi deploy oldidagi zaxiradan TO'LIQ tiklaydi.
+                    OGOHLANTIRISH: zaxiradan keyingi buyurtmalar/foydalanuvchilar yo'qoladi.
+  -h, --help        Shu yordamni ko'rsatadi.
+
+Muhit: BACKUP_DIR (standart ~/backups/internet-dokon), FRONTEND_DIR, ROLLBACK_COMMIT.
+Rollbackdan keyin frontend ham eski bo'lishi kerak bo'lsa: ./scripts/publish-frontend.sh
+Oldinga qaytish: git checkout <asosiy branch> && ./deploy.sh
+USAGE
+}
+
 for arg in "$@"; do
     case "$arg" in
         --yes) INTERACTIVE=0 ;;
         --local-test) LOCAL_TEST=1 ;;
         --nginx) NGINX_AUTO=1 ;;
-        *) printf 'Noma'\''lum parametr: %s (ruxsat: --yes, --nginx, --local-test)\n' "$arg" >&2; exit 1 ;;
+        --rollback) ROLLBACK=1 ;;
+        --restore-db) RESTORE_DB=1 ;;
+        -h|--help) usage; exit 0 ;;
+        *) printf 'Noma'\''lum parametr: %s\n\n' "$arg" >&2; usage >&2; exit 1 ;;
     esac
 done
+[ "$RESTORE_DB" = 0 ] || [ "$ROLLBACK" = 1 ] || { echo "XATO: --restore-db faqat --rollback bilan ishlatiladi." >&2; exit 1; }
 
 say()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m  %s\n' "$*" >&2; }
@@ -147,6 +184,9 @@ if [ "$LOCAL_TEST" = 0 ] && [ "$(id -u)" -ne 0 ]; then
     need sudo "systemd xizmati uchun root huquqi kerak."
     SUDO="sudo"
 fi
+if [ "$LOCAL_TEST" = 0 ] && [ "$(id -u)" -eq 0 ]; then
+    warn "root bilan ishlayapsiz: backend xizmati ham root huquqi bilan ishlaydi. Tavsiya: oddiy foydalanuvchi bilan ishga tushiring (sudo ni skript o'zi ishlatadi)."
+fi
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
 [ "$NODE_MAJOR" -ge "$REQUIRED_NODE_MAJOR" ] || die "Node $REQUIRED_NODE_MAJOR+ kerak (hozir: $(node -v))."
 
@@ -201,7 +241,10 @@ if [ ! -f "$ENV_FILE" ]; then
     say "backend/.env yaratildi (ruxsat 600, qiymatlar ekranga chiqarilmadi)"
 else
     say "backend/.env mavjud: mavjud qiymatlarga tegilmaydi"
-    [ "$(stat -c %a "$ENV_FILE")" = "600" ] || warn ".env ruxsati 600 emas. Tuzatish: chmod 600 backend/.env"
+    if [ "$(stat -c %a "$ENV_FILE")" != "600" ]; then
+        chmod 600 "$ENV_FILE"
+        warn ".env ruxsati 600 emas edi: 600 ga tuzatildi (parol va JWT_SECRET faqat egasiga ko'rinadi)."
+    fi
     for k in DB_HOST DB_USER DB_PASSWORD DB_NAME; do
         [ -n "$(env_get "$k")" ] || die "$k .env da yo'q yoki bo'sh. Qo'lda to'ldiring."
     done
@@ -228,11 +271,101 @@ DB_USER="$(env_get DB_USER)"
 DB_PASSWORD="$(env_get DB_PASSWORD)"
 DB_NAME="$(env_get DB_NAME)"
 APP_PORT="$(env_get PORT)"; APP_PORT="${APP_PORT:-5000}"
+# Qayta deployda APP_DOMAIN so'ralmaydi: .env, so'ng CORS_ORIGINS xostidan, oxirida standart
+if [ -z "${APP_DOMAIN:-}" ]; then
+    APP_DOMAIN="$(env_get APP_DOMAIN)"
+    if [ -z "$APP_DOMAIN" ]; then
+        APP_DOMAIN="$(env_get CORS_ORIGINS | cut -d, -f1 | sed -E 's#^https?://##; s#[:/].*$##')"
+    fi
+    APP_DOMAIN="${APP_DOMAIN:-sakuramori.uz}"
+fi
 [[ "$DB_NAME" =~ ^[A-Za-z0-9_]+$ ]] || die "Baza nomi faqat harf, raqam va _ bo'lishi mumkin"
 [[ "$APP_PORT" =~ ^[0-9]+$ ]] || die "PORT raqam bo'lishi kerak"
 write_mycnf
 MYSQL=(mysql --defaults-extra-file="$MYCNF")
 mysql_q() { "${MYSQL[@]}" -N -e "$1"; }
+
+# --- 2b. Rasmlar papkasi (UPLOAD_DIR). Faqat server rejimida; mavjud fayllarga tegilmaydi ---
+if [ "$LOCAL_TEST" = 0 ]; then
+    env_ensure UPLOAD_DIR /var/lib/dokon/uploads
+    UPLOAD_DIR_PATH="$(env_get UPLOAD_DIR)"; UPLOAD_DIR_PATH="${UPLOAD_DIR_PATH:-/var/lib/dokon/uploads}"
+    if [[ "$UPLOAD_DIR_PATH" == /?* && "$UPLOAD_DIR_PATH" != *..* ]]; then
+        # chown faqat papkaning o'ziga (rekursiv emas), chmod 750: egasi va guruh o'qiydi
+        { $SUDO mkdir -p "$UPLOAD_DIR_PATH" \
+            && $SUDO chown "$(id -un)":"$(id -gn)" "$UPLOAD_DIR_PATH" \
+            && $SUDO chmod 750 "$UPLOAD_DIR_PATH"; } \
+            || warn "Rasmlar papkasini tayyorlab bo'lmadi: $UPLOAD_DIR_PATH (DEPLOY.md dagi buyruqlarni qo'lda bajaring)"
+        say "Rasmlar papkasi: $UPLOAD_DIR_PATH (nginx o'qishi uchun DEPLOY.md dagi ACL buyrug'ini bir marta bajaring)"
+    else
+        warn "UPLOAD_DIR mutlaq yo'l bo'lishi kerak (hozir: $UPLOAD_DIR_PATH). Papka yaratilmadi."
+    fi
+fi
+
+# --- ROLLBACK (--rollback): kodni oldingi deploy commit'iga qaytarish ---
+state_get() { grep -m1 -E "^$1=" "$STATE_FILE" 2>/dev/null | cut -d= -f2- || true; }
+
+health_wait() {
+    local ok=0
+    for _ in $(seq 1 15); do
+        if curl -fsS "http://127.0.0.1:$APP_PORT/" >/dev/null 2>&1; then ok=1; break; fi
+        sleep 1
+    done
+    [ "$ok" = 1 ]
+}
+
+do_rollback() {
+    local target current dirty ans dump
+    target="${ROLLBACK_COMMIT:-$(state_get PREV_COMMIT)}"
+    [ -n "$target" ] || die "Qaytiladigan commit noma'lum. Ko'rsating: ROLLBACK_COMMIT=<sha> ./deploy.sh --rollback"
+    git -C "$ROOT" rev-parse --verify --quiet "$target^{commit}" >/dev/null || die "Commit topilmadi: $target (git fetch qiling)"
+    dirty="$(git -C "$ROOT" status --porcelain --untracked-files=no)"
+    [ -z "$dirty" ] || die "Repoda saqlanmagan o'zgarishlar bor (git status). Avval ularni commit/stash qiling."
+    current="$(git -C "$ROOT" rev-parse --short HEAD)"
+    dump=""
+    if [ "$RESTORE_DB" = 1 ]; then
+        dump="$(state_get PRE_BACKUP)"
+        [ -n "$dump" ] && [ -s "$dump" ] || die "Tiklash uchun zaxira fayli topilmadi ($STATE_FILE: PRE_BACKUP)."
+    fi
+    say "Rollback: $current -> $(git -C "$ROOT" rev-parse --short "$target")"
+    [ -z "$dump" ] || warn "BAZA zaxiradan TIKLANADI ($dump): undan keyingi ma'lumotlar YO'QOLADI."
+    if [ "$INTERACTIVE" = 1 ]; then
+        read -r -p "Davom etamizmi? [y/N] " ans
+        [ "$ans" = "y" ] || [ "$ans" = "Y" ] || die "Bekor qilindi."
+    fi
+
+    say "Rollback oldidan joriy holat zaxiralanmoqda (rollbackning o'zini ham qaytarish mumkin bo'lsin)"
+    mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
+    BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || die "Zaxira olinmadi: rollback to'xtatildi."
+
+    # Avval kodni almashtiramiz: bu qadam xato bersa servis va baza o'zgarmay qoladi
+    git -C "$ROOT" checkout --quiet "$target" || die "git checkout muvaffaqiyatsiz: hech narsa o'zgarmadi."
+    sctl stop "$APP_NAME" || true
+    if [ -n "$dump" ]; then
+        say "Baza tiklanmoqda"
+        gunzip -c "$dump" | "${MYSQL[@]}" "$DB_NAME"
+    else
+        # Eski kod orders ga phone/address yozmaydi: ustunlarga vaqtincha standart qiymat
+        local cols
+        cols="$(mysql_q "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema='$DB_NAME' AND table_name='orders' AND column_name IN ('phone','address')")"
+        if [ "$cols" = "2" ]; then
+            mysql_q "ALTER TABLE \`$DB_NAME\`.orders ALTER COLUMN phone SET DEFAULT '-', ALTER COLUMN address SET DEFAULT '-'"
+            say "orders.phone/address ga standart '-' qo'yildi"
+        fi
+    fi
+    (cd "$BACKEND" && npm ci --omit=dev) || { warn "npm ci xato berdi; servis ishga tushirilmoqda urinib ko'riladi"; }
+    sctl start "$APP_NAME"
+    if health_wait; then say "Backend javob beryapti (rollback tugadi)"; else
+        sctl status "$APP_NAME" --no-pager -n 20 || true
+        die "Rollbackdan keyin backend javob bermadi. Loglar: journalctl -u $APP_NAME -n 50"
+    fi
+    printf 'DEPLOYED_COMMIT=%s\nPREV_COMMIT=\nPRE_BACKUP=%s\nTIME=%s\n' \
+        "$(git -C "$ROOT" rev-parse HEAD)" "${dump:-}" "$(date '+%F %T')" > "$STATE_FILE"
+    warn "Git hozir 'detached HEAD' holatida. Frontend ham qaytarilsin: ./scripts/publish-frontend.sh"
+    warn "Oldinga qaytish: git checkout <branch> && ./deploy.sh"
+}
+# DIQQAT: do_rollback git checkout qiladi (deploy.sh fayli o'zgaradi). Bash skriptni o'qib bo'lgach ham
+# davom etmasligi uchun chaqiruv va exit BIR qatorda turishi shart.
+if [ "$ROLLBACK" = 1 ]; then do_rollback; exit 0; fi
 
 # --- 3. Paketlar ---
 say "npm paketlarini o'rnatish"
@@ -251,6 +384,9 @@ mark_all_migrations_applied() {
     return 0
 }
 
+PREV_DEPLOYED="$(state_get DEPLOYED_COMMIT)"
+# Xuddi shu commit qayta deploy qilinsa, oldingi (haqiqiy) rollback nishoni saqlanib qoladi
+if [ "$PREV_DEPLOYED" = "$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)" ]; then PREV_DEPLOYED="$(state_get PREV_COMMIT)"; fi
 if [ "$HAS_USERS" = "0" ]; then
     say "Baza bo'sh: schema.sql va seed.sql qo'llanadi"
     # schema/seed ichidagi 'internet_dokon' nomi tanlangan baza nomiga almashtiriladi
@@ -260,6 +396,15 @@ if [ "$HAS_USERS" = "0" ]; then
     # schema.sql allaqachon hamma migratsiyani o'z ichiga oladi: hammasini "qo'llangan" deb belgilaymiz
     mark_all_migrations_applied
 else
+    if [ "$ROLLBACK" = 0 ]; then
+        # Migratsiyadan OLDIN zaxira: olinmasa deploy to'xtaydi (set -e emas, aniq tekshiruv)
+        say "Deploy oldidan zaxira olinmoqda"
+        mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
+        BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || die "Zaxira olinmadi: deploy to'xtatildi (baza o'zgartirilmadi)."
+        PRE_BACKUP="$(ls -t "$BACKUP_DIR"/"$DB_NAME"-*.sql.gz 2>/dev/null | head -1)"
+        [ -n "$PRE_BACKUP" ] && [ -s "$PRE_BACKUP" ] || die "Zaxira fayli topilmadi: deploy to'xtatildi."
+        say "Zaxira: $PRE_BACKUP"
+    fi
     HAS_TRACKING="$(mysql_q "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$DB_NAME' AND table_name='deploy_migrations'")"
     if [ "$HAS_TRACKING" = "0" ]; then
         warn "Baza birinchi marta shu skript bilan boshqarilmoqda: mavjud migratsiyalar qo'llangan deb belgilanadi."
@@ -349,6 +494,11 @@ for _ in $(seq 1 15); do
 done
 if [ "$ok" = 1 ]; then
     say "Backend javob beryapti"
+    # Rollback uchun holat: oldingi deploy commit'i va shu deploy oldidagi zaxira
+    mkdir -p "$BACKUP_DIR"
+    printf 'DEPLOYED_COMMIT=%s\nPREV_COMMIT=%s\nPRE_BACKUP=%s\nTIME=%s\n' \
+        "$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)" "${PREV_DEPLOYED:-}" "${PRE_BACKUP:-}" "$(date '+%F %T')" > "$STATE_FILE"
+    chmod 600 "$STATE_FILE"
 else
     sctl status "$APP_NAME" --no-pager -n 20 || true
     die "Backend javob bermadi. Loglar: journalctl $([ "$LOCAL_TEST" = 1 ] && echo --user) -u $APP_NAME -n 50"
@@ -357,7 +507,8 @@ fi
 # --- 8. Kunlik backup (cron) ---
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
-CRON_LINE="30 3 * * * BACKUP_DIR=\"$BACKUP_DIR\" \"$BACKUP_SCRIPT\" >> \"$BACKUP_DIR/backup.log\" 2>&1 $CRON_MARK"
+# umask 077: backup.log ham faqat egasiga ochiq bo'ladi
+CRON_LINE="30 3 * * * umask 077; BACKUP_DIR=\"$BACKUP_DIR\" \"$BACKUP_SCRIPT\" >> \"$BACKUP_DIR/backup.log\" 2>&1 $CRON_MARK"
 CURRENT_CRON="$(crontab -l 2>/dev/null || true)"
 if printf '%s\n' "$CURRENT_CRON" | grep -qxF "$CRON_LINE"; then
     say "backup cron allaqachon o'rnatilgan"
@@ -374,7 +525,7 @@ install_nginx() {
     local rendered
     rendered="$(mktemp)"
     sed -e "s|sakuramori\.uz|$APP_DOMAIN|g" \
-        -e "s|__FRONTEND_DIR__|$ROOT/frontend|g" \
+        -e "s|__FRONTEND_DIR__|$FRONTEND_DIR|g" \
         -e "s|__APP_PORT__|$APP_PORT|g" "$NGINX_TEMPLATE" > "$rendered"
     if [ "$LOCAL_TEST" = 1 ]; then
         say "Local test: nginx konfiguratsiyasi render qilindi (o'rnatilmadi):"

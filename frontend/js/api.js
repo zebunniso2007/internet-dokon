@@ -69,7 +69,8 @@ async function apiFetch(path, { method = 'GET', body } = {}) {
         body: body ? JSON.stringify(body) : undefined
     });
 
-    if (res.status === 401) {
+    // Login/register 401 = noto'g'ri ma'lumot (sessiya tugashi emas): xato matni ko'rsatilsin
+    if (res.status === 401 && !/^\/auth\/(login|register)\b/.test(path)) {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
         window.location.href = 'login.html';
@@ -77,10 +78,24 @@ async function apiFetch(path, { method = 'GET', body } = {}) {
     }
 
     const data = await res.json().catch(() => ({}));
+    // Vaqtinchalik parol bilan kirgan: avval yangi parol o'rnatishi shart (logout QILINMAYDI)
+    if (res.status === 403 && data.code === 'PASSWORD_CHANGE_REQUIRED') {
+        if (!/change-password\.html$/i.test(window.location.pathname)) {
+            window.location.href = 'change-password.html';
+        }
+        throw new Error(data.message || "Avval yangi parol o'rnating");
+    }
     if (!res.ok) {
         throw new Error(data.message || 'Xatolik yuz berdi');
     }
     return data;
+}
+
+// Savat soni o'zgarganda belgi "sakrab" qo'yadi (CSS .bump; harakat kamaytirilsa o'chiq)
+function bumpCartCount(el) {
+    el.classList.remove('bump');
+    void el.offsetWidth; // animatsiyani qayta boshlash uchun
+    el.classList.add('bump');
 }
 
 // Navbar'dagi savat sonini yangilash (har sahifada chaqiriladi)
@@ -91,7 +106,10 @@ async function updateCartCount() {
     try {
         const items = await apiFetch('/cart');
         const total = items.reduce((sum, i) => sum + i.quantity, 0);
+        const changed = el.textContent !== String(total);
         el.textContent = total;
+        if (changed && el.dataset.ready) bumpCartCount(el);
+        el.dataset.ready = '1';
     } catch {
         el.textContent = '0';
     }
@@ -161,7 +179,13 @@ function renderNavAuth() {
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" y1="8" x2="19" y2="14"></line><line x1="16" y1="11" x2="22" y2="11"></line></svg>
                 </a>`;
         }
+        // "Buyurtmalar" havolasi barcha kirgan foydalanuvchilarga (savat yonida)
+        const ordersLink = `
+            <a href="orders.html" class="nav-icon" title="Buyurtmalar" aria-label="Buyurtmalar">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path><rect x="9" y="3" width="6" height="4" rx="1"></rect><line x1="9" y1="12" x2="15" y2="12"></line><line x1="9" y1="16" x2="13" y2="16"></line></svg>
+            </a>`;
         el.innerHTML = `
+            ${ordersLink}
             ${roleLink}
             <a href="profile.html" class="nav-icon" title="Profil" aria-label="Profil">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
@@ -186,7 +210,7 @@ function setupBottomNav() {
     const map = {
         'index.html': 'index.html', 'product.html': 'index.html', 'cart.html': 'cart.html',
         'orders.html': 'profile', 'login.html': 'profile', 'register.html': 'profile',
-        'seller.html': 'profile', 'admin.html': 'profile', 'profile.html': 'profile'
+        'seller.html': 'profile', 'admin.html': 'profile', 'profile.html': 'profile', 'change-password.html': 'profile'
     };
     const target = map[page];
     nav.querySelectorAll('.bottom-nav-item').forEach(item => {
@@ -211,3 +235,85 @@ document.addEventListener('DOMContentLoaded', () => {
     setupBottomNav();
     refreshSession();
 });
+
+// === Rasm yuklash (WP-7) ===
+const UPLOAD_MAX_BYTES = 3 * 1024 * 1024;
+const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+// Rasm manzilini <img src> uchun tayyorlaydi. Yuklangan rasm nisbiy ('/uploads/..') bo'ladi:
+// API manzili to'liq URL bo'lsa (lokal dev: boshqa port), API origin'i qo'shiladi.
+function imgSrc(url) {
+    if (typeof url !== 'string' || !url) return '';
+    if (url.startsWith('/uploads/') && /^https?:\/\//i.test(API_BASE)) {
+        try { return new URL(API_BASE).origin + url; } catch { return url; }
+    }
+    return url;
+}
+
+// Fayl tanlanganda brauzerda tekshiradi: xato bo'lsa matn, aks holda null (haqiqiy tekshiruv serverda)
+function checkImageFile(file) {
+    if (!UPLOAD_TYPES.includes(file.type)) return 'Faqat JPEG, PNG yoki WebP rasm tanlang';
+    if (file.size > UPLOAD_MAX_BYTES) return 'Rasm hajmi 3 MB dan oshmasligi kerak';
+    return null;
+}
+
+// Rasmni serverga yuboradi, { url } qaytaradi. Content-Type QO'YILMAYDI:
+// brauzer multipart chegarasini o'zi qo'shadi (apiFetch JSON uchun, bu yerda ishlatilmaydi).
+async function uploadImage(file) {
+    const fd = new FormData();
+    fd.append('image', file);
+    const headers = {};
+    const token = getToken();
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const res = await fetch(`${API_BASE}/uploads`, { method: 'POST', headers, body: fd });
+    if (res.status === 401) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        window.location.href = 'login.html';
+        return;
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || 'Rasm yuklanmadi');
+    return data;
+}
+
+// Forma uchun: fayl tanlash -> tekshiruv -> yuklash -> URL maydoni to'ldiriladi + oldindan ko'rish.
+// Qo'lda URL kiritish ham ishlayveradi. ids: { file, url, preview }
+function setupImageUpload({ file, url, preview }) {
+    const fileEl = document.getElementById(file);
+    const urlEl = document.getElementById(url);
+    const prevEl = document.getElementById(preview);
+    if (!fileEl || !urlEl || !prevEl) return;
+    const showPreview = () => {
+        const src = imgSrc(urlEl.value.trim());
+        prevEl.hidden = !src;
+        if (src) prevEl.src = src; else prevEl.removeAttribute('src');
+    };
+    urlEl.addEventListener('input', showPreview);
+    if (urlEl.form) urlEl.form.addEventListener('reset', () => setTimeout(showPreview, 0));
+    fileEl.addEventListener('change', async () => {
+        const f = fileEl.files && fileEl.files[0];
+        if (!f) return;
+        const problem = checkImageFile(f);
+        if (problem) {
+            fileEl.value = '';
+            UI.toast(problem, { type: 'error' });
+            return;
+        }
+        fileEl.disabled = true;
+        try {
+            const data = await uploadImage(f);
+            if (data && data.url) {
+                urlEl.value = data.url;
+                showPreview();
+                UI.toast('Rasm yuklandi', { type: 'success' });
+            }
+        } catch (e) {
+            UI.toast(e.message, { type: 'error' });
+        } finally {
+            fileEl.value = '';
+            fileEl.disabled = false;
+        }
+    });
+    showPreview();
+}

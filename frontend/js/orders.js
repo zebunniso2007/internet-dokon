@@ -8,6 +8,9 @@ const statusLabels = {
     cancelled: "Bekor qilingan"
 };
 
+// To'lov usullari (hozircha faqat naqd pul)
+const paymentLabels = { cod: "Naqd pul (yetkazib berilganda)", cash: "Naqd pul (yetkazib berilganda)" };
+
 async function loadOrders() {
     if (!getToken()) {
         box.innerHTML = `<p>Buyurtmalarni ko'rish uchun <a href="login.html">tizimga kiring</a>.</p>`;
@@ -20,7 +23,7 @@ async function loadOrders() {
             return;
         }
         box.innerHTML = `
-            <table>
+            <div class="table-scroll"><table>
                 <tr><th>№</th><th>Sana</th><th>Summa</th><th>Holati</th><th>Amal</th></tr>
                 ${orders.map(o => `
                     <tr class="order-row" data-id="${o.id}" tabindex="0" title="Tafsilotlarni ko'rish">
@@ -31,11 +34,12 @@ async function loadOrders() {
                         <td>${o.status === 'pending' ? `<button class="btn-danger" onclick="event.stopPropagation(); cancelOrder(${o.id})">Bekor qilish</button>` : ''}</td>
                     </tr>
                 `).join('')}
-            </table>
+            </table></div>
         `;
         box.querySelectorAll('.order-row').forEach(row => {
             row.addEventListener('click', () => toggleOrderItems(row));
             row.addEventListener('keydown', (e) => {
+                if (e.target !== row) return; // ichidagi tugma (Bekor qilish) o'z hodisasini olsin
                 if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleOrderItems(row); }
             });
         });
@@ -61,6 +65,12 @@ async function toggleOrderItems(row) {
         const order = await apiFetch(`/orders/${row.dataset.id}`);
         detail.innerHTML = `
             <td colspan="5">
+                <dl class="order-contact">
+                    <dt>Telefon</dt><dd>${escapeHtml(order.phone || '—')}</dd>
+                    <dt>Manzil</dt><dd>${escapeHtml(order.address || '—')}</dd>
+                    <dt>Izoh</dt><dd>${escapeHtml(order.comment || '—')}</dd>
+                    <dt>To'lov usuli</dt><dd>${escapeHtml(paymentLabels[order.payment_method] || order.payment_method || '—')}</dd>
+                </dl>
                 <table class="order-items">
                     <tr><th>Mahsulot</th><th>Soni</th><th>Narxi</th><th>Jami</th></tr>
                     ${order.items.map(i => `
