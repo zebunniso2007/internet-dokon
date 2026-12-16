@@ -62,6 +62,33 @@ async function restoreStock(conn, orderId) {
     }
 }
 
+const DELETED_PRODUCT_NAME = "(o'chirilgan mahsulot)";
+
+// Buyurtmalar ro'yxatiga items [{product_id, name, quantity, price}] biriktiradi (bitta so'rov bilan).
+// Mahsulot o'chirilgan bo'lsa (LEFT JOIN topmasa) nom "(o'chirilgan mahsulot)" bo'ladi.
+async function attachItems(orders) {
+    for (const o of orders) o.items = [];
+    if (orders.length === 0) return orders;
+    const byId = new Map(orders.map((o) => [o.id, o]));
+    const ids = [...byId.keys()];
+    const rows = await execute(
+        `SELECT oi.order_id, oi.product_id, p.name, oi.quantity, oi.price
+         FROM order_items oi LEFT JOIN products p ON p.id = oi.product_id
+         WHERE oi.order_id IN (${ids.map(() => '?').join(',')})
+         ORDER BY oi.order_id, oi.id`,
+        ids
+    );
+    for (const r of rows) {
+        byId.get(r.order_id).items.push({
+            product_id: r.product_id,
+            name: r.name || DELETED_PRODUCT_NAME,
+            quantity: r.quantity,
+            price: r.price
+        });
+    }
+    return orders;
+}
+
 // POST /api/orders { phone, address, comment? }
 // Avval telefon/manzil tekshiriladi (tranzaksiyadan oldin).
 // Keyin hammasi bitta tranzaksiyada: savat + mahsulotlar FOR UPDATE bilan qulflanadi,
@@ -140,22 +167,22 @@ async function getMyOrders(req, res, next) {
             'SELECT id, total_price, status, created_at FROM orders WHERE user_id = ? ORDER BY created_at DESC',
             [req.user.id]
         );
-        res.json(rows);
+        res.json(await attachItems(rows));
     } catch (err) {
         next(err);
     }
 }
 
-// GET /api/orders (faqat admin)
+// GET /api/orders (faqat admin): har buyurtmada items [{product_id, name, quantity, price}]
 async function getAllOrders(req, res, next) {
     try {
         const rows = await execute(
             `SELECT o.id, o.total_price, o.status, o.created_at, o.phone, o.address,
                     u.full_name, u.email
              FROM orders o JOIN users u ON u.id = o.user_id
-             ORDER BY o.created_at DESC`
+             ORDER BY o.created_at DESC, o.id DESC`
         );
-        res.json(rows);
+        res.json(await attachItems(rows));
     } catch (err) {
         next(err);
     }
