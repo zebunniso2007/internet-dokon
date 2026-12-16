@@ -2,7 +2,7 @@
 
 Internet do'kon (Sakura) backend API'si: Express + MySQL. Barcha yo'llar `/api` bilan boshlanadi (lokal: `http://localhost:5000`). Javoblar JSON, xabarlar o'zbek tilida: `{ "message": "..." }`.
 
-Hujjat `backend/src/routes/*.js` va `controllers/*.js` fayllaridan olingan. "Yangi" bo'limidagi yo'llar backend tomonidan qo'shilmoqda: ular shartnoma (kelishuv) bo'yicha yozilgan va kod tayyor bo'lgach tekshirilishi kerak.
+Hujjat `backend/src/routes/*.js` va `controllers/*.js` fayllaridan olingan.
 
 ## Mundarija
 1. [Umumiy qoidalar](#1-umumiy-qoidalar)
@@ -58,7 +58,7 @@ Xotirada hisoblanadi (server qayta ishga tushsa nolga tushadi). Oshsa: 429 `{ "m
 | `PUT /api/auth/password` | Foydalanuvchi bo'yicha 15 daqiqada 10 ta |
 | `POST /api/auth/users/:id/temp-password` | Admin bo'yicha soatiga 20 ta |
 | `POST /api/uploads` | Foydalanuvchi bo'yicha soatiga 60 ta |
-| `POST /api/auth/forgot-request` (yangi) | Rate limit bor, aniq qiymat backend kodidan tekshirilsin |
+| `POST /api/auth/forgot-request` | IP bo'yicha 5/soat, bir email uchun 3/soat (xotirada) |
 
 Qiymatlar `.env` orqali o'zgarishi mumkin (masalan `LOGIN_RATE_MAX`, `REGISTER_RATE_MAX`). Production'da nginx ham `/api` ga umumiy limit qo'yadi (`deploy/nginx/sakuramori.uz.conf`).
 
@@ -74,7 +74,7 @@ Foydalanuvchi obyekti (`user`): `{ id, full_name, email, role, seller_status, mu
 
 ### POST /api/auth/register
 Kim: Ommaviy. Tana: `{ "full_name": "Ali Valiyev", "email": "ali@example.com", "password": "parol123" }`.
-Tekshiruv: hammasi matn; ism 100 belgigacha; email to'g'ri shakl va 150 belgigacha; parol kamida 6 belgi (yangi qoida: 8, 11-bo'limga qarang) va 72 baytdan oshmasin.
+Tekshiruv: hammasi matn; ism 100 belgigacha; email to'g'ri shakl va 150 belgigacha; parol kamida 8 belgi va 72 baytdan oshmasin.
 
 ```json
 201 { "token": "<jwt>", "user": { "id": 5, "full_name": "Ali Valiyev", "email": "ali@example.com", "role": "customer", "seller_status": "none", "must_change_password": false, "shop_name": null } }
@@ -97,7 +97,7 @@ Kim: Mijoz. Tana: `{ "full_name": "Yangi Ism" }` va/yoki `{ "shop_name": "Mening
 Javob 200: `{ "message": "Ism yangilandi", "user": { ... } }`. Xatolar: 400 (ism bo'sh/100 dan uzun, do'kon nomi noto'g'ri), 403 `Do'kon nomini faqat tasdiqlangan sotuvchi o'zgartira oladi`.
 
 ### PUT /api/auth/password
-Kim: Mijoz (vaqtinchalik parolda ham ruxsat). Tana: `{ "old_password": "...", "new_password": "..." }`. Yangi parol kamida 6 belgi (yangi qoida: 8), 72 baytgacha, eskisidan farq qilishi shart.
+Kim: Mijoz (vaqtinchalik parolda ham ruxsat). Tana: `{ "old_password": "...", "new_password": "..." }`. Yangi parol kamida 8 belgi, 72 baytgacha, eskisidan farq qilishi shart.
 Javob 200: `{ "message": "Parol o'zgartirildi", "token": "<yangi jwt>" }`. Eski tokenlar bekor bo'ladi, vaqtinchalik parol belgisi olinadi. Xatolar: 400 (`Eski parol noto'g'ri` ham 400), 429.
 
 ### PUT /api/auth/become-seller
@@ -255,7 +255,7 @@ Xatolar: 400 (`Rasm fayli yuborilmadi ("image" maydoni)`, `Rasm "image" maydonid
 Olingan `url` mahsulotning `image_url` maydoniga yoziladi. Production'da `/uploads/` ni nginx beradi.
 
 ## 11. Yangi endpointlar
-Backend agenti tomonidan qo'shilmoqda; quyidagi shartnoma bo'yicha. Kodda hali bo'lmasligi mumkin (hozir faqat `GET /api/auth/users?q=` mavjud, 5-bo'limda). Parolni o'zgartirish qoidasi: yangi parol kamida 8 belgi.
+Parol tiklash so'rovlari navbati. Migratsiya: `backend/sql/migration_20261217_reset_requests.sql`. Tezlik chegarasi xotirada turadi (server qayta ishga tushganda nolga tushadi).
 
 ### POST /api/auth/forgot-request
 Kim: Ommaviy (rate limit bor). Parolni unutgan foydalanuvchi admin yordamini so'raydi.
@@ -263,19 +263,22 @@ Tana: `{ "email": "ali@example.com" }`.
 ```json
 202 { "message": "..." }
 ```
-Javob email mavjudligidan qat'i nazar bir xil bo'lishi kutiladi. Xato: 400 (email noto'g'ri), 429.
+Javob doim 202 `{ "message": "So'rov qabul qilindi. Admin siz bilan bog'lanadi." }`: email mavjudligidan qat'i nazar bir xil. Admin emaillari uchun so'rov yozilmaydi, ochiq so'rovi bor email uchun dublikat yaratilmaydi. Xato: 400 `Email noto'g'ri`, 429 (IP bo'yicha 5/soat, email bo'yicha 3/soat).
 
 ### GET /api/auth/reset-requests
-Kim: Admin. Ochiq parol so'rovlari:
+Kim: Admin. Ochiq parol so'rovlari (eng yangisi birinchi, 100 tagacha):
 ```json
 200 [ { "id": 1, "email": "ali@example.com", "full_name": "Ali Valiyev", "user_id": 9, "created_at": "2026-12-17T10:00:00.000Z" } ]
 ```
 
 ### PUT /api/auth/reset-requests/:id/done
-Kim: Admin. So'rovni bajarilgan deb belgilaydi (odatda vaqtinchalik parol berilgandan keyin). Tana yo'q. Javob shakli backend kodiga qarab tekshirilsin; xato: 404 (so'rov topilmadi).
+Kim: Admin. So'rovni bajarilgan deb belgilaydi (odatda vaqtinchalik parol berilgandan keyin). Tana yo'q. Javob 200; xato: 404 (so'rov topilmadi yoki allaqachon yopilgan). Admin foydalanuvchiga vaqtinchalik parol bersa, uning ochiq so'rovlari avtomatik yopiladi.
 
 ### Parol qoidasi
-Yangi parollar (ro'yxatdan o'tish va almashtirish) kamida 8 belgi bo'ladi. Hozirgi kod hali 6 belgini qabul qiladi.
+Yangi parollar (ro'yxatdan o'tish va almashtirish) kamida 8 belgi. Login'da uzunlik tekshirilmaydi, shuning uchun eski qisqa parollar bilan kirish davom etadi.
+
+### Buyurtmalardagi `items`
+`GET /api/orders` (admin) va `GET /api/orders/my` javobida har bir buyurtmada `items: [{product_id, name, quantity, price}]` bor.
 
 ## 12. curl namunalari
 `BASE` — server manzili. Token olish uchun `jq` ishlatiladi (bo'lmasa javobdan `token` ni qo'lda nusxalang).
