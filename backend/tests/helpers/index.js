@@ -12,6 +12,9 @@ if (process.env.NODE_ENV === 'production' || !dbNameRaw.endsWith('_test')) {
     process.exit(1);
 }
 
+// So'rovlar logi testlarda o'chiq (chiqish toza bo'lsin)
+process.env.REQUEST_LOG = '0';
+
 const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const { initDB, execute } = require('../../src/config/db');

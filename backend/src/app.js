@@ -1,6 +1,8 @@
 const express = require('express');
 const cors = require('cors');
 const errorHandler = require('./middleware/errorHandler');
+const requestLog = require('./middleware/requestLog');
+const healthRoutes = require('./routes/healthRoutes');
 
 const authRoutes = require('./routes/authRoutes');
 const productRoutes = require('./routes/productRoutes');
@@ -14,6 +16,8 @@ const app = express();
 const trustProxy = parseInt(process.env.TRUST_PROXY, 10);
 if (trustProxy > 0) app.set('trust proxy', trustProxy);
 
+app.use(requestLog);
+
 // CORS: CORS_ORIGINS="https://a.uz,https://b.uz" bo'lsa faqat shular; bo'sh bo'lsa hammaga (development)
 const corsOrigins = (process.env.CORS_ORIGINS || '')
     .split(',')
@@ -23,6 +27,8 @@ app.use(cors(corsOrigins.length ? { origin: corsOrigins } : undefined));
 // Juda katta JSON tanalar 413 bilan rad etiladi
 app.use(express.json({ limit: '100kb' }));
 
+// Salomatlik tekshiruvi: autentifikatsiyasiz va tezlik cheklovisiz, lekin DB'ga bir vaqtda bitta so'rov
+app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/categories', categoryRoutes);
