@@ -43,6 +43,9 @@ cd ~/internet-dokon && git pull && ./deploy.sh && ./scripts/publish-frontend.sh
 - Baza ma'lumotlari saqlanadi: sxema faqat baza bo'sh bo'lsa yuklanadi. Yangi `migration_YYYYMMDD_*.sql` fayllar faqat bir marta qo'llanadi.
 - Xizmat qayta ishga tushiriladi. Cron qayta qo'shilmaydi.
 
+### Bitta buyruq bilan yangilash
+`./deploy.sh` ni o'zi: `git pull --ff-only` -> zaxira -> paketlar -> migratsiyalar -> qayta ishga tushirish -> tekshiruv -> frontend nashri (`/var/www/sakuramori` mavjud bo'lsa, `FRONTEND_DIR` bilan o'zgartiriladi). Har qadam oldingisi muvaffaqiyatli bo'lsagina bajariladi, xatoda to'xtaydi. `--no-pull` va `--no-frontend` bilan qadamlarni o'chirish mumkin. nginx va rasm papkasini sozlash bir martalik (quyida).
+
 ### Zaxira va orqaga qaytarish (`deploy.sh` parametrlari)
 - Har deployda baza zaxirasi migratsiyadan **oldin** olinadi (olinmasa deploy to'xtaydi). Holat `~/backups/internet-dokon/.deploy-state` fayliga yoziladi (oldingi commit va zaxira fayli).
 - Barcha parametrlar: `./deploy.sh --help`.

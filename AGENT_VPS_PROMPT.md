@@ -20,7 +20,7 @@ Quyidagilarni aniqlab, egasiga qisqa jadval qilib ko'rsat:
 ## Ikkinchi bosqich: yangilash (faqat egasi "ha" degandan keyin)
 Tartib, har qadamdan keyin natijani tekshir:
 1. Qo'lda zaxira: `mysqldump --single-transaction --routines <DB> | gzip > ~/backups/pre-upgrade-$(date +%F-%H%M).sql.gz` (parolni buyruq qatoriga yozma, `~/.my.cnf` yoki `--defaults-extra-file` ishlat). Hozirgi commitni yozib qo'y.
-2. `git fetch`, kerakli branchga o't, `./deploy.sh --help` ni o'qi, so'ng `./deploy.sh` (nginx savoliga "yo'q"). Skript zaxirani o'zi ham oladi va migratsiyalardan keyin servisni qayta ishga tushiradi.
+2. `./deploy.sh --help` ni o'qi, so'ng `./deploy.sh`: u o'zi `git pull --ff-only`, zaxira, migratsiya, qayta ishga tushirish va frontend nashrini bajaradi (nginx savoliga "yo'q"). Bu skript yangi bo'lsa ham, birinchi marta qo'lda `git pull origin main` qilish kerak, chunki serverdagi eski deploy.sh pull qilmaydi. Skript zaxirani o'zi ham oladi va migratsiyalardan keyin servisni qayta ishga tushiradi.
 3. Tekshiruv: `curl -s http://127.0.0.1:<PORT>/api/health`, `/api/products`, login, savat, buyurtma (telefon va manzil bilan), admin orqali vaqtinchalik parol, rasm yuklash.
 4. `./scripts/publish-frontend.sh -n` (quruq sinov), keyin haqiqiysi. Brauzerda keshni yangilab qara.
 5. nginx o'zgarishi kerak bo'lsa (limit_req, uploads bloki): avval `diff`, keyin `sudo nginx -t`, keyin `reload`. Bitta o'zgarish, bitta tekshiruv.
