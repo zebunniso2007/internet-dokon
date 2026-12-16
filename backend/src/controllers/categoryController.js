@@ -12,7 +12,9 @@ async function getAll(req, res, next) {
 async function create(req, res, next) {
     try {
         const { name } = req.body;
-        if (!name) return res.status(400).json({ message: 'name majburiy' });
+        if (typeof name !== 'string' || !name.trim() || name.trim().length > 100) {
+            return res.status(400).json({ message: 'name majburiy (matn, 100 belgigacha)' });
+        }
         try {
             await execute('INSERT INTO categories (name) VALUES (?)', [name]);
         } catch (err) {

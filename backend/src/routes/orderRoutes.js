@@ -1,4 +1,5 @@
 const router = require('express').Router();
+router.param('id', require('../middleware/validateId'));
 const { createOrder, getMyOrders, getAllOrders, updateStatus, cancelOrder, getSellerOrders, getOrderById } = require('../controllers/orderController');
 const { requireAuth, requireAdmin, requireSellerOrAdmin } = require('../middleware/auth');
 

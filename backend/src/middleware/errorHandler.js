@@ -20,7 +20,9 @@ function errorHandler(err, req, res, next) {
             message: err.code === 'LIMIT_FILE_SIZE' ? 'Rasm hajmi 3 MB dan oshmasligi kerak' : 'Yuklash so\'rovi noto\'g\'ri'
         });
     }
-    const message = BODY_ERROR_MESSAGES[err.type] || err.message || GENERIC_MESSAGE;
+    // body-parser/zlib xatolari: xom ichki matn chiqmasin
+    const message = BODY_ERROR_MESSAGES[err.type]
+        || (err.type ? 'So\'rov noto\'g\'ri' : (err.message || GENERIC_MESSAGE));
     res.status(status).json({ message });
 }
 

@@ -18,6 +18,7 @@ const app = express();
 const trustProxy = parseInt(process.env.TRUST_PROXY, 10);
 if (trustProxy > 0) app.set('trust proxy', trustProxy);
 
+app.disable('x-powered-by');
 app.use(requestLog);
 
 // CORS: CORS_ORIGINS="https://a.uz,https://b.uz" bo'lsa faqat shular; bo'sh bo'lsa hammaga (development)
@@ -54,6 +55,9 @@ if (process.env.NODE_ENV !== 'production') {
 }
 
 app.get('/', (req, res) => res.json({ message: 'Internet do\'kon API (MySQL) ishlayapti' }));
+
+// Noma'lum yo'l: JSON 404 (Express'ning HTML sahifasi o'rniga)
+app.use((req, res) => res.status(404).json({ message: 'Topilmadi' }));
 
 app.use(errorHandler);
 

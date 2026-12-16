@@ -41,7 +41,7 @@ function normalizeIp(ip) {
 
 function makeKeys(req) {
     const email = typeof req.body?.email === 'string'
-        ? req.body.email.normalize('NFKC').trim().toLowerCase() : '';
+        ? req.body.email.normalize('NFKD').replace(/\p{M}/gu, '').normalize('NFKC').trim().toLowerCase() : '';
     const digest = crypto.createHash('sha256').update(email).digest('hex').slice(0, 32);
     const ip = normalizeIp(req.ip);
     return { emailKey: `${ip}|${digest}`, ipKey: `${ip}|*` };

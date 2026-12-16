@@ -18,7 +18,7 @@ if (process.env.NODE_ENV === 'production') {
         console.error(`XATO: production'da JWT_SECRET kamida ${MIN_JWT_SECRET_LENGTH} belgi bo'lishi shart.`);
         process.exit(1);
     }
-    if (!(process.env.CORS_ORIGINS || '').trim()) {
+    if (!(process.env.CORS_ORIGINS || '').split(',').some((o) => o.trim())) {
         console.error("XATO: production'da CORS_ORIGINS (frontend manzili) ko'rsatilishi shart.");
         process.exit(1);
     }
