@@ -1,4 +1,61 @@
+const crypto = require('node:crypto');
+const bcrypt = require('bcryptjs');
 const { execute } = require('../config/db');
+
+const BCRYPT_ROUNDS = 10;
+// Parol belgilari: 0, O, o, 1, l, I chalkashtirmaslik uchun olib tashlangan
+const TEMP_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+const TEMP_LENGTH = 10;
+
+// crypto.randomInt: kriptografik jihatdan xavfsiz tasodifiy belgilar
+function generateTempPassword() {
+    let out = '';
+    for (let i = 0; i < TEMP_LENGTH; i++) {
+        out += TEMP_ALPHABET[crypto.randomInt(TEMP_ALPHABET.length)];
+    }
+    return out;
+}
+
+// POST /api/auth/users/:id/temp-password (faqat admin)
+// Parol hashi yangilanadi va must_change_password = 1 bo'ladi. Eski tokenlar pv tufayli bekor bo'ladi.
+// Parolning o'zi faqat bir marta javobda qaytadi: bazada faqat bcrypt hash saqlanadi, logga yozilmaydi.
+async function issueTempPassword(req, res, next) {
+    try {
+        const raw = String(req.params.id);
+        const id = /^[1-9]\d{0,9}$/.test(raw) ? Number(raw) : 0;
+        if (!Number.isInteger(id) || id < 1) {
+            return res.status(400).json({ message: "Noto'g'ri foydalanuvchi ID" });
+        }
+        const rows = await execute('SELECT id, role FROM users WHERE id = ?', [id]);
+        if (rows.length === 0) {
+            return res.status(404).json({ message: 'Foydalanuvchi topilmadi' });
+        }
+        if (id === req.user.id || rows[0].role === 'admin') {
+            return res.status(400).json({ message: "Admin uchun vaqtinchalik parol berib bo'lmaydi" });
+        }
+
+        const tempPassword = generateTempPassword();
+        const hash = await bcrypt.hash(tempPassword, BCRYPT_ROUNDS);
+        // role shart: so'rov orasida rol admin ga o'zgargan bo'lsa, yozilmaydi
+        const result = await execute(
+            "UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ? AND role <> 'admin'",
+            [hash, id]
+        );
+        if (result.affectedRows === 0) {
+            return res.status(400).json({ message: "Admin uchun vaqtinchalik parol berib bo'lmaydi" });
+        }
+
+        // Audit: faqat kim, kimga, qachon. Parol va email yozilmaydi.
+        console.log(`[AUDIT] vaqtinchalik parol berildi: admin_id=${req.user.id} user_id=${id} vaqt=${new Date().toISOString()}`);
+        res.set('Cache-Control', 'no-store');
+        res.json({
+            message: "Vaqtinchalik parol berildi. Foydalanuvchi keyingi kirishda yangi parol o'rnatishi shart.",
+            temp_password: tempPassword
+        });
+    } catch (err) {
+        next(err);
+    }
+}
 
 // GET /api/auth/sellers (faqat admin): sotuvchilar va arizasi rad etilganlar (parol hashsiz)
 async function listSellers(req, res, next) {
@@ -76,4 +133,4 @@ async function listProductsAdmin(req, res, next) {
     }
 }
 
-module.exports = { listSellers, revokeSeller, reconsiderSeller, listProductsAdmin };
+module.exports = { listSellers, revokeSeller, reconsiderSeller, listProductsAdmin, issueTempPassword };

@@ -5,7 +5,7 @@ const {
 } = require('../controllers/authController');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
 const { loginRateLimit } = require('../middleware/loginRateLimit');
-const { registerLimit, passwordLimit } = require('../middleware/rateLimit');
+const { registerLimit, passwordLimit, tempPasswordLimit } = require('../middleware/rateLimit');
 
 router.post('/register', registerLimit.middleware, register);
 router.post('/login', loginRateLimit, login);
@@ -20,9 +20,12 @@ router.put('/seller-requests/:id/approve', requireAuth, requireAdmin, approveSel
 router.put('/seller-requests/:id/reject', requireAuth, requireAdmin, rejectSeller);
 
 // Sotuvchilarni boshqarish (admin)
-const { listSellers, revokeSeller, reconsiderSeller } = require('../controllers/adminController');
+const { listSellers, revokeSeller, reconsiderSeller, issueTempPassword } = require('../controllers/adminController');
 router.get('/sellers', requireAuth, requireAdmin, listSellers);
 router.put('/sellers/:id/revoke', requireAuth, requireAdmin, revokeSeller);
 router.put('/sellers/:id/reconsider', requireAuth, requireAdmin, reconsiderSeller);
+
+// Parol tiklash (email yo'q): admin vaqtinchalik parol beradi, foydalanuvchi keyin almashtiradi
+router.post('/users/:id/temp-password', requireAuth, requireAdmin, tempPasswordLimit.middleware, issueTempPassword);
 
 module.exports = router;
