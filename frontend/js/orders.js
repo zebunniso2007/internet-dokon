@@ -8,6 +8,9 @@ const statusLabels = {
     cancelled: "Bekor qilingan"
 };
 
+// To'lov usullari (hozircha faqat naqd pul)
+const paymentLabels = { cod: "Naqd pul (yetkazib berilganda)", cash: "Naqd pul (yetkazib berilganda)" };
+
 async function loadOrders() {
     if (!getToken()) {
         box.innerHTML = `<p>Buyurtmalarni ko'rish uchun <a href="login.html">tizimga kiring</a>.</p>`;
@@ -61,6 +64,12 @@ async function toggleOrderItems(row) {
         const order = await apiFetch(`/orders/${row.dataset.id}`);
         detail.innerHTML = `
             <td colspan="5">
+                <dl class="order-contact">
+                    <dt>Telefon</dt><dd>${escapeHtml(order.phone || '—')}</dd>
+                    <dt>Manzil</dt><dd>${escapeHtml(order.address || '—')}</dd>
+                    <dt>Izoh</dt><dd>${escapeHtml(order.comment || '—')}</dd>
+                    <dt>To'lov usuli</dt><dd>${escapeHtml(paymentLabels[order.payment_method] || order.payment_method || '—')}</dd>
+                </dl>
                 <table class="order-items">
                     <tr><th>Mahsulot</th><th>Soni</th><th>Narxi</th><th>Jami</th></tr>
                     ${order.items.map(i => `

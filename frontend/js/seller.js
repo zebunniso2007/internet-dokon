@@ -151,20 +151,22 @@ async function loadSellerOrders() {
             return;
         }
         box.innerHTML = `
-            <table>
-                <tr><th>Buyurtma №</th><th>Sana</th><th>Mahsulot</th><th>Mijoz</th><th>Soni</th><th>Narxi</th><th>Holati</th></tr>
+            <div class="table-scroll"><table>
+                <tr><th>Buyurtma №</th><th>Sana</th><th>Mahsulot</th><th>Mijoz</th><th>Telefon</th><th>Manzil</th><th>Soni</th><th>Narxi</th><th>Holati</th></tr>
                 ${rows.map(r => `
                     <tr>
                         <td>${r.order_id}</td>
                         <td>${new Date(r.created_at).toLocaleString()}</td>
                         <td>${escapeHtml(r.product_name)}</td>
                         <td>${escapeHtml(r.customer_name)}</td>
+                        <td>${escapeHtml(r.phone || '—')}</td>
+                        <td>${escapeHtml(r.address || '—')}</td>
                         <td>${r.quantity}</td>
                         <td>${Number(r.price).toLocaleString()} so'm</td>
                         <td>${escapeHtml(orderStatusLabels[r.status] || r.status)}</td>
                     </tr>
                 `).join('')}
-            </table>
+            </table></div>
         `;
     } catch (e) {
         box.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
