@@ -40,7 +40,7 @@ Rol JWT ichida saqlanadi. API yo'llarining to'liq ro'yxati `TASKS.md` 5-bo'limid
 ## Testlar (majburiy)
 - Har bir yangi funksiya yoki tuzatish bilan birga test yoziladi va `backend/tests/` papkasida saqlanadi. Testsiz vazifa tugagan hisoblanmaydi.
 - Ishga tushirish: `cd backend && npm test` (Node'ning ichki `node:test` kutubxonasi, yangi paket kerak emas).
-- Testlar haqiqiy `internet_dokon` bazasida ishlaydi: har test o'z ma'lumotini `wave_test_` bilan boshlanadigan email/nom bilan yaratadi va oxirida o'chiradi. Mavjud ma'lumotga tegmaydi.
+- Testlar **faqat alohida test bazasida** ishlaydi (`DB_NAME` nomi `_test` bilan tugashi shart, masalan `internet_dokon_test`; aks holda yoki `NODE_ENV=production` bo'lsa test runner darhol to'xtaydi). Asosiy `internet_dokon` bazasiga tegilmaydi. Test bazani yaratish va ishga tushirish: `AGENT_SETUP.md` 3a bo'limi. Har test o'z ma'lumotini `wave_test_` bilan boshlanadigan email/nom bilan yaratadi va oxirida o'chiradi.
 - Frontend uchun avtomatik test yo'q, shuning uchun har frontend vazifasida qo'lda sinash qadamlari hisobotga yoziladi.
 
 ## Qoidalar
