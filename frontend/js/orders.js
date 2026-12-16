@@ -39,6 +39,7 @@ async function loadOrders() {
         box.querySelectorAll('.order-row').forEach(row => {
             row.addEventListener('click', () => toggleOrderItems(row));
             row.addEventListener('keydown', (e) => {
+                if (e.target !== row) return; // ichidagi tugma (Bekor qilish) o'z hodisasini olsin
                 if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleOrderItems(row); }
             });
         });

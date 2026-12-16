@@ -93,7 +93,7 @@ async function loadMyProducts() {
             return;
         }
         box.innerHTML = `
-            <table>
+            <div class="table-scroll"><table>
                 <tr><th>Nomi</th><th>Narxi</th><th>Omborda</th><th></th></tr>
                 ${products.map(p => `
                     <tr>
@@ -106,7 +106,7 @@ async function loadMyProducts() {
                         </td>
                     </tr>
                 `).join('')}
-            </table>
+            </table></div>
         `;
     } catch (e) {
         box.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;

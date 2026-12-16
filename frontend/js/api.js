@@ -69,7 +69,8 @@ async function apiFetch(path, { method = 'GET', body } = {}) {
         body: body ? JSON.stringify(body) : undefined
     });
 
-    if (res.status === 401) {
+    // Login/register 401 = noto'g'ri ma'lumot (sessiya tugashi emas): xato matni ko'rsatilsin
+    if (res.status === 401 && !/^\/auth\/(login|register)\b/.test(path)) {
         localStorage.removeItem('token');
         localStorage.removeItem('user');
         window.location.href = 'login.html';
