@@ -36,6 +36,19 @@ printf "CREATE USER IF NOT EXISTS 'dokon_dev'@'localhost' IDENTIFIED BY '%s'; AL
 ```
 `root` ishlatmang. `dokon_dev` huquqi faqat `internet_dokon` bazasiga.
 
+### 3a. Testlar uchun alohida baza (`internet_dokon_test`)
+Testlar asosiy `internet_dokon` bazasiga tegmasligi kerak. Test runner `DB_NAME` nomi `_test` bilan tugamasa yoki `NODE_ENV=production` bo'lsa, ishga tushmaydi va xato chiqaradi.
+```bash
+sudo mysql -e "CREATE DATABASE IF NOT EXISTS internet_dokon_test; CREATE USER IF NOT EXISTS 'dokon_test'@'localhost' IDENTIFIED BY 'PAROLNI_YOZING'; GRANT ALL PRIVILEGES ON internet_dokon_test.* TO 'dokon_test'@'localhost'; FLUSH PRIVILEGES;"
+sed -e 's/internet_dokon;/internet_dokon_test;/' backend/sql/schema.sql | sudo mysql
+sed -e 's/internet_dokon;/internet_dokon_test;/' backend/sql/seed.sql | sudo mysql
+```
+Testlarni ishga tushirish (`.env` ga tegmasdan, muhit o'zgaruvchilari bilan):
+```bash
+cd backend && DB_NAME=internet_dokon_test DB_USER=dokon_test DB_PASSWORD='PAROLNI_YOZING' npm test
+```
+Eslatma: `DB_NAME` boshqa nom bo'lsa (masalan `internet_dokon`), testlar darhol to'xtaydi. Bu xavfsizlik uchun kerak.
+
 Eslatma: `sudo -S` bilan ishlaganda `sudo` ning stdin'i parolga band bo'ladi, shuning uchun `sudo mysql < fayl` ishlamaydi. Avval `sudo -S -p '' -v` bilan sessiyani ochib, keyin `sudo -n mysql < fayl` ishlating (ikkalasi bitta buyruqda bo'lsin).
 
 ## 4. `.env` yaratish (faqat yozish)
