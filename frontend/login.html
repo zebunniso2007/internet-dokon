@@ -29,6 +29,7 @@
         <input type="password" id="password" required>
         <button type="submit" class="btn">Kirish</button>
         <p class="error" id="error"></p>
+        <p class="forgot-note"><strong>Parolni unutdingizmi?</strong> Administratorga murojaat qiling: u sizga vaqtinchalik parol beradi (24 soat amal qiladi), kirgach yangi parol o'rnatasiz. Aloqa: [TO'LDIRING: admin telefon/Telegram]</p>
         <p style="margin-top:14px; font-size:14px;">Akkauntingiz yo'qmi? <a href="register.html">Ro'yxatdan o'tish</a></p>
     </form>
 </main>
@@ -65,7 +66,8 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
     try {
         const data = await apiFetch('/auth/login', { method: 'POST', body: { email, password } });
         saveSession(data.token, data.user);
-        window.location.href = 'index.html';
+        // Vaqtinchalik parol bilan kirgan bo'lsa, avval yangi parol o'rnatadi
+        window.location.href = data.user && data.user.must_change_password ? 'change-password.html' : 'index.html';
     } catch (err) {
         document.getElementById('error').textContent = err.message;
     }

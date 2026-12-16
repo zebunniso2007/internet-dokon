@@ -77,6 +77,13 @@ async function apiFetch(path, { method = 'GET', body } = {}) {
     }
 
     const data = await res.json().catch(() => ({}));
+    // Vaqtinchalik parol bilan kirgan: avval yangi parol o'rnatishi shart (logout QILINMAYDI)
+    if (res.status === 403 && data.code === 'PASSWORD_CHANGE_REQUIRED') {
+        if (!/change-password\.html$/i.test(window.location.pathname)) {
+            window.location.href = 'change-password.html';
+        }
+        throw new Error(data.message || "Avval yangi parol o'rnating");
+    }
     if (!res.ok) {
         throw new Error(data.message || 'Xatolik yuz berdi');
     }
@@ -186,7 +193,7 @@ function setupBottomNav() {
     const map = {
         'index.html': 'index.html', 'product.html': 'index.html', 'cart.html': 'cart.html',
         'orders.html': 'profile', 'login.html': 'profile', 'register.html': 'profile',
-        'seller.html': 'profile', 'admin.html': 'profile', 'profile.html': 'profile'
+        'seller.html': 'profile', 'admin.html': 'profile', 'profile.html': 'profile', 'change-password.html': 'profile'
     };
     const target = map[page];
     nav.querySelectorAll('.bottom-nav-item').forEach(item => {
