@@ -52,7 +52,13 @@ body {
         radial-gradient(700px 360px at -10% 30%, var(--tint) 0%, transparent 70%);
     background-repeat: no-repeat;
     transition: background-color .3s;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
 }
+body > main { flex: 1 0 auto; width: 100%; }
+body > .site-footer { margin-top: auto; }
+@media (min-width: 1024px) { body { min-height: calc(100vh / 1.15); } }
 h1, h2, h3 {
     font-family: var(--font-display);
     font-weight: 700;
@@ -565,6 +571,7 @@ td { padding: 12px; border-top: 1px solid var(--line-soft); font-size: 15px; ver
     .hero::after { width: 596px; height: 596px; right: -98px; bottom: -178px; }
     .hero-crest { position: relative; right: auto; top: auto; width: min(100%, 320px); justify-self: center; opacity: 1; }
     @keyframes crest-in { from { opacity: 0; transform: scale(.88); } to { opacity: 1; transform: none; } }
+    .hero h1 { font-size: clamp(44px, 6.2vw, 68px); }
     .hero p { font-size: 19px; }
     .trust-row { margin: 20px 32px 0; }
     .section-title, .section-lead { padding-left: 32px; padding-right: 32px; }
@@ -596,7 +603,7 @@ td { padding: 12px; border-top: 1px solid var(--line-soft); font-size: 15px; ver
 .profile-row > span:first-child { color: var(--muted); }
 .profile-row strong { text-align: right; overflow-wrap: anywhere; }
 .profile-row .mono { font-family: monospace; }
-.role-badge { padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight: 800; color: #fff; background: var(--muted); }
+.role-badge { padding: 3px 12px; border-radius: 999px; font-size: 14px; font-weight: 800; color: #fff; background: var(--muted); }
 .role-badge.role-seller { background: var(--accent); }
 .role-badge.role-admin { background: var(--brand); }
 .profile-orders-link { display: block; margin-top: 16px; text-align: center; text-decoration: none; }
@@ -665,11 +672,11 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 
 /* ===== T9: parol tugmasi va katta ekran shrifti ===== */
 .password-wrap { position: relative; margin-top: 4px; }
-.password-wrap input { width: 100%; margin-top: 0; padding-right: 48px; }
+.password-wrap input { width: 100%; margin-top: 0; padding-right: 52px; }
 /* "form button" (width:100%, margin-top) va button:active qoidalarini bosib o'tish uchun yuqori o'ziga xoslik */
 form .password-toggle, .password-wrap .password-toggle {
-    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
-    width: 36px; height: 36px; margin: 0; padding: 0;
+    position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+    width: 44px; height: 44px; margin: 0; padding: 0;
     display: flex; align-items: center; justify-content: center;
     border: 0; border-radius: 8px; background: transparent; color: var(--brand); cursor: pointer;
 }
