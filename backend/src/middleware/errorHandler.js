@@ -14,6 +14,12 @@ function errorHandler(err, req, res, next) {
         // Kutilmagan xato: ichki xabar yoki SQL tafsiloti mijozga chiqmaydi
         return res.status(status).json({ message: GENERIC_MESSAGE });
     }
+    // multer xatosi (agar route ichida tarjima qilinmagan bo'lsa ham xom matn chiqmasin)
+    if (err.name === 'MulterError') {
+        return res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({
+            message: err.code === 'LIMIT_FILE_SIZE' ? 'Rasm hajmi 3 MB dan oshmasligi kerak' : 'Yuklash so\'rovi noto\'g\'ri'
+        });
+    }
     const message = BODY_ERROR_MESSAGES[err.type] || err.message || GENERIC_MESSAGE;
     res.status(status).json({ message });
 }
