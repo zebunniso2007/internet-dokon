@@ -1,7 +1,7 @@
 // Buyurtmalar: yaratish, /my, cancel, admin, /:id
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { createContext } = require('./helpers');
+const { createContext, CONTACT } = require('./helpers');
 const { execute } = require('../src/config/db');
 
 const ctx = createContext();
@@ -25,7 +25,7 @@ test('orders: tokensiz 401', async () => {
 });
 
 test('POST /orders: bo\'sh savat 400', async () => {
-    const r = await ctx.api('POST', '/api/orders', { token: stranger.token });
+    const r = await ctx.api('POST', '/api/orders', { token: stranger.token, body: CONTACT });
     assert.equal(r.status, 400);
 });
 
@@ -59,7 +59,7 @@ test('POST /orders: ombordagidan ko\'p buyurtma 400, hech narsa yozilmaydi', asy
     assert.equal(add.status, 201);
     // Savatga qo'shilgandan keyin ombor kamaydi (masalan sotuvchi o'zgartirdi)
     await execute('UPDATE products SET stock_qty = 1 WHERE id = ?', [p.id]);
-    const r = await ctx.api('POST', '/api/orders', { token: stranger.token });
+    const r = await ctx.api('POST', '/api/orders', { token: stranger.token, body: CONTACT });
     assert.equal(r.status, 400);
     assert.ok(r.body.message.includes(p.name), 'xabarda mahsulot nomi bo\'lishi kerak');
     const got = await ctx.api('GET', `/api/products/${p.id}`);
