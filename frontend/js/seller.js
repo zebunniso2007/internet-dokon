@@ -47,12 +47,14 @@ function setEditMode(product) {
     }
     catSelect.value = product.category_id || '';
     document.getElementById('s_image').value = product.image_url || '';
+    document.getElementById('s_image').dispatchEvent(new Event('input')); // oldindan ko'rishni yangilaydi
     document.getElementById('form-title').textContent = 'Mahsulotni tahrirlash';
     document.getElementById('s-submit').textContent = 'Saqlash';
     document.getElementById('s-cancel').hidden = false;
     document.getElementById('seller-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+setupImageUpload({ file: 's_image_file', url: 's_image', preview: 's_image_preview' });
 document.getElementById('s-cancel').addEventListener('click', () => setEditMode(null));
 
 document.getElementById('seller-form').addEventListener('submit', async (e) => {

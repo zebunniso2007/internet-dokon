@@ -69,6 +69,9 @@
             <input type="number" id="p_category" placeholder="kategoriyalar ro'yxatidan ID">
             <label>Rasm URL (ixtiyoriy)</label>
             <input type="text" id="p_image">
+            <label for="p_image_file">Yoki rasm yuklang (JPEG, PNG, WebP; 3 MB gacha)</label>
+            <input type="file" id="p_image_file" accept="image/jpeg,image/png,image/webp">
+            <img id="p_image_preview" class="upload-preview" alt="Rasm oldindan ko'rinishi" hidden>
             <button type="submit">Qo'shish</button>
             <p class="error" id="p-msg"></p>
         </form>

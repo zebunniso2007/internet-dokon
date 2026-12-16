@@ -38,6 +38,9 @@
         </select>
         <label>Rasm URL (ixtiyoriy)</label>
         <input type="text" id="s_image">
+        <label for="s_image_file">Yoki rasm yuklang (JPEG, PNG, WebP; 3 MB gacha)</label>
+        <input type="file" id="s_image_file" accept="image/jpeg,image/png,image/webp">
+        <img id="s_image_preview" class="upload-preview" alt="Rasm oldindan ko'rinishi" hidden>
         <button type="submit" id="s-submit">Qo'shish</button>
         <button type="button" id="s-cancel" class="btn-cancel" hidden>Bekor qilish</button>
         <p class="error" id="s-msg"></p>
