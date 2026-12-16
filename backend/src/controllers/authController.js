@@ -167,6 +167,9 @@ async function changePassword(req, res, next) {
         if (Buffer.byteLength(new_password, 'utf8') > MAX_PASSWORD_BYTES) {
             return res.status(400).json({ message: 'Yangi parol 72 baytdan oshmasligi kerak' });
         }
+        if (new_password === old_password) {
+            return res.status(400).json({ message: 'Yangi parol eski paroldan farq qilishi kerak' });
+        }
         const rows = await execute(
             'SELECT id, role, password_hash FROM users WHERE id = ?',
             [req.user.id]
@@ -180,7 +183,11 @@ async function changePassword(req, res, next) {
             return res.status(400).json({ message: 'Eski parol noto\'g\'ri' });
         }
         const hash = await bcrypt.hash(new_password, 10);
-        await execute('UPDATE users SET password_hash = ? WHERE id = ?', [hash, req.user.id]);
+        // Vaqtinchalik parol bo'lsa ham shu yerda bekor qilinadi (bitta UPDATE)
+        await execute(
+            'UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?',
+            [hash, req.user.id]
+        );
         // Eski tokenlar bekor bo'ldi; joriy sessiya uchun yangi token beramiz
         const token = generateToken({ id: rows[0].id, role: rows[0].role, password_hash: hash });
         res.json({ message: 'Parol o\'zgartirildi', token });
