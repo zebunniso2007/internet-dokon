@@ -1,0 +1,23 @@
+# error-pages.conf.snippet: maxsus 404 va 50x sahifalarini ulaydi.
+#
+# O'rnatish (OPS.md "Xato sahifalari" bo'limida to'liq qadamlar bor):
+#   sudo mkdir -p /var/www/sakuramori-errors
+#   sudo install -m 644 deploy/nginx/404.html deploy/nginx/50x.html /var/www/sakuramori-errors/
+#   sudo install -m 644 deploy/nginx/error-pages.conf.snippet /etc/nginx/snippets/sakuramori-error-pages.conf
+# So'ng server { } blokining ICHIGA (location'lardan oldin) shu qatorni qo'shing:
+#   include snippets/sakuramori-error-pages.conf;
+#
+# Xato sahifalari frontend papkasidan TASHQARIDA turadi: publish-frontend.sh --delete ularni o'chirib yubormasligi uchun.
+
+error_page 404 /404.html;
+error_page 500 502 503 504 /50x.html;
+
+location = /404.html {
+    root /var/www/sakuramori-errors;
+    internal;
+}
+
+location = /50x.html {
+    root /var/www/sakuramori-errors;
+    internal;
+}
