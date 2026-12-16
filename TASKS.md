@@ -82,8 +82,7 @@ Registration and login, JWT, seller application with admin approval, products CR
 - Before starting: `git pull`. Before pushing: `git pull --rebase origin main`, then push the branch and open a Pull Request. The other developer (or the repo owner) reviews and merges.
 - Do not edit a file that the other developer's open branch is changing (see the suggested split below).
 - Never commit `.env`, `node_modules/`, or `*.zip`.
-- **Cache version rule:** HTML files load assets as `style.css?v=N` and `js/*.js?v=N`. Do NOT change `?v=` in feature branches (it touches every HTML file and causes merge conflicts). After merging into `main`, the repo owner bumps it once:
-  `sed -i 's/?v=[0-9]*/?v=NEW/g' frontend/*.html` (replace `NEW` with the next number).
+- **Cache version rule:** HTML files load assets as `style.css?v=N` and `js/*.js?v=N`. Do NOT change `?v=` in feature branches (it touches every HTML file and causes merge conflicts). The version is bumped automatically at release time: `scripts/publish-frontend.sh` bumps it in a temporary COPY and rsyncs that to `/var/www/sakuramori`, so the tracked files (and `git pull` on the server) are never touched. `scripts/bump-version.sh` edits files in place: use it only on a throwaway copy or for a local check (`-n` = dry run).
 - Commit messages: short, imperative, Uzbek or English, one logical change per commit.
 
 Suggested split (adjust together): Developer A takes frontend-heavy tasks (T5, T9), Developer B takes backend-heavy tasks (T1, T6). Shared files (`orderController.js`, `admin.js`, `style.css`) should be changed by one branch at a time.
@@ -212,9 +211,20 @@ Domen: `sakuramori.uz` (provayder: airnet). Server: Interserver VPS. Shu serverd
 - [x] `scripts/test-deploy-local.sh`: 27/27 o'tdi (lokal, 2026-12-10). Test foydalanuvchi vaqtincha yaratilib, test bazasi bilan birga o'chirildi. Tizim (crontab, user unit, port) sinovdan oldingi holatga qaytganligi tekshirildi.
 - [x] Sinov topgan xato tuzatildi: band portdagi test serveri to'xtatilmagan edi (`&` zanjiri noto'g'ri edi).
 
+### WP-6 va WP-14: server xavfsizligi va kesh (`feature/wp-6-14-ops-docs`)
+- [x] `OPS.md`: SSH (faqat kalit), ufw, fail2ban, unattended-upgrades, certbot, nginx (sarlavhalar, CSP Report-Only, HSTS, gzip, kesh, xato sahifalari, www yo'naltirish, limit_req), backend `127.0.0.1` tekshiruvi, systemd drop-in, MySQL, `.env` ruxsati, off-server backup, tiklash mashqi, monitoring. Har birida: nima uchun, tekshirish, orqaga qaytarish.
+- [x] `deploy/nginx/404.html`, `50x.html`, `error-pages.conf.snippet`, `hardening.conf.snippet`; shablon (`sakuramori.uz.conf`) faqat qo'shimcha va izohli direktivalar bilan yangilandi. `nginx -t` lokal nginx 1.24 da o'tdi, `curl` bilan sarlavhalar, gzip, kesh, 404/502 sahifalari, limit_req (429) va www yo'naltirish tekshirildi.
+- [x] WP-14 kesh: `scripts/bump-version.sh` (idempotent, `-n` quruq sinov) va `scripts/publish-frontend.sh` (nusxada bumplab, `--delete` bilan rsync; `/`, bo'sh va repo yo'llarini rad etadi; `/uploads/` himoyalangan). `DEPLOY.md` release buyrug'i yangilandi.
+- [x] `scripts/backup-offsite.sh`: `age` bilan shifrlab rsync (lokal papka bilan sinalgan). Tiklash mashqi MariaDB 10.11 da haqiqiy sxema bilan sinalgan.
+- [x] `deploy.sh`: `.env` ruxsati avtomatik 600 ga tuzatiladi; root bilan ishga tushirilsa ogohlantiradi; cron qatoriga `umask 077`; nginx `root` uchun `FRONTEND_DIR` (standart: repo/frontend).
+- [ ] Serverda bajarish (egasi): `OPS.md` ni 0-bo'limdagi tartibda. Hammasi `[TO'LDIRING]` belgilarini to'ldirishni talab qiladi.
+- [ ] `/uploads/` nginx bloki (`uploads-location.conf.snippet`) rasm yuklash relizi bilan keladi (hozir `main` da yo'q).
+- [ ] `/api/health` (parallel branch) `main` ga kirgach, monitoringni shunga o'tkazish.
+- [ ] CSP ni majburiy qilish: avval Report-Only natijasini kuzatish; `'unsafe-inline'` ni olib tashlash katta frontend ishi.
+
 ### Hali tekshirilmagan
 - [ ] `deploy.sh` ning system-level (sudo, `/etc/systemd/system`) yo'li faqat serverda sinaladi.
-- [ ] `--nginx` ulanishi real nginx'da sinalmagan (lokal nginx yo'q, faqat render tekshirildi).
+- [ ] `--nginx` ulanishi (`/etc/nginx` ga o'rnatish) real serverda sinalmagan. Shablonning o'zi lokal nginx 1.24 da `nginx -t` va `curl` bilan sinalgan.
 
 ### Rejalashtirilgan ishlar (tartib bo'yicha, kichikdan)
 1. Lokal test natijasini ko'rish va xatolarni tuzatish.
@@ -222,11 +232,11 @@ Domen: `sakuramori.uz` (provayder: airnet). Server: Interserver VPS. Shu serverd
 3. VPS: `sakuramori.uz` A yozuvini Interserver IP'siga yo'naltirish (airnet DNS).
 4. VPS: Node 22, MySQL, `git clone`, `./deploy.sh --nginx`, so'ng `sudo certbot --nginx -d sakuramori.uz`.
 5. VPS: `CORS_ORIGINS` ni tekshirish (HTTPS dan keyin `https://sakuramori.uz`), birinchi admin yaratish.
-6. Baza backup tiklashni bir marta sinash (test bazaga).
+6. Baza backup tiklashni bir marta sinash (test bazaga). Qadamlar: `OPS.md` 14-bo'lim.
 7. Mahsulot ikki marta chiqishini tuzatish: keyset sahifalash (`id` bo'yicha). API javobi o'zgaradi, alohida kichik ish.
 8. Token: `localStorage` o'rniga `httpOnly` cookie. Katta ish (frontend va backend), keyinroq.
-9. `frontend/js/config.js` git'da kuzatiladi: deploy uni o'zgartiradi. Qaror kerak: production manzilini commit qilish yoki `skip-worktree` ishlatish.
-10. Server xavfsizligi: ufw (faqat 22, 80, 443), SSH faqat kalit bilan, fail2ban. Tavsiya, hali muhokama qilinmagan.
+9. `frontend/js/config.js` git'da kuzatiladi: deploy uni o'zgartiradi (hozir commitdagi qiymat `/api`, shuning uchun `deploy.sh` unga tegmaydi). Qaror kerak: production manzilini commit qilish yoki `skip-worktree` ishlatish.
+10. Server xavfsizligi: ufw, SSH faqat kalit bilan, fail2ban. Hujjat tayyor: `OPS.md` (serverda egasi bajaradi). SSH porti 22 deb taxmin qilinmaydi: avval `sshd -T` bilan tekshiriladi.
 
 ### Qarorlar
 - Node: 22 LTS.

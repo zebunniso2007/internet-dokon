@@ -11,6 +11,18 @@ internet-dokon/
 ├── PROJECT_TREE.md            Shu fayl
 ├── deploy.sh                  Serverga o'rnatish skripti (birinchi deployda .env ni yaratadi)
 ├── DEPLOY.md                  Internetga chiqarish qadamlari
+├── OPS.md                     Server xavfsizligi va ishonchliligi: SSH, ufw, fail2ban, nginx, MySQL, backup, tiklash mashqi (qadamma-qadam)
+├── deploy/nginx/              nginx fayllari (serverga qo'lda o'rnatiladi)
+│   ├── sakuramori.uz.conf         Sayt bloki shabloni (deploy.sh --nginx render qiladi)
+│   ├── hardening.conf.snippet     Mavjud sayt blokiga: server_tokens, xavfsizlik sarlavhalari, gzip, HTML keshi
+│   ├── error-pages.conf.snippet   404/50x sahifalarini ulaydi
+│   └── 404.html, 50x.html         Maxsus xato sahifalari (tashqi resurssiz, o'zbekcha)
+├── scripts/                   Server va dev skriptlari
+│   ├── backup-db.sh               Kunlik mysqldump + gzip (cron, 14 kun)
+│   ├── backup-offsite.sh          Eng so'nggi backup'ni age bilan shifrlab boshqa joyga rsync qiladi
+│   ├── bump-version.sh            frontend/*.html dagi ?v=N ni yangilaydi (joyida; faqat nusxada ishlating)
+│   ├── publish-frontend.sh        Release: nusxada ?v= ni bumplab /var/www/sakuramori ga rsync (git tozaligicha qoladi)
+│   └── test-deploy-local.sh       deploy.sh ni lokal to'liq sinash
 ├── README.md                  Foydalanuvchi uchun: o'rnatish, ishga tushirish, rollar, API jadvali, testlar
 ├── .gitignore                 .env, node_modules/, *.zip commitga tushmaydi
 │
