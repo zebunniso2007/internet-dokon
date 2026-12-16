@@ -108,7 +108,8 @@ Eslatma: bu qadamda SSH portini o'zgartirmaymiz. Portni o'zgartirish ufw va fail
 
 **Nima uchun:** kerak bo'lmagan portlar (MySQL, 5000 va boshqalar) internetdan yopiq bo'lsin. Backend allaqachon `127.0.0.1` da, ufw ikkinchi qatlam.
 
-> Boshqa ilovalar tashqariga ochiq portlarda ishlayotgan bo'lishi mumkin (3000, 8000, 8790, 8888). ufw'ni yoqsangiz, ular tashqaridan yopiladi. Avval 1-bo'limdagi `ss -ltnp` ro'yxatini ko'rib, qaysilari tashqaridan kerakligini hal qiling: `[TO'LDIRING: tashqaridan kerak bo'lgan boshqa portlar]`.
+> **OGOHLANTIRISH (ixtiyoriy bo'lim, ehtiyot bo'ling):** bu serverda boshqa ilovalar ham bor (3000, 8000, 8790, 8888 portlari). `ufw default deny incoming` + `ufw enable` ularni tashqaridan YOPIB qo'yadi va noto'g'ri SSH porti yozilsa sizni serverdan uzib tashlaydi. Buyruqlarni to'liq ko'chirib ishga tushirmang. Tartib: (1) `sudo ss -ltnp` va `grep -i '^Port' /etc/ssh/sshd_config` bilan haqiqiy portlarni aniqlang; (2) har bir tashqaridan kerak port uchun `ufw allow` yozing (SSH porti ham, haqiqiy raqam bilan); (3) faqat shundan keyin `enable`; (4) ochiq SSH sessiyani yopmay, yangi terminalda ulanib ko'ring. Ishonchingiz komil bo'lmasa, bu bo'limni o'tkazib yuboring: backend baribir `127.0.0.1` da va MySQL tashqariga ochiq emas.
+> Tashqaridan kerak bo'lgan boshqa portlar: `[TO'LDIRING]`.
 
 **Buyruqlar:**
 ```bash
