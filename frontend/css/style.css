@@ -782,3 +782,4 @@ input[type="file"] { max-width: 100%; font-size: 14px; }
 .forgot-note { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--tint); border: 1px solid var(--line); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .btn-temp-pass { margin: 2px 0; }
 td .btn-temp-pass { padding: 8px 12px; }
+.inline-form { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; } .inline-form input { flex: 1 1 220px; min-width: 0; }

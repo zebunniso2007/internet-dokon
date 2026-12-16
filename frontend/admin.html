@@ -63,6 +63,13 @@
     <section class="admin-panel" id="panel-sellers" role="tabpanel" aria-labelledby="tab-sellers" hidden>
         <h2>Sotuvchilar</h2>
         <div id="sellers-box"><p>Yuklanmoqda...</p></div>
+        <h2>Foydalanuvchi qidirish (parol tiklash)</h2>
+        <form id="user-search-form" class="inline-form">
+            <label for="user-search-q" class="sr-only">Ism yoki email</label>
+            <input id="user-search-q" type="search" minlength="2" maxlength="60" placeholder="Ism yoki email (kamida 2 belgi)" required>
+            <button type="submit">Qidirish</button>
+        </form>
+        <div id="user-search-box"></div>
     </section>
 
     <section class="admin-panel" id="panel-categories" role="tabpanel" aria-labelledby="tab-categories" hidden>

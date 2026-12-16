@@ -14,19 +14,23 @@ Sana: 2026-12-16. VPS agenti uchun prompt: AGENT_VPS_PROMPT.md. Hammasi `integra
 | Kategoriya PUT/DELETE, do'kon nomi (`shop_name`), `/api/health`, graceful shutdown, so'rov logi | `backend/src` |
 | OPS qo'llanma, `publish-frontend.sh`, `bump-version.sh`, `backup-offsite.sh`, nginx kuchaytirish | `OPS.md`, `scripts/` |
 | Audit tuzatishlari: login kaliti, CORS, JSON 404, id tekshiruv, nginx `/api` limit | commit `77a70b6` |
+| Frontend QA tuzatishlari (login xato matni, klaviatura, 360px overflow, kontrast) | `frontend/js/api.js`, `orders.js`, `seller.js`, `css/style.css` |
+| Admin uchun foydalanuvchi qidirish (`GET /api/auth/users?q=`) va admin sahifasida qidiruv formasi | `adminController.js`, `admin.html`, `admin.js` |
+| Buyurtma holati faqat oldinga, jo'natilganni bekor qilib bo'lmaydi | `orderController.js updateStatus` |
+| CI workflow nusxasi (token `workflow` huquqisiz yuborilmadi) | `deploy/ci/test.yml` |
 | `deploy.sh`: `--help`, zaxira migratsiyadan oldin, `--rollback`, `--restore-db`, holat fayli | `deploy.sh`, `DEPLOY.md` |
 
 ## Tekshiruvlar
-- Testlar: 207/207 (`cd backend && npm test`, `_test` baza kerak).
+- Brauzer QA (360/768/1280, 4 rol, XSS 34 URL): XSS yo'q, 4 muhim kamchilik tuzatildi.
+- Testlar: 209/209 (`cd backend && npm test`, `_test` baza kerak).
 - Hujumchi sifatida backend auditi: kritik/yuqori topilma yo'q, o'rtalari tuzatildi.
 - Eski baza (`bc42e40`) -> yangi migratsiyalar: ma'lumot saqlandi, takroran ham xavfsiz.
 - `deploy.sh` rollback: soxta systemctl bilan sinaldi (haqiqiy systemd/VPS'da sinalmagan).
 
 ## Ochiq (kichik)
 - `[TO'LDIRING: ...]` joylar: `login.html`, `about/contact/terms/privacy/delivery.html`.
-- Admin oddiy mijozlarni qidirib topa olmaydi (`GET /api/auth/users?q=` yo'q), vaqtinchalik parol faqat sotuvchilarga qulay.
 - Yuklangan rasmlarni tozalash va foydalanuvchi kvotasi yo'q.
-- Buyurtma holati o'tishlari cheklanmagan (completed -> cancelled omborni qaytaradi).
+- Kichik UI: admin/seller/parol sahifalarida skip-link va h1 yo'q; fasl tugmasi 360px da matn ustiga tushadi.
 - `shop_name` zaxira nomlar ("Sakuramori", "Admin") va yashirin belgilarni tekshirmaydi.
-- CI fayli (`.github/workflows/test.yml`) token `workflow` huquqisiz yuborilmadi; nusxa: `/home/claude/test.yml.saved`.
+- CI: `deploy/ci/test.yml` ni `.github/workflows/test.yml` ga ko'chirish kerak (token `workflow` huquqi kerak).
 - Telegram bot (WP-12) va admin panel dashboard (WP-16) qilinmagan.

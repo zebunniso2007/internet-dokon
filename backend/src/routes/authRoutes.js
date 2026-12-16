@@ -20,8 +20,9 @@ router.put('/seller-requests/:id/approve', requireAuth, requireAdmin, approveSel
 router.put('/seller-requests/:id/reject', requireAuth, requireAdmin, rejectSeller);
 
 // Sotuvchilarni boshqarish (admin)
-const { listSellers, revokeSeller, reconsiderSeller, issueTempPassword } = require('../controllers/adminController');
+const { listSellers, revokeSeller, reconsiderSeller, issueTempPassword, searchUsers } = require('../controllers/adminController');
 router.get('/sellers', requireAuth, requireAdmin, listSellers);
+router.get('/users', requireAuth, requireAdmin, searchUsers);
 router.put('/sellers/:id/revoke', requireAuth, requireAdmin, revokeSeller);
 router.put('/sellers/:id/reconsider', requireAuth, requireAdmin, reconsiderSeller);
 

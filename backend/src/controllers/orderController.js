@@ -182,7 +182,20 @@ async function updateStatus(req, res, next) {
             if (rows[0].status === 'cancelled') {
                 throw httpError(400, 'Bekor qilingan buyurtma holatini o\'zgartirib bo\'lmaydi');
             }
-            if (status === 'cancelled') {
+            // Faqat oldinga: pending -> paid -> shipped -> completed. Bekor qilish faqat jo'natishdan oldin
+            // (yetkazilgan tovar omborga qaytib qolmasin).
+            const current = rows[0].status;
+            if (status !== current) {
+                const flow = ['pending', 'paid', 'shipped', 'completed'];
+                if (status === 'cancelled') {
+                    if (!['pending', 'paid'].includes(current)) {
+                        throw httpError(400, 'Jo\'natilgan yoki yakunlangan buyurtmani bekor qilib bo\'lmaydi');
+                    }
+                } else if (flow.indexOf(status) < flow.indexOf(current)) {
+                    throw httpError(400, 'Buyurtma holatini orqaga qaytarib bo\'lmaydi');
+                }
+            }
+            if (status === 'cancelled' && current !== 'cancelled') {
                 await restoreStock(conn, req.params.id);
             }
             await conn.execute('UPDATE orders SET status = ? WHERE id = ?', [status, req.params.id]);

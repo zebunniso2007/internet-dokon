@@ -417,3 +417,29 @@ tabButtons.forEach((btn, i) => {
 });
 
 selectTab('requests');
+// ---- Foydalanuvchi qidirish: oddiy mijozlarga ham vaqtinchalik parol berish uchun ----
+document.getElementById('user-search-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const box = document.getElementById('user-search-box');
+    const q = document.getElementById('user-search-q').value.trim();
+    box.innerHTML = '<p>Qidirilmoqda...</p>';
+    try {
+        const list = await apiFetch('/auth/users?q=' + encodeURIComponent(q));
+        if (!list || list.length === 0) { box.innerHTML = '<p>Hech kim topilmadi.</p>'; return; }
+        const roles = { customer: 'Mijoz', seller: 'Sotuvchi' };
+        box.innerHTML = `
+            <div class="table-scroll"><table>
+                <tr><th>Ism</th><th>Email</th><th>Roli</th><th></th></tr>
+                ${list.map(u => `
+                    <tr>
+                        <td>${escapeHtml(u.full_name)}</td>
+                        <td>${escapeHtml(u.email)}</td>
+                        <td>${escapeHtml(roles[u.role] || u.role)}</td>
+                        <td class="row-actions"><button type="button" class="btn-temp-pass" data-id="${Number(u.id)}">Vaqtinchalik parol</button></td>
+                    </tr>
+                `).join('')}
+            </table></div>`;
+    } catch (err) {
+        box.innerHTML = `<p>Xatolik: ${escapeHtml(err.message)}</p>`;
+    }
+});

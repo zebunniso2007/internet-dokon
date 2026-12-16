@@ -145,7 +145,26 @@ async function listProductsAdmin(req, res, next) {
     }
 }
 
+// GET /api/auth/users?q=... (faqat admin): ism yoki email bo'yicha qidirish (admin bo'lmagan foydalanuvchilar).
+// Parol xesh'i va boshqa maxfiy maydonlar qaytarilmaydi.
+async function searchUsers(req, res, next) {
+    try {
+        const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 60) : '';
+        if (q.length < 2) return res.status(400).json({ message: 'Qidiruv kamida 2 belgidan iborat bo\'lsin' });
+        const safe = q.replace(/[\\%_]/g, (ch) => '\\' + ch);
+        const rows = await execute(
+            `SELECT id, full_name, email, role FROM users
+             WHERE role <> 'admin' AND (full_name LIKE ? OR email LIKE ?)
+             ORDER BY full_name LIMIT 20`,
+            [`%${safe}%`, `%${safe}%`]
+        );
+        res.json(rows);
+    } catch (err) {
+        next(err);
+    }
+}
+
 module.exports = {
-    listSellers, revokeSeller, reconsiderSeller, listProductsAdmin, issueTempPassword,
+    listSellers, revokeSeller, reconsiderSeller, listProductsAdmin, issueTempPassword, searchUsers,
     tempPasswordTtlHours, DEFAULT_TEMP_TTL_HOURS
 };

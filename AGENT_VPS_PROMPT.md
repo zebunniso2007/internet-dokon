@@ -33,6 +33,9 @@ Muammo bo'lsa: `./deploy.sh --rollback` (ma'lumot saqlanadi). Bazani ham deploy 
 - `git push`, `git reset --hard`, bazani `DROP`, `ufw enable`, `systemctl restart nginx/mysql` (kerak bo'lsa `reload`), egasining tasdig'isiz.
 - GitHub tokenlarini saqlama (foydalanuvchi eskisini bekor qiladi).
 
+## CI fayli (ixtiyoriy, oxirida)
+GitHub tokeni `workflow` huquqisiz bo'lgani uchun CI fayli `.github/workflows/` ga yuborilmadi. U repoda `deploy/ci/test.yml` nomida turibdi (har push va PR'da backend testlarini `internet_dokon_test` bazasida ishga tushiradi). Egasi mos huquq bergan bo'lsa, `gh` orqali yoki GitHub'da qo'lda `.github/workflows/test.yml` sifatida qo'shishga yordam ber. Huquq bo'lmasa, o'tkazib yubor va hisobotda yoz.
+
 ## Hisobot (qisqa, o'zbekcha)
 1. Topilganlar: jadval (nima, holati, xavf darajasi).
 2. Nima o'zgartirilgani (aniq buyruq va natija).
