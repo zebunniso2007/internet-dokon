@@ -63,4 +63,11 @@ const passwordLimit = createRateLimit({
     message: "Parolni juda ko'p almashtirishga urindingiz. Keyinroq qayta urinib ko'ring"
 });
 
-module.exports = { createRateLimit, resetAllRateLimits, registerLimit, passwordLimit };
+// Vaqtinchalik parol berish: admin bo'yicha soatiga ko'pi bilan 20 ta (requireAdmin dan KEYIN)
+const tempPasswordLimit = createRateLimit({
+    name: 'temp-password', envPrefix: 'TEMP_PASSWORD_RATE', max: 20, windowMs: 60 * 60 * 1000,
+    keyFn: (req) => `u${req.user.id}`,
+    message: "Juda ko'p vaqtinchalik parol berish urinishi. Keyinroq qayta urinib ko'ring"
+});
+
+module.exports = { createRateLimit, resetAllRateLimits, registerLimit, passwordLimit, tempPasswordLimit };

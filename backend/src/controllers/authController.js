@@ -29,7 +29,8 @@ function publicUser(u) {
         full_name: u.full_name,
         email: u.email,
         role: u.role,
-        seller_status: u.seller_status || 'none'
+        seller_status: u.seller_status || 'none',
+        must_change_password: Number(u.must_change_password) === 1
     };
 }
 
@@ -84,8 +85,11 @@ async function login(req, res, next) {
         if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
             return res.status(400).json({ message: 'Email va parolni kiriting' });
         }
+        // temp_expired: muddati o'tgan vaqtinchalik parol (yoki muddat yozilmagan). DB vaqti bilan
         const rows = await execute(
-            'SELECT id, full_name, email, password_hash, role, seller_status FROM users WHERE email = ?',
+            `SELECT id, full_name, email, password_hash, role, seller_status, must_change_password,
+                    (must_change_password = 1 AND (temp_password_expires_at IS NULL OR temp_password_expires_at < NOW())) AS temp_expired
+             FROM users WHERE email = ?`,
             [email]
         );
         const user = rows[0];
@@ -93,7 +97,8 @@ async function login(req, res, next) {
         if (!user) {
             return res.status(401).json({ message: 'Email yoki parol noto\'g\'ri' });
         }
-        if (!match) {
+        // Muddati o'tgan vaqtinchalik parol xato parol kabi rad etiladi (token berilmaydi)
+        if (!match || Number(user.temp_expired) === 1) {
             return res.status(401).json({ message: 'Email yoki parol noto\'g\'ri' });
         }
         res.json({ token: generateToken(user), user: publicUser(user) });
@@ -108,7 +113,7 @@ async function me(req, res, next) {
     try {
         // password_hash faqat token izi (pv) uchun o'qiladi, javobga chiqmaydi
         const rows = await execute(
-            'SELECT id, full_name, email, password_hash, role, seller_status FROM users WHERE id = ?',
+            'SELECT id, full_name, email, password_hash, role, seller_status, must_change_password FROM users WHERE id = ?',
             [req.user.id]
         );
         if (rows.length === 0) {
@@ -166,6 +171,9 @@ async function changePassword(req, res, next) {
         if (Buffer.byteLength(new_password, 'utf8') > MAX_PASSWORD_BYTES) {
             return res.status(400).json({ message: 'Yangi parol 72 baytdan oshmasligi kerak' });
         }
+        if (new_password === old_password) {
+            return res.status(400).json({ message: 'Yangi parol eski paroldan farq qilishi kerak' });
+        }
         const rows = await execute(
             'SELECT id, role, password_hash FROM users WHERE id = ?',
             [req.user.id]
@@ -179,7 +187,12 @@ async function changePassword(req, res, next) {
             return res.status(400).json({ message: 'Eski parol noto\'g\'ri' });
         }
         const hash = await bcrypt.hash(new_password, 10);
-        await execute('UPDATE users SET password_hash = ? WHERE id = ?', [hash, req.user.id]);
+        // Vaqtinchalik parol bo'lsa ham shu yerda bekor qilinadi (bitta UPDATE)
+        // Muddat ham tozalanadi (NULL: vaqtinchalik parol yo'q)
+        await execute(
+            'UPDATE users SET password_hash = ?, must_change_password = 0, temp_password_expires_at = NULL WHERE id = ?',
+            [hash, req.user.id]
+        );
         // Eski tokenlar bekor bo'ldi; joriy sessiya uchun yangi token beramiz
         const token = generateToken({ id: rows[0].id, role: rows[0].role, password_hash: hash });
         res.json({ message: 'Parol o\'zgartirildi', token });
