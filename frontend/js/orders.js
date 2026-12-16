@@ -23,7 +23,7 @@ async function loadOrders() {
             return;
         }
         box.innerHTML = `
-            <table>
+            <div class="table-scroll"><table>
                 <tr><th>№</th><th>Sana</th><th>Summa</th><th>Holati</th><th>Amal</th></tr>
                 ${orders.map(o => `
                     <tr class="order-row" data-id="${o.id}" tabindex="0" title="Tafsilotlarni ko'rish">
@@ -34,7 +34,7 @@ async function loadOrders() {
                         <td>${o.status === 'pending' ? `<button class="btn-danger" onclick="event.stopPropagation(); cancelOrder(${o.id})">Bekor qilish</button>` : ''}</td>
                     </tr>
                 `).join('')}
-            </table>
+            </table></div>
         `;
         box.querySelectorAll('.order-row').forEach(row => {
             row.addEventListener('click', () => toggleOrderItems(row));

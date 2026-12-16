@@ -363,7 +363,7 @@ button:active, .btn:active { transform: scale(.96); }
 td .btn-danger { padding: 8px 12px; }
 
 /* ===== Umumiy kontent, formalar, jadvallar ===== */
-body > .container { min-width: 0; }
+body > .container { min-width: 0; width: 100%; }
 .container { max-width: 1100px; margin: 0 auto; padding: 20px 16px 8px; }
 .container h1 { margin-bottom: 8px; font-size: clamp(34px, 7vw, 48px); }
 .container h2 { font-size: clamp(24px, 4.5vw, 32px); }
@@ -530,7 +530,7 @@ td { padding: 12px; border-top: 1px solid var(--line-soft); font-size: 15px; ver
 .footer-col ul { list-style: none; }
 .footer-col a { display: flex; align-items: center; min-height: 44px; color: var(--ink); text-decoration: none; font-size: 15px; }
 .footer-col a:hover { color: var(--brand); text-decoration: underline; }
-.footer-bottom { max-width: 1100px; margin: 22px auto 0; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }
+.footer-bottom { max-width: 1100px; margin: 22px auto 0; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; color: #6b5f55; }
 
 /* ===== Matnli sahifalar (biz haqimizda, shartlar va h.k.) ===== */
 .prose { max-width: 70ch; padding-bottom: 24px; }
