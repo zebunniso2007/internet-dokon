@@ -234,6 +234,22 @@ write_mycnf
 MYSQL=(mysql --defaults-extra-file="$MYCNF")
 mysql_q() { "${MYSQL[@]}" -N -e "$1"; }
 
+# --- 2b. Rasmlar papkasi (UPLOAD_DIR). Faqat server rejimida; mavjud fayllarga tegilmaydi ---
+if [ "$LOCAL_TEST" = 0 ]; then
+    env_ensure UPLOAD_DIR /var/lib/dokon/uploads
+    UPLOAD_DIR_PATH="$(env_get UPLOAD_DIR)"; UPLOAD_DIR_PATH="${UPLOAD_DIR_PATH:-/var/lib/dokon/uploads}"
+    if [[ "$UPLOAD_DIR_PATH" == /?* && "$UPLOAD_DIR_PATH" != *..* ]]; then
+        # chown faqat papkaning o'ziga (rekursiv emas), chmod 750: egasi va guruh o'qiydi
+        { $SUDO mkdir -p "$UPLOAD_DIR_PATH" \
+            && $SUDO chown "$(id -un)":"$(id -gn)" "$UPLOAD_DIR_PATH" \
+            && $SUDO chmod 750 "$UPLOAD_DIR_PATH"; } \
+            || warn "Rasmlar papkasini tayyorlab bo'lmadi: $UPLOAD_DIR_PATH (DEPLOY.md dagi buyruqlarni qo'lda bajaring)"
+        say "Rasmlar papkasi: $UPLOAD_DIR_PATH (nginx o'qishi uchun DEPLOY.md dagi ACL buyrug'ini bir marta bajaring)"
+    else
+        warn "UPLOAD_DIR mutlaq yo'l bo'lishi kerak (hozir: $UPLOAD_DIR_PATH). Papka yaratilmadi."
+    fi
+fi
+
 # --- 3. Paketlar ---
 say "npm paketlarini o'rnatish"
 (cd "$BACKEND" && npm ci --omit=dev)
