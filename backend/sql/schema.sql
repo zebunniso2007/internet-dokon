@@ -1,6 +1,8 @@
 -- ============================================
 -- Internet do'kon tizimi - MySQL jadvallari
 -- Yangi baza yaratish uchun: sudo mysql < sql/schema.sql
+-- Jadvallar aniq utf8mb4 (emoji va o'zbek harflari uchun). Mavjud bazalarga TA'SIR QILMAYDI:
+-- bu fayl faqat yangi baza uchun, mavjud jadvallar o'zgarmaydi va hech qanday konvertatsiya yo'q.
 -- ============================================
 
 CREATE DATABASE IF NOT EXISTS internet_dokon;
@@ -15,13 +17,14 @@ CREATE TABLE users (
     seller_status ENUM('none', 'pending', 'approved', 'rejected') NOT NULL DEFAULT 'none',
     must_change_password TINYINT(1) NOT NULL DEFAULT 0,
     temp_password_expires_at DATETIME NULL,
+    shop_name     VARCHAR(60) NULL,
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE categories (
     id   INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL UNIQUE
-);
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE products (
     id          INT AUTO_INCREMENT PRIMARY KEY,
@@ -35,7 +38,7 @@ CREATE TABLE products (
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (category_id) REFERENCES categories(id),
     FOREIGN KEY (seller_id) REFERENCES users(id)
-);
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE cart_items (
     id         INT AUTO_INCREMENT PRIMARY KEY,
@@ -45,7 +48,7 @@ CREATE TABLE cart_items (
     UNIQUE KEY uq_cart_user_product (user_id, product_id),
     FOREIGN KEY (user_id) REFERENCES users(id),
     FOREIGN KEY (product_id) REFERENCES products(id)
-);
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE orders (
     id          INT AUTO_INCREMENT PRIMARY KEY,
@@ -58,7 +61,7 @@ CREATE TABLE orders (
     status      ENUM('pending','paid','shipped','completed','cancelled') DEFAULT 'pending',
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id)
-);
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE order_items (
     id         INT AUTO_INCREMENT PRIMARY KEY,
@@ -68,4 +71,4 @@ CREATE TABLE order_items (
     price      DECIMAL(10,2) NOT NULL,
     FOREIGN KEY (order_id) REFERENCES orders(id),
     FOREIGN KEY (product_id) REFERENCES products(id)
-);
+) DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

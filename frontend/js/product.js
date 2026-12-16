@@ -19,6 +19,7 @@ async function loadProduct() {
                 <img class="product-detail-img" src="${escapeHtml(p.image_url || placeholderImg(400))}" alt="${escapeHtml(p.name)}">
                 <div class="product-detail-info">
                     <h1>${escapeHtml(p.name)}</h1>
+                    <p class="product-seller">Sotuvchi: <strong>${escapeHtml(p.seller_name || 'Sakuramori')}</strong></p>
                     <p class="product-desc">${escapeHtml(p.description)}</p>
                     <div class="product-price">${Number(p.price).toLocaleString()} so'm</div>
                     ${soldOut
