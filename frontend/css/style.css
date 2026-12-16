@@ -638,10 +638,9 @@ input:disabled { opacity: .6; cursor: not-allowed; }
 .sold-out { color: #B3261E; font-weight: 800; }
 .sold-out-badge {
     position: absolute;
-    top: 50%;
-    left: 50%;
+    top: 10px;
+    left: 10px;
     z-index: 1;
-    transform: translate(-50%, -50%);
     padding: 4px 14px;
     border-radius: 999px;
     background: rgba(43, 42, 51, .82);
@@ -783,3 +782,5 @@ input[type="file"] { max-width: 100%; font-size: 14px; }
 .btn-temp-pass { margin: 2px 0; }
 td .btn-temp-pass { padding: 8px 12px; }
 .inline-form { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; } .inline-form input { flex: 1 1 220px; min-width: 0; }
+
+main[tabindex="-1"]:focus { outline: none; }

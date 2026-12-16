@@ -30,7 +30,7 @@ Sana: 2026-12-16. VPS agenti uchun prompt: AGENT_VPS_PROMPT.md. Hammasi `integra
 ## Ochiq (kichik)
 - `[TO'LDIRING: ...]` joylar: `login.html`, `about/contact/terms/privacy/delivery.html`.
 - Yuklangan rasmlarni tozalash va foydalanuvchi kvotasi yo'q.
-- Kichik UI: admin/seller/parol sahifalarida skip-link va h1 yo'q; fasl tugmasi 360px da matn ustiga tushadi.
 - `shop_name` zaxira nomlar ("Sakuramori", "Admin") va yashirin belgilarni tekshirmaydi.
 - CI: `deploy/ci/test.yml` ni `.github/workflows/test.yml` ga ko'chirish kerak (token `workflow` huquqi kerak).
 - Telegram bot (WP-12) va admin panel dashboard (WP-16) qilinmagan.
+- Kichik UI: fasl tugmasi 360px da ba'zi matn ustiga tushadi; matn ichidagi havolalar 44px dan past; login/register/parol sahifalarida <h1> o'rniga <h2>.
