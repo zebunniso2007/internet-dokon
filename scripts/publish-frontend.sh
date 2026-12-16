@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# publish-frontend.sh: frontend/ ni nusxalaydi, nusxada `?v=` ni yangilaydi va nginx papkasiga rsync qiladi.
+# Repo (git) papkasi O'ZGARMAYDI, shuning uchun serverda `git pull` hech qachon bloklanmaydi.
+#
+# Ishlatish (serverda, repo ichida):
+#   ./scripts/publish-frontend.sh                    standart nishon: /var/www/sakuramori
+#   ./scripts/publish-frontend.sh /boshqa/papka      nishonni o'zgartirish
+#   TARGET=/boshqa/papka ./scripts/publish-frontend.sh
+#   ./scripts/publish-frontend.sh -n                 quruq sinov (rsync --dry-run, hech narsa yozilmaydi)
+#   VERSION=42 ./scripts/publish-frontend.sh         aniq ?v= qiymati (standart: tarkib hash'i)
+#
+# Himoya: nishon bo'sh, "/" yoki nisbiy yo'l bo'lsa, yoki repo/frontend ning o'zi bo'lsa, rad etadi.
+# `--delete` ishlatiladi: nishondagi ortiqcha fayllar o'chadi, lekin /uploads/ (rasm yuklash) himoyalangan.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SRC="$ROOT/frontend"
+DRY=0
+ARG_SET=0
+ARG_TARGET=""
+for a in "$@"; do
+    case "$a" in
+        -n|--dry-run) DRY=1 ;;
+        -h|--help) sed -n '2,13p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        -*) echo "XATO: noma'lum parametr: $a" >&2; exit 1 ;;
+        *) ARG_TARGET="$a"; ARG_SET=1 ;;
+    esac
+done
+# Bo'sh qiymat ("" yoki TARGET=) standartga TUSHMAYDI: rad etiladi.
+if [ "$ARG_SET" = 1 ]; then TARGET="$ARG_TARGET"; else TARGET="${TARGET-/var/www/sakuramori}"; fi
+
+# --- Himoya tekshiruvlari ---
+[ -n "$TARGET" ] || { echo "XATO: nishon papka bo'sh" >&2; exit 1; }
+case "$TARGET" in /*) ;; *) echo "XATO: nishon mutlaq yo'l bo'lishi kerak: $TARGET" >&2; exit 1 ;; esac
+TARGET="${TARGET%/}"
+[ -n "$TARGET" ] || { echo "XATO: nishon '/' bo'lishi mumkin emas" >&2; exit 1; }
+REAL_TARGET="$(readlink -m "$TARGET")"
+case "$REAL_TARGET" in
+    /|/bin|/boot|/dev|/etc|/home|/lib|/lib64|/opt|/proc|/root|/run|/sbin|/srv|/sys|/usr|/var|/var/www)
+        echo "XATO: xavfli nishon: $REAL_TARGET" >&2; exit 1 ;;
+esac
+# Faqat /var/www/<papka> ostiga ruxsat. Boshqa joy (masalan sinov uchun /tmp) faqat PUBLISH_ALLOW_OUTSIDE=1 bilan.
+if [ "${PUBLISH_ALLOW_OUTSIDE:-0}" != 1 ]; then
+    case "$REAL_TARGET" in
+        /var/www/?*) ;;
+        *) echo "XATO: nishon /var/www/ ichida bo'lishi shart: $REAL_TARGET (boshqa joy uchun PUBLISH_ALLOW_OUTSIDE=1)" >&2; exit 1 ;;
+    esac
+fi
+case "$REAL_TARGET" in /home|/home/*|/root|/root/*|/etc|/etc/*|/usr|/usr/*|/bin|/bin/*|/sbin|/sbin/*|/lib|/lib/*|/boot|/boot/*|/proc|/proc/*|/sys|/sys/*|/dev|/dev/*)
+    echo "XATO: xavfli nishon: $REAL_TARGET" >&2; exit 1 ;;
+esac
+[ "$(printf '%s' "$REAL_TARGET" | tr -cd '/' | wc -c)" -ge 2 ] || { echo "XATO: nishon juda yuqori daraja: $REAL_TARGET" >&2; exit 1; }
+[ "$REAL_TARGET" != "$(readlink -f "$SRC")" ] || { echo "XATO: nishon repo/frontend ning o'zi bo'lmasligi kerak" >&2; exit 1; }
+[ "$REAL_TARGET" != "$(readlink -f "$ROOT")" ] || { echo "XATO: nishon repo ildizi bo'lmasligi kerak" >&2; exit 1; }
+[ -f "$SRC/index.html" ] || { echo "XATO: $SRC/index.html topilmadi" >&2; exit 1; }
+[ "$REAL_TARGET" != "$(dirname "$(readlink -f "$ROOT")")" ] || { echo "XATO: nishon repo ota papkasi bo'lmasligi kerak" >&2; exit 1; }
+command -v rsync >/dev/null 2>&1 || { echo "XATO: rsync o'rnatilmagan (sudo apt install rsync)" >&2; exit 1; }
+
+# --- Vaqtinchalik nusxa ---
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+cp -a "$SRC/." "$TMP/"
+rm -f "$TMP/README.md"
+
+echo "==> Nusxada ?v= yangilanmoqda"
+if [ -n "${VERSION:-}" ]; then
+    "$ROOT/scripts/bump-version.sh" -d "$TMP" "$VERSION"
+else
+    "$ROOT/scripts/bump-version.sh" -d "$TMP"
+fi
+
+# --- Nishon papkani (himoyalardan keyin) yaratish ---
+if [ "$DRY" != 1 ]; then mkdir -p "$REAL_TARGET" 2>/dev/null || sudo mkdir -p "$REAL_TARGET"; fi
+
+# --- rsync (nishon yozilmasa sudo bilan) ---
+RSYNC=(rsync)
+if [ -e "$REAL_TARGET" ] && [ ! -w "$REAL_TARGET" ] && [ "$(id -u)" -ne 0 ]; then RSYNC=(sudo rsync); fi
+OPTS=(-rl --checksum --delete --no-owner --no-group --chmod=D755,F644 --filter='P /uploads/' --itemize-changes)
+[ "$DRY" = 1 ] && OPTS+=(--dry-run)
+
+echo "==> rsync: $TMP/ -> $REAL_TARGET/ $([ "$DRY" = 1 ] && echo '(QURUQ SINOV)')"
+"${RSYNC[@]}" "${OPTS[@]}" "$TMP/" "$REAL_TARGET/"
+echo "==> Tayyor. Tekshirish: curl -sI https://sakuramori.uz/ | head -1"

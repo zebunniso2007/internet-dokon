@@ -24,6 +24,9 @@ APP_NAME="internet-dokon"
 BACKUP_DIR="${BACKUP_DIR:-$HOME/backups/internet-dokon}"
 BACKUP_SCRIPT="$ROOT/scripts/backup-db.sh"
 NGINX_TEMPLATE="$ROOT/deploy/nginx/sakuramori.uz.conf"
+# nginx root: standart repo/frontend. Tavsiya: FRONTEND_DIR=/var/www/sakuramori (scripts/publish-frontend.sh nashr qiladi,
+# shunda nginx foydalanuvchining uy papkasiga kirishi shart emas).
+FRONTEND_DIR="${FRONTEND_DIR:-$ROOT/frontend}"
 CRON_MARK="# internet-dokon-backup"
 REQUIRED_NODE_MAJOR=22
 
@@ -147,6 +150,9 @@ if [ "$LOCAL_TEST" = 0 ] && [ "$(id -u)" -ne 0 ]; then
     need sudo "systemd xizmati uchun root huquqi kerak."
     SUDO="sudo"
 fi
+if [ "$LOCAL_TEST" = 0 ] && [ "$(id -u)" -eq 0 ]; then
+    warn "root bilan ishlayapsiz: backend xizmati ham root huquqi bilan ishlaydi. Tavsiya: oddiy foydalanuvchi bilan ishga tushiring (sudo ni skript o'zi ishlatadi)."
+fi
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
 [ "$NODE_MAJOR" -ge "$REQUIRED_NODE_MAJOR" ] || die "Node $REQUIRED_NODE_MAJOR+ kerak (hozir: $(node -v))."
 
@@ -201,7 +207,10 @@ if [ ! -f "$ENV_FILE" ]; then
     say "backend/.env yaratildi (ruxsat 600, qiymatlar ekranga chiqarilmadi)"
 else
     say "backend/.env mavjud: mavjud qiymatlarga tegilmaydi"
-    [ "$(stat -c %a "$ENV_FILE")" = "600" ] || warn ".env ruxsati 600 emas. Tuzatish: chmod 600 backend/.env"
+    if [ "$(stat -c %a "$ENV_FILE")" != "600" ]; then
+        chmod 600 "$ENV_FILE"
+        warn ".env ruxsati 600 emas edi: 600 ga tuzatildi (parol va JWT_SECRET faqat egasiga ko'rinadi)."
+    fi
     for k in DB_HOST DB_USER DB_PASSWORD DB_NAME; do
         [ -n "$(env_get "$k")" ] || die "$k .env da yo'q yoki bo'sh. Qo'lda to'ldiring."
     done
@@ -373,7 +382,8 @@ fi
 # --- 8. Kunlik backup (cron) ---
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
-CRON_LINE="30 3 * * * BACKUP_DIR=\"$BACKUP_DIR\" \"$BACKUP_SCRIPT\" >> \"$BACKUP_DIR/backup.log\" 2>&1 $CRON_MARK"
+# umask 077: backup.log ham faqat egasiga ochiq bo'ladi
+CRON_LINE="30 3 * * * umask 077; BACKUP_DIR=\"$BACKUP_DIR\" \"$BACKUP_SCRIPT\" >> \"$BACKUP_DIR/backup.log\" 2>&1 $CRON_MARK"
 CURRENT_CRON="$(crontab -l 2>/dev/null || true)"
 if printf '%s\n' "$CURRENT_CRON" | grep -qxF "$CRON_LINE"; then
     say "backup cron allaqachon o'rnatilgan"
@@ -390,7 +400,7 @@ install_nginx() {
     local rendered
     rendered="$(mktemp)"
     sed -e "s|sakuramori\.uz|$APP_DOMAIN|g" \
-        -e "s|__FRONTEND_DIR__|$ROOT/frontend|g" \
+        -e "s|__FRONTEND_DIR__|$FRONTEND_DIR|g" \
         -e "s|__APP_PORT__|$APP_PORT|g" "$NGINX_TEMPLATE" > "$rendered"
     if [ "$LOCAL_TEST" = 1 ]; then
         say "Local test: nginx konfiguratsiyasi render qilindi (o'rnatilmadi):"
