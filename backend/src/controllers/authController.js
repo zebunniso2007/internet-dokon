@@ -7,6 +7,8 @@ const MAX_SESSION_SECONDS = 30 * 24 * 3600; // /me orqali yangilash bilan sessiy
 const BCRYPT_ROUNDS = 10;
 // Foydalanuvchi topilmasa ham bcrypt.compare ishlaydi: javob vaqti bilan email mavjudligi bilinmasin
 const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', BCRYPT_ROUNDS);
+// Yangi parol uchun eng kam uzunlik (login'da tekshirilmaydi: eski 6-7 belgili parollar ishlayveradi)
+const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_BYTES = 72; // bcrypt 72 baytdan keyingisini e'tiborsiz qoldiradi
 
 // user.password_hash majburiy: tokenga uning izi (pv) yoziladi, hash'ning o'zi emas.
@@ -51,8 +53,8 @@ async function register(req, res, next) {
         if (email.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             return res.status(400).json({ message: 'Email noto\'g\'ri' });
         }
-        if (password.length < 6) {
-            return res.status(400).json({ message: 'Parol kamida 6 belgidan iborat bo\'lsin' });
+        if (password.length < MIN_PASSWORD_LENGTH) {
+            return res.status(400).json({ message: `Parol kamida ${MIN_PASSWORD_LENGTH} belgidan iborat bo'lsin` });
         }
         if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
             return res.status(400).json({ message: 'Parol 72 baytdan oshmasligi kerak' });
@@ -206,8 +208,8 @@ async function changePassword(req, res, next) {
         if (typeof old_password !== 'string' || typeof new_password !== 'string' || !old_password || !new_password) {
             return res.status(400).json({ message: 'Eski va yangi parolni kiriting' });
         }
-        if (new_password.length < 6) {
-            return res.status(400).json({ message: 'Yangi parol kamida 6 belgidan iborat bo\'lsin' });
+        if (new_password.length < MIN_PASSWORD_LENGTH) {
+            return res.status(400).json({ message: `Yangi parol kamida ${MIN_PASSWORD_LENGTH} belgidan iborat bo'lsin` });
         }
         // bcrypt 72 baytdan keyingisini e'tiborsiz qoldiradi
         if (Buffer.byteLength(new_password, 'utf8') > MAX_PASSWORD_BYTES) {
@@ -304,7 +306,82 @@ function decideSeller(approve) {
     };
 }
 
+// Parol tiklash so'rovi uchun oddiy email tekshiruvi
+const RESET_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const FORGOT_MESSAGE = "So'rov qabul qilindi. Admin siz bilan bog'lanadi.";
+
+// POST /api/auth/forgot-request { email } (ommaviy, rate limit bilan)
+// Foydalanuvchi bor-yo'qligidan qat'i nazar bir xil javob (202). Admin akkauntlar uchun so'rov yozilmaydi.
+// Bir email uchun ochiq so'rov bo'lsa yangisi yaratilmaydi.
+async function forgotRequest(req, res, next) {
+    try {
+        const email = req.body && req.body.email;
+        if (typeof email !== 'string' || email.length === 0 || email.length > 190 || !RESET_EMAIL_RE.test(email)) {
+            return res.status(400).json({ message: "Email noto'g'ri" });
+        }
+        const users = await execute('SELECT id, role FROM users WHERE email = ?', [email]);
+        const user = users[0];
+        if (!user || user.role !== 'admin') {
+            const open = await execute(
+                "SELECT id FROM password_reset_requests WHERE email = ? AND status = 'open' LIMIT 1",
+                [email]
+            );
+            if (open.length === 0) {
+                await execute(
+                    'INSERT INTO password_reset_requests (email, user_id) VALUES (?, ?)',
+                    [email, user ? user.id : null]
+                );
+            }
+        } else {
+            // Vaqt farqi bilan admin akkauntni aniqlab bo'lmasligi uchun xuddi shu miqdorda so'rov bajariladi
+            await execute(
+                "SELECT id FROM password_reset_requests WHERE email = ? AND status = 'open' LIMIT 1",
+                [email]
+            );
+        }
+        res.status(202).json({ message: FORGOT_MESSAGE });
+    } catch (err) {
+        next(err);
+    }
+}
+
+// GET /api/auth/reset-requests (faqat admin): ochiq so'rovlar, eng yangisi birinchi
+async function listResetRequests(req, res, next) {
+    try {
+        const rows = await execute(
+            `SELECT r.id, r.email, u.full_name, r.user_id, r.created_at
+             FROM password_reset_requests r LEFT JOIN users u ON u.id = r.user_id
+             WHERE r.status = 'open'
+             ORDER BY r.created_at DESC, r.id DESC
+             LIMIT 100`
+        );
+        res.json(rows.map((r) => ({ ...r, full_name: r.full_name || null })));
+    } catch (err) {
+        next(err);
+    }
+}
+
+// PUT /api/auth/reset-requests/:id/done (faqat admin)
+async function markResetDone(req, res, next) {
+    try {
+        const raw = String(req.params.id);
+        const id = /^[1-9]\d{0,9}$/.test(raw) ? Number(raw) : 0;
+        if (id < 1) return res.status(400).json({ message: "Noto'g'ri so'rov ID" });
+        const result = await execute(
+            "UPDATE password_reset_requests SET status = 'done', handled_at = NOW() WHERE id = ? AND status = 'open'",
+            [id]
+        );
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ message: "So'rov topilmadi yoki allaqachon yopilgan" });
+        }
+        res.json({ message: "So'rov yopildi" });
+    } catch (err) {
+        next(err);
+    }
+}
+
 module.exports = {
+    forgotRequest, listResetRequests, markResetDone,
     register, login, me, updateProfile, changePassword, becomeSeller, listSellerRequests,
     approveSeller: decideSeller(true),
     rejectSeller: decideSeller(false)

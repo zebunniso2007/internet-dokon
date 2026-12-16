@@ -1,13 +1,5 @@
 const box = document.getElementById('orders-box');
 
-const statusLabels = {
-    pending: 'Kutilmoqda',
-    paid: "To'langan",
-    shipped: 'Yuborilgan',
-    completed: 'Yakunlangan',
-    cancelled: "Bekor qilingan"
-};
-
 // To'lov usullari (hozircha faqat naqd pul)
 const paymentLabels = { cod: "Naqd pul (yetkazib berilganda)", cash: "Naqd pul (yetkazib berilganda)" };
 
@@ -30,7 +22,7 @@ async function loadOrders() {
                         <td>${o.id}</td>
                         <td>${new Date(o.created_at).toLocaleString()}</td>
                         <td>${Number(o.total_price).toLocaleString()} so'm</td>
-                        <td>${statusLabels[o.status] || o.status}</td>
+                        <td>${escapeHtml(orderStatusLabel(o.status))}</td>
                         <td>${o.status === 'pending' ? `<button class="btn-danger" onclick="event.stopPropagation(); cancelOrder(${o.id})">Bekor qilish</button>` : ''}</td>
                     </tr>
                 `).join('')}

@@ -115,6 +115,7 @@ function createContext() {
 
     // FK tartibida tozalash: faqat wave_test_ ma'lumoti (parametrli SQL)
     const cleanupOnce = async () => {
+        await execute('DELETE FROM password_reset_requests WHERE email LIKE ?', [LIKE]);
         await execute(
             `DELETE oi FROM order_items oi
              JOIN orders o ON o.id = oi.order_id

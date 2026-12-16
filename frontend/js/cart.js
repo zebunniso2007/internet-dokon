@@ -48,7 +48,18 @@ async function loadCart() {
                 <label for="co-comment">Izoh (ixtiyoriy)</label>
                 <textarea id="co-comment" rows="2" maxlength="500" placeholder="Masalan: kurer qo'ng'iroq qilsin"></textarea>
                 <p class="error" id="co-comment-err" role="alert"></p>
-                <p class="checkout-note">To'lov usuli: Naqd pul (yetkazib berilganda)</p>
+                <fieldset class="pay-methods">
+                    <legend>To'lov usuli</legend>
+                    <label class="pay-option pay-active" for="pay-cash">
+                        <input type="radio" name="payment" id="pay-cash" value="cash" checked>
+                        <span>Yetkazilganda naqd</span>
+                    </label>
+                    <label class="pay-option pay-disabled" for="pay-card">
+                        <input type="radio" name="payment" id="pay-card" value="card" disabled>
+                        <span>Karta</span>
+                        <span class="pay-soon">tez orada</span>
+                    </label>
+                </fieldset>
                 <button type="submit" id="checkout-btn"${hasProblem ? ' disabled' : ''}>Buyurtma berish</button>
                 <p id="msg" class="checkout-msg" role="status"></p>
             </form>
@@ -129,7 +140,7 @@ async function checkout() {
     const msg = document.getElementById('msg');
     checkoutBusy = true;
     if (btn) btn.disabled = true;
-    const body = { phone: data.phone, address: data.address };
+    const body = { phone: data.phone, address: data.address, payment_method: 'cash' };
     if (data.comment) body.comment = data.comment;
     try {
         const result = await apiFetch('/orders', { method: 'POST', body });

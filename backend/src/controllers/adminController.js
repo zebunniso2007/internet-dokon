@@ -57,6 +57,12 @@ async function issueTempPassword(req, res, next) {
             return res.status(400).json({ message: "Admin uchun vaqtinchalik parol berib bo'lmaydi" });
         }
 
+        // Shu foydalanuvchining ochiq tiklash so'rovlari yopiladi
+        await execute(
+            "UPDATE password_reset_requests SET status = 'done', handled_at = NOW() WHERE user_id = ? AND status = 'open'",
+            [id]
+        );
+
         // Audit: faqat kim, kimga, qachon. Parol va email yozilmaydi.
         console.log(`[AUDIT] vaqtinchalik parol berildi: admin_id=${req.user.id} user_id=${id} vaqt=${new Date().toISOString()}`);
         res.set('Cache-Control', 'no-store');
