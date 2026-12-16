@@ -565,3 +565,20 @@ form .password-toggle:hover, form .password-toggle:active { background: var(--ti
 @media (prefers-reduced-motion: reduce) {
     .ui-backdrop, .ui-modal, .ui-toast { animation: none; }
 }
+
+/* === Checkout va parol (WP-2f/5f) === */
+.checkout-form { max-width: 520px; margin: 20px 0; }
+.checkout-form textarea { resize: vertical; min-height: 44px; }
+.checkout-form .error { min-height: 0; margin-top: 4px; }
+.checkout-form .error:empty { display: none; }
+.checkout-note { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--tint); border: 1px solid var(--line); font-size: 14px; font-weight: 700; }
+.checkout-msg { margin-top: 10px; font-size: 14px; font-weight: 700; }
+.checkout-form button[disabled] { opacity: .6; cursor: not-allowed; }
+.order-contact { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 12px 0; font-size: 14px; }
+.order-contact dt { font-weight: 700; color: var(--muted); }
+.order-contact dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.cp-note { margin-bottom: 4px; font-size: 14px; color: var(--muted); }
+#cp-form .error:empty, #login-form .forgot-note:empty { display: none; }
+.forgot-note { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--tint); border: 1px solid var(--line); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.btn-temp-pass { margin: 2px 0; }
+td .btn-temp-pass { padding: 8px 12px; }
