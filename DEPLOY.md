@@ -43,6 +43,14 @@ cd ~/internet-dokon && git pull && ./deploy.sh && ./scripts/publish-frontend.sh
 - Baza ma'lumotlari saqlanadi: sxema faqat baza bo'sh bo'lsa yuklanadi. Yangi `migration_YYYYMMDD_*.sql` fayllar faqat bir marta qo'llanadi.
 - Xizmat qayta ishga tushiriladi. Cron qayta qo'shilmaydi.
 
+### Zaxira va orqaga qaytarish (`deploy.sh` parametrlari)
+- Har deployda baza zaxirasi migratsiyadan **oldin** olinadi (olinmasa deploy to'xtaydi). Holat `~/backups/internet-dokon/.deploy-state` fayliga yoziladi (oldingi commit va zaxira fayli).
+- Barcha parametrlar: `./deploy.sh --help`.
+- Orqaga qaytarish (ma'lumot saqlanadi): `./deploy.sh --rollback`. Holat fayli bo'lmasa (birinchi yangilanish): `ROLLBACK_COMMIT=bc42e40 ./deploy.sh --rollback`.
+- Bazani ham deploy oldidagi holatga tiklash (keyingi buyurtmalar yo'qoladi): `./deploy.sh --rollback --restore-db`.
+- Rollbackdan keyin `./scripts/publish-frontend.sh` ni ham ishga tushiring. Oldinga qaytish: `git checkout <branch> && ./deploy.sh`.
+- Birinchi marta `deploy_migrations` jadvali yo'q bo'lsa, yangi migratsiyalar "qo'llangan" deb belgilanib o'tkazib yuboriladi: avval `sudo mysql <baza> -e "SHOW TABLES LIKE 'deploy_migrations'"` bilan tekshiring.
+
 ## Nginx va HTTPS (qo'lda, `deploy.sh` oxirida ko'rsatiladi)
 1. DNS: `sakuramori.uz` A yozuvi serverning IP'siga yo'naltirilgan bo'lsin. Tekshirish: `getent hosts sakuramori.uz`
 2. Nginx bloki `/etc/nginx/sites-available/sakuramori.uz` da. Namuna `deploy.sh` chiqishida. Qisqacha:
