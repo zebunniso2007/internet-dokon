@@ -271,6 +271,14 @@ DB_USER="$(env_get DB_USER)"
 DB_PASSWORD="$(env_get DB_PASSWORD)"
 DB_NAME="$(env_get DB_NAME)"
 APP_PORT="$(env_get PORT)"; APP_PORT="${APP_PORT:-5000}"
+# Qayta deployda APP_DOMAIN so'ralmaydi: .env, so'ng CORS_ORIGINS xostidan, oxirida standart
+if [ -z "${APP_DOMAIN:-}" ]; then
+    APP_DOMAIN="$(env_get APP_DOMAIN)"
+    if [ -z "$APP_DOMAIN" ]; then
+        APP_DOMAIN="$(env_get CORS_ORIGINS | cut -d, -f1 | sed -E 's#^https?://##; s#[:/].*$##')"
+    fi
+    APP_DOMAIN="${APP_DOMAIN:-sakuramori.uz}"
+fi
 [[ "$DB_NAME" =~ ^[A-Za-z0-9_]+$ ]] || die "Baza nomi faqat harf, raqam va _ bo'lishi mumkin"
 [[ "$APP_PORT" =~ ^[0-9]+$ ]] || die "PORT raqam bo'lishi kerak"
 write_mycnf
