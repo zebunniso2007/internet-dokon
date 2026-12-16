@@ -83,6 +83,13 @@ async function apiFetch(path, { method = 'GET', body } = {}) {
     return data;
 }
 
+// Savat soni o'zgarganda belgi "sakrab" qo'yadi (CSS .bump; harakat kamaytirilsa o'chiq)
+function bumpCartCount(el) {
+    el.classList.remove('bump');
+    void el.offsetWidth; // animatsiyani qayta boshlash uchun
+    el.classList.add('bump');
+}
+
 // Navbar'dagi savat sonini yangilash (har sahifada chaqiriladi)
 async function updateCartCount() {
     const el = document.getElementById('cart-count');
@@ -91,7 +98,10 @@ async function updateCartCount() {
     try {
         const items = await apiFetch('/cart');
         const total = items.reduce((sum, i) => sum + i.quantity, 0);
+        const changed = el.textContent !== String(total);
         el.textContent = total;
+        if (changed && el.dataset.ready) bumpCartCount(el);
+        el.dataset.ready = '1';
     } catch {
         el.textContent = '0';
     }
@@ -161,7 +171,13 @@ function renderNavAuth() {
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" y1="8" x2="19" y2="14"></line><line x1="16" y1="11" x2="22" y2="11"></line></svg>
                 </a>`;
         }
+        // "Buyurtmalar" havolasi barcha kirgan foydalanuvchilarga (savat yonida)
+        const ordersLink = `
+            <a href="orders.html" class="nav-icon" title="Buyurtmalar" aria-label="Buyurtmalar">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path><rect x="9" y="3" width="6" height="4" rx="1"></rect><line x1="9" y1="12" x2="15" y2="12"></line><line x1="9" y1="16" x2="13" y2="16"></line></svg>
+            </a>`;
         el.innerHTML = `
+            ${ordersLink}
             ${roleLink}
             <a href="profile.html" class="nav-icon" title="Profil" aria-label="Profil">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>

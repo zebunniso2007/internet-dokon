@@ -2,6 +2,30 @@ const params = new URLSearchParams(window.location.search);
 const productId = params.get('id');
 const box = document.getElementById('product-detail');
 
+// Sahifa sarlavhasi va tavsifini yuklangan mahsulotdan qo'yadi (faqat matn sifatida, HTML emas)
+function updateSeo(p) {
+    const name = String(p.name || '').trim();
+    document.title = `${name} — Sakuramori`;
+    const raw = String(p.description || '').replace(/\s+/g, ' ').trim();
+    const price = `${Number(p.price).toLocaleString()} so'm`;
+    let desc = raw ? `${raw} Narxi: ${price}.` : `${name}. Narxi: ${price}. Sakuramori onlayn do'konida.`;
+    if (desc.length > 160) desc = desc.slice(0, 157).trimEnd() + '...';
+    const setMeta = (sel, value) => { const el = document.querySelector(sel); if (el) el.setAttribute('content', value); };
+    setMeta('meta[name="description"]', desc);
+    setMeta('meta[property="og:title"]', document.title);
+    setMeta('meta[name="twitter:title"]', document.title);
+    setMeta('meta[property="og:description"]', desc);
+    setMeta('meta[name="twitter:description"]', desc);
+    const url = `https://sakuramori.uz/product.html?id=${encodeURIComponent(productId)}`;
+    setMeta('meta[property="og:url"]', url);
+    const canon = document.querySelector('link[rel="canonical"]');
+    if (canon) canon.setAttribute('href', url);
+    if (/^https?:\/\//.test(p.image_url || '')) {
+        setMeta('meta[property="og:image"]', p.image_url);
+        setMeta('meta[name="twitter:image"]', p.image_url);
+    }
+}
+
 async function loadProduct() {
     // ?id= faqat raqam bo'lishi kerak (boshqa yo'llarga murojaat qilinmasin)
     if (!/^\d+$/.test(productId || '')) {
@@ -14,9 +38,10 @@ async function loadProduct() {
         // Ombor: 0 bo'lsa "Omborda yo'q", tugma o'chiriladi; miqdor ombordan oshmasin
         const stock = Math.max(0, Number(p.stock_qty) || 0);
         const soldOut = stock === 0;
+        updateSeo(p);
         box.innerHTML = `
             <div class="product-detail">
-                <img class="product-detail-img" src="${escapeHtml(p.image_url || placeholderImg(400))}" alt="${escapeHtml(p.name)}">
+                <img class="product-detail-img" src="${escapeHtml(p.image_url || placeholderImg(400))}" alt="${escapeHtml(p.name)}" width="600" height="600" decoding="async">
                 <div class="product-detail-info">
                     <h1>${escapeHtml(p.name)}</h1>
                     <p class="product-desc">${escapeHtml(p.description)}</p>

@@ -1,18 +1,9 @@
 (function () {
     const NAMES = { bahor: 'Bahor', yoz: 'Yoz', kuz: 'Kuz', qish: 'Qish' };
 
-    // Oyga qarab faslni aniqlash: mart-may bahor, iyun-avgust yoz, sentyabr-noyabr kuz, dekabr-fevral qish
-    function getAutoSeason() {
-        const month = new Date().getMonth();
-        if (month >= 2 && month <= 4) return 'bahor';
-        if (month >= 5 && month <= 7) return 'yoz';
-        if (month >= 8 && month <= 10) return 'kuz';
-        return 'qish';
-    }
-
-    function setSeason(season) {
+    function setSeason(season, persist) {
         document.documentElement.setAttribute('data-season', season);
-        try { localStorage.setItem('user-season', season); } catch (e) {}
+        if (persist) { try { localStorage.setItem('user-season', season); } catch (e) {} }
         document.querySelectorAll('.season-dot').forEach(function (d) {
             d.classList.toggle('selected', d.getAttribute('data-s') === season);
         });
@@ -23,7 +14,8 @@
     // Sahifa chizilishidan oldin ishlaydi (head ichida), shuning uchun rang "sakramaydi"
     var saved = null;
     try { saved = localStorage.getItem('user-season'); } catch (e) {}
-    var initial = NAMES[saved] ? saved : getAutoSeason();
+    // Birinchi marta kelgan mehmon uchun standart: pushti bahor (foydalanuvchi o'zi tanlamagan bo'lsa)
+    var initial = NAMES[saved] ? saved : 'bahor';
     document.documentElement.setAttribute('data-season', initial);
 
     function createSeasonSelector() {
@@ -39,7 +31,7 @@
             dot.setAttribute('data-s', s);
             dot.title = NAMES[s];
             dot.setAttribute('aria-label', NAMES[s] + ' fasli');
-            dot.onclick = function () { setSeason(s); };
+            dot.onclick = function () { setSeason(s, true); };
             options.appendChild(dot);
         });
 
