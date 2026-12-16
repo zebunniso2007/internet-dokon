@@ -177,3 +177,118 @@ test('limit: admin bo\'yicha chegaradan keyin 429', async () => {
         resetAllRateLimits();
     }
 });
+
+// Muddat (temp_password_expires_at) ustidagi testlar. Muddatni DB vaqti bilan o'tkazamiz.
+async function setExpiry(id, sqlExpr) {
+    await execute(`UPDATE users SET temp_password_expires_at = ${sqlExpr} WHERE id = ?`, [id]);
+}
+
+async function expiryRow(id) {
+    const [row] = await execute(
+        'SELECT temp_password_expires_at, TIMESTAMPDIFF(MINUTE, NOW(), temp_password_expires_at) AS mins FROM users WHERE id = ?',
+        [id]
+    );
+    return row;
+}
+
+test('admin berganda parol: muddat standart 24 soat (env bo\'sh yoki noto\'g\'ri bo\'lsa)', async () => {
+    const old = process.env.TEMP_PASSWORD_TTL_HOURS;
+    try {
+        for (const bad of [undefined, '', 'abc', '0', '-5', '1.5', '999999']) {
+            if (bad === undefined) delete process.env.TEMP_PASSWORD_TTL_HOURS;
+            else process.env.TEMP_PASSWORD_TTL_HOURS = bad;
+            const u = await ctx.makeUser();
+            assert.equal((await issue(admin, u)).status, 200, `env=${bad}`);
+            const row = await expiryRow(u.id);
+            // 24 soat = 1440 daqiqa; testdan o'tish vaqti uchun 1 daqiqa tolerans
+            assert.ok(row.mins >= 1439 && row.mins <= 1440, `env=${bad} mins=${row.mins}`);
+        }
+    } finally {
+        if (old === undefined) delete process.env.TEMP_PASSWORD_TTL_HOURS;
+        else process.env.TEMP_PASSWORD_TTL_HOURS = old;
+    }
+});
+
+test('TEMP_PASSWORD_TTL_HOURS=2 bo\'lsa muddat 2 soat', async () => {
+    const old = process.env.TEMP_PASSWORD_TTL_HOURS;
+    process.env.TEMP_PASSWORD_TTL_HOURS = '2';
+    try {
+        const u = await ctx.makeUser();
+        assert.equal((await issue(admin, u)).status, 200);
+        const row = await expiryRow(u.id);
+        assert.ok(row.mins >= 119 && row.mins <= 120, `mins=${row.mins}`);
+    } finally {
+        if (old === undefined) delete process.env.TEMP_PASSWORD_TTL_HOURS;
+        else process.env.TEMP_PASSWORD_TTL_HOURS = old;
+    }
+});
+
+test('muddati o\'tgan vaqtinchalik parol: login 401 (token yo\'q), eski token ham 401', async () => {
+    const u = await ctx.makeUser();
+    const temp = (await issue(admin, u)).body.temp_password;
+    const { token } = (await login(u, temp)).body;
+    assert.ok(token);
+
+    await setExpiry(u.id, 'NOW() - INTERVAL 1 MINUTE');
+
+    const r = await login(u, temp);
+    assert.equal(r.status, 401);
+    assert.equal(r.body.message, 'Email yoki parol noto\'g\'ri');
+    assert.equal(r.body.token, undefined);
+
+    // Muddatdan oldin olingan token ham endi ishlamaydi
+    assert.equal((await ctx.api('GET', '/api/cart', { token })).status, 401);
+    assert.equal((await ctx.api('GET', '/api/auth/me', { token })).status, 401);
+    // Parol almashtirish ham o'tmaydi (token middleware'da rad etiladi)
+    const change = await ctx.api('PUT', '/api/auth/password', {
+        token, body: { old_password: temp, new_password: 'wave_test_Yangi456' }
+    });
+    assert.equal(change.status, 401);
+    assert.equal((await dbState(u.id)).must_change_password, 1);
+});
+
+test('muddat yozilmagan (NULL) vaqtinchalik parol ham rad etiladi (xavfsiz tomon)', async () => {
+    const u = await ctx.makeUser();
+    const temp = (await issue(admin, u)).body.temp_password;
+    await setExpiry(u.id, 'NULL');
+    assert.equal((await login(u, temp)).status, 401);
+});
+
+test('muddat ichidagi vaqtinchalik parol: login va token ishlaydi', async () => {
+    const u = await ctx.makeUser();
+    const temp = (await issue(admin, u)).body.temp_password;
+    await setExpiry(u.id, 'NOW() + INTERVAL 1 HOUR');
+    const r = await login(u, temp);
+    assert.equal(r.status, 200);
+    assert.equal((await ctx.api('GET', '/api/cart', { token: r.body.token })).status, 403);
+});
+
+test('parol almashtirilgach muddat NULL ga tushadi', async () => {
+    const u = await ctx.makeUser();
+    const temp = (await issue(admin, u)).body.temp_password;
+    const { token } = (await login(u, temp)).body;
+    const change = await ctx.api('PUT', '/api/auth/password', {
+        token, body: { old_password: temp, new_password: 'wave_test_Yangi789' }
+    });
+    assert.equal(change.status, 200);
+    const row = await expiryRow(u.id);
+    assert.equal(row.temp_password_expires_at, null);
+    assert.equal((await dbState(u.id)).must_change_password, 0);
+});
+
+test('gate: /api/cart/ (oxirgi /), HEAD /api/cart, HEAD /api/orders/my ham 403 PASSWORD_CHANGE_REQUIRED', async () => {
+    const u = await ctx.makeUser();
+    const temp = (await issue(admin, u)).body.temp_password;
+    const { token } = (await login(u, temp)).body;
+
+    const slash = await ctx.api('GET', '/api/cart/', { token });
+    assert.equal(slash.status, 403);
+    assert.equal(slash.body.code, 'PASSWORD_CHANGE_REQUIRED');
+
+    // HEAD: javob tanasi yo'q, faqat status tekshiriladi
+    for (const path of ['/api/cart', '/api/orders/my']) {
+        const base = `http://127.0.0.1:${ctx.server.address().port}`;
+        const head = await fetch(base + path, { method: 'HEAD', headers: { Authorization: `Bearer ${token}` } });
+        assert.equal(head.status, 403, `HEAD ${path}`);
+    }
+});
