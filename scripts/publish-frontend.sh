@@ -34,16 +34,26 @@ if [ "$ARG_SET" = 1 ]; then TARGET="$ARG_TARGET"; else TARGET="${TARGET-/var/www
 case "$TARGET" in /*) ;; *) echo "XATO: nishon mutlaq yo'l bo'lishi kerak: $TARGET" >&2; exit 1 ;; esac
 TARGET="${TARGET%/}"
 [ -n "$TARGET" ] || { echo "XATO: nishon '/' bo'lishi mumkin emas" >&2; exit 1; }
-mkdir -p "$TARGET" 2>/dev/null || sudo mkdir -p "$TARGET"
-REAL_TARGET="$(readlink -f "$TARGET")"
+REAL_TARGET="$(readlink -m "$TARGET")"
 case "$REAL_TARGET" in
     /|/bin|/boot|/dev|/etc|/home|/lib|/lib64|/opt|/proc|/root|/run|/sbin|/srv|/sys|/usr|/var|/var/www)
         echo "XATO: xavfli nishon: $REAL_TARGET" >&2; exit 1 ;;
+esac
+# Faqat /var/www/<papka> ostiga ruxsat. Boshqa joy (masalan sinov uchun /tmp) faqat PUBLISH_ALLOW_OUTSIDE=1 bilan.
+if [ "${PUBLISH_ALLOW_OUTSIDE:-0}" != 1 ]; then
+    case "$REAL_TARGET" in
+        /var/www/?*) ;;
+        *) echo "XATO: nishon /var/www/ ichida bo'lishi shart: $REAL_TARGET (boshqa joy uchun PUBLISH_ALLOW_OUTSIDE=1)" >&2; exit 1 ;;
+    esac
+fi
+case "$REAL_TARGET" in /home|/home/*|/root|/root/*|/etc|/etc/*|/usr|/usr/*|/bin|/bin/*|/sbin|/sbin/*|/lib|/lib/*|/boot|/boot/*|/proc|/proc/*|/sys|/sys/*|/dev|/dev/*)
+    echo "XATO: xavfli nishon: $REAL_TARGET" >&2; exit 1 ;;
 esac
 [ "$(printf '%s' "$REAL_TARGET" | tr -cd '/' | wc -c)" -ge 2 ] || { echo "XATO: nishon juda yuqori daraja: $REAL_TARGET" >&2; exit 1; }
 [ "$REAL_TARGET" != "$(readlink -f "$SRC")" ] || { echo "XATO: nishon repo/frontend ning o'zi bo'lmasligi kerak" >&2; exit 1; }
 [ "$REAL_TARGET" != "$(readlink -f "$ROOT")" ] || { echo "XATO: nishon repo ildizi bo'lmasligi kerak" >&2; exit 1; }
 [ -f "$SRC/index.html" ] || { echo "XATO: $SRC/index.html topilmadi" >&2; exit 1; }
+[ "$REAL_TARGET" != "$(dirname "$(readlink -f "$ROOT")")" ] || { echo "XATO: nishon repo ota papkasi bo'lmasligi kerak" >&2; exit 1; }
 command -v rsync >/dev/null 2>&1 || { echo "XATO: rsync o'rnatilmagan (sudo apt install rsync)" >&2; exit 1; }
 
 # --- Vaqtinchalik nusxa ---
@@ -59,9 +69,12 @@ else
     "$ROOT/scripts/bump-version.sh" -d "$TMP"
 fi
 
+# --- Nishon papkani (himoyalardan keyin) yaratish ---
+if [ "$DRY" != 1 ]; then mkdir -p "$REAL_TARGET" 2>/dev/null || sudo mkdir -p "$REAL_TARGET"; fi
+
 # --- rsync (nishon yozilmasa sudo bilan) ---
 RSYNC=(rsync)
-if [ ! -w "$REAL_TARGET" ] && [ "$(id -u)" -ne 0 ]; then RSYNC=(sudo rsync); fi
+if [ -e "$REAL_TARGET" ] && [ ! -w "$REAL_TARGET" ] && [ "$(id -u)" -ne 0 ]; then RSYNC=(sudo rsync); fi
 OPTS=(-rl --checksum --delete --no-owner --no-group --chmod=D755,F644 --filter='P /uploads/' --itemize-changes)
 [ "$DRY" = 1 ] && OPTS+=(--dry-run)
 

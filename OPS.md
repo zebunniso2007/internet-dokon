@@ -81,11 +81,11 @@ PermitEmptyPasswords no
 MaxAuthTries 4
 EOF
 # Sintaksis tekshiruvi: xato bo'lsa hech narsa chiqmaydi. Xato chiqsa, reload QILMANG.
-sudo sshd -t
+sudo sshd -t || { echo 'XATO: sshd sozlamasi noto‘g‘ri, reload QILMANG'; false; }
 # Haqiqiy (yakuniy) qiymatlar:
 sudo sshd -T | grep -E '^(port|permitrootlogin|passwordauthentication|kbdinteractiveauthentication|pubkeyauthentication) '
 # Qo'llash (Ubuntu/Debian'da xizmat nomi `ssh`; `sshd` bo'lsa shuni yozing). reload mavjud ulanishlarni uzmaydi.
-sudo systemctl reload ssh
+sudo sshd -t && sudo systemctl reload ssh
 ```
 
 **Tekshirish:**
@@ -455,7 +455,7 @@ sudo systemctl daemon-reload
 sudo systemctl restart internet-dokon
 ```
 Nima **ataylab yozilmadi**: `MemoryDenyWriteExecute` (Node.js/V8 buziladi), `ProtectHome=true` (kod uy papkada, o'qish kerak), `ProtectSystem=strict` (yozish yo'llarini aniq sanash kerak), `UMask` (rasm yuklashda nginx fayllarni o'qiy olishi kerak).
-Rasm yuklash chiqqanda yuklash papkasiga yozish ruxsati kerak bo'ladi: `ReadWritePaths=<yuklash papkasi>` `[TO'LDIRING: papka yo'li rasm yuklash reliziga qarab]`; usiz yuklash xato beradi.
+Rasm yuklash chiqqanda yuklash papkasiga yozish ruxsati kerak bo'ladi: `ReadWritePaths=<yuklash papkasi>` `[TO'LDIRING: papka yo'li rasm yuklash reliziga qarab]`; usiz yuklash xato beradi. Standart yo'l `/var/lib/dokon/uploads`: drop-in'ga `ReadWritePaths=/var/lib/dokon/uploads` qo'shing, so'ng `sudo systemctl daemon-reload && sudo systemctl restart internet-dokon`.
 Eslatma: `ProtectHome=read-only` tufayli backend uy papkasiga yoza olmaydi. Hozirgi backend faqat o'qiydi deb kutiladi (kod, `.env`); xizmat ishga tushmasa `journalctl` da sababni ko'ring va orqaga qaytaring.
 
 **Tekshirish:**
