@@ -18,6 +18,11 @@ function safeEqual(a, b) {
 
 const MSG_INVALID = 'Token yaroqsiz yoki muddati tugagan';
 
+// Vaqtinchalik parol bilan kirgan foydalanuvchi faqat shu yo'llarga kira oladi:
+// hozirgi holatni ko'rish va parolni almashtirish. Kalit: "METOD yo'l" (baseUrl + path).
+const PASSWORD_CHANGE_ALLOWED = new Set(['GET /api/auth/me', 'PUT /api/auth/password']);
+const MSG_CHANGE_REQUIRED = "Avval yangi parol o'rnating";
+
 // Tokenni tekshiradi, so'ng foydalanuvchining HOZIRGI rolini bazadan oladi.
 // Shunda roli bekor qilingan sotuvchi darhol huquqini yo'qotadi.
 async function requireAuth(req, res, next) {
@@ -37,13 +42,21 @@ async function requireAuth(req, res, next) {
         return res.status(401).json({ message: MSG_INVALID });
     }
     try {
-        const rows = await execute('SELECT id, role, password_hash FROM users WHERE id = ?', [payload.id]);
+        // must_change_password shu so'rovda o'qiladi (qo'shimcha so'rov yo'q)
+        const rows = await execute(
+            'SELECT id, role, password_hash, must_change_password FROM users WHERE id = ?',
+            [payload.id]
+        );
         const user = rows[0];
         if (!user) {
             return res.status(401).json({ message: 'Foydalanuvchi topilmadi, qayta login qiling' });
         }
         if (!safeEqual(payload.pv, passwordVersion(user.password_hash))) {
             return res.status(401).json({ message: 'Parol o\'zgargan, qayta login qiling' });
+        }
+        // Vaqtinchalik parol: faqat ruxsat etilgan yo'llar ochiq
+        if (Number(user.must_change_password) === 1 && !PASSWORD_CHANGE_ALLOWED.has(`${req.method} ${req.baseUrl}${req.path}`)) {
+            return res.status(403).json({ message: MSG_CHANGE_REQUIRED, code: 'PASSWORD_CHANGE_REQUIRED' });
         }
         // at: sessiya boshlangan vaqt (soniya); tokenni yangilashda saqlanadi
         req.user = { id: user.id, role: user.role, at: Number.isInteger(payload.at) ? payload.at : payload.iat };

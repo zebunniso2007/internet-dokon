@@ -29,7 +29,8 @@ function publicUser(u) {
         full_name: u.full_name,
         email: u.email,
         role: u.role,
-        seller_status: u.seller_status || 'none'
+        seller_status: u.seller_status || 'none',
+        must_change_password: Number(u.must_change_password) === 1
     };
 }
 
@@ -85,7 +86,7 @@ async function login(req, res, next) {
             return res.status(400).json({ message: 'Email va parolni kiriting' });
         }
         const rows = await execute(
-            'SELECT id, full_name, email, password_hash, role, seller_status FROM users WHERE email = ?',
+            'SELECT id, full_name, email, password_hash, role, seller_status, must_change_password FROM users WHERE email = ?',
             [email]
         );
         const user = rows[0];
@@ -108,7 +109,7 @@ async function me(req, res, next) {
     try {
         // password_hash faqat token izi (pv) uchun o'qiladi, javobga chiqmaydi
         const rows = await execute(
-            'SELECT id, full_name, email, password_hash, role, seller_status FROM users WHERE id = ?',
+            'SELECT id, full_name, email, password_hash, role, seller_status, must_change_password FROM users WHERE id = ?',
             [req.user.id]
         );
         if (rows.length === 0) {
