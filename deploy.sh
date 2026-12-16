@@ -337,6 +337,8 @@ do_rollback() {
     mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
     BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || die "Zaxira olinmadi: rollback to'xtatildi."
 
+    # Avval kodni almashtiramiz: bu qadam xato bersa servis va baza o'zgarmay qoladi
+    git -C "$ROOT" checkout --quiet "$target" || die "git checkout muvaffaqiyatsiz: hech narsa o'zgarmadi."
     sctl stop "$APP_NAME" || true
     if [ -n "$dump" ]; then
         say "Baza tiklanmoqda"
@@ -350,8 +352,7 @@ do_rollback() {
             say "orders.phone/address ga standart '-' qo'yildi"
         fi
     fi
-    git -C "$ROOT" checkout --quiet "$target"
-    (cd "$BACKEND" && npm ci --omit=dev)
+    (cd "$BACKEND" && npm ci --omit=dev) || { warn "npm ci xato berdi; servis ishga tushirilmoqda urinib ko'riladi"; }
     sctl start "$APP_NAME"
     if health_wait; then say "Backend javob beryapti (rollback tugadi)"; else
         sctl status "$APP_NAME" --no-pager -n 20 || true
