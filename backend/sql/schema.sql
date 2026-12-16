@@ -14,6 +14,7 @@ CREATE TABLE users (
     role          ENUM('customer', 'seller', 'admin') DEFAULT 'customer',
     seller_status ENUM('none', 'pending', 'approved', 'rejected') NOT NULL DEFAULT 'none',
     must_change_password TINYINT(1) NOT NULL DEFAULT 0,
+    temp_password_expires_at DATETIME NULL,
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
