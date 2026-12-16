@@ -63,6 +63,7 @@ grep -q '^UPLOAD_DIR=' ~/internet-dokon/backend/.env || echo 'UPLOAD_DIR=/var/li
 2. nginx o'qiy olishi uchun. **Eng xavfsiz variant: ACL** (nginx foydalanuvchisiga faqat shu papkani o'qish huquqi; boshqa fayllar ochilmaydi, `www-data` ni guruhga qo'shish shart emas):
 ```
 sudo apt install -y acl
+sudo chmod 750 /var/lib/dokon   # boshqa foydalanuvchilar papkani ko'ra olmasin; bu papkada boshqa narsa saqlamang
 sudo setfacl -m u:www-data:x /var/lib/dokon
 sudo setfacl -m u:www-data:rx /var/lib/dokon/uploads
 sudo setfacl -d -m u:www-data:rx /var/lib/dokon/uploads
