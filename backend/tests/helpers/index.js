@@ -1,5 +1,17 @@
 // Testlar uchun umumiy yordamchilar.
 // Hamma yaratilgan ma'lumot "wave_test_" bilan boshlanadi va fayl oxirida o'chiriladi.
+
+// XAVFSIZLIK: testlar haqiqiy (production yoki asosiy) bazaga tegmasligi kerak.
+// Shart bajarilmasa, hech qanday so'rov yuborilmasdan jarayon to'xtaydi.
+const dbNameRaw = process.env.DB_NAME || '';
+if (process.env.NODE_ENV === 'production' || !dbNameRaw.endsWith('_test')) {
+    if (process.env.NODE_ENV === 'production') {
+        console.error("XATO: testlar NODE_ENV=production muhitida ishga tushirilmaydi.");
+    }
+    console.error(`XATO: testlar faqat nomi '_test' bilan tugaydigan baza bilan ishlaydi. Hozirgi DB_NAME: ${dbNameRaw || "(o'rnatilmagan)"}`);
+    process.exit(1);
+}
+
 const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const { initDB, execute } = require('../../src/config/db');
