@@ -3,18 +3,43 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Do'konim — Registon</title>
+    <title>Sakuramori — Onlayn do'kon</title>
+    <meta name="description" content="Sakuramori — onlayn do'kon. Barcha xarid va xizmatlar — bir bog'da: kiyim, oziq-ovqat va boshqa mahsulotlarni sotuvchilardan bitta savatda buyurtma qiling.">
+    <meta name="theme-color" content="#F7CAD1">
+    <link rel="canonical" href="https://sakuramori.uz/">
+    <link rel="icon" href="favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png">
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+    <link rel="manifest" href="site.webmanifest">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Sakuramori">
+    <meta property="og:locale" content="uz_UZ">
+    <meta property="og:title" content="Sakuramori — Onlayn do'kon">
+    <meta property="og:description" content="Sakuramori — onlayn do'kon. Barcha xarid va xizmatlar — bir bog'da: kiyim, oziq-ovqat va boshqa mahsulotlarni sotuvchilardan bitta savatda buyurtma qiling.">
+    <meta property="og:url" content="https://sakuramori.uz/">
+    <meta property="og:image" content="https://sakuramori.uz/assets/og-image.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Sakuramori logotipi: oltin halqa ichida pushti sakura guli">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Sakuramori — Onlayn do'kon">
+    <meta name="twitter:description" content="Sakuramori — onlayn do'kon. Barcha xarid va xizmatlar — bir bog'da: kiyim, oziq-ovqat va boshqa mahsulotlarni sotuvchilardan bitta savatda buyurtma qiling.">
+    <meta name="twitter:image" content="https://sakuramori.uz/assets/og-image.jpg">
+    <link rel="preload" href="assets/fonts/cormorant-garamond-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="assets/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="css/style.css?v=10">
 <script src="js/season.js?v=8"></script>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Asosiy mazmunga o'tish</a>
 
 <div class="top-announcement">
     <a href="#seller-cta">Sotuvchi bo'lishni xohlaysizmi? Ro'yxatdan o'tib, o'z mahsulotlaringizni qo'shing!</a>
 </div>
 
 <nav>
-    <a href="index.html" class="logo">Do'konim</a>
+    <a href="index.html" class="logo" aria-label="Sakuramori — bosh sahifa"><img class="logo-mark" src="assets/sakuramori-mark.svg" width="38" height="38" alt=""><span class="logo-word">SAKURA<em>mori</em></span></a>
     <div class="nav-search">
         <input type="text" id="search-input" class="search-input" placeholder="Mahsulot qidirish..." aria-label="Mahsulot qidirish">
     </div>
@@ -29,37 +54,44 @@
     </div>
 </nav>
 
-<main>
-    <section class="bento-grid">
-        <div class="banner" id="main-banner">
-            <h1>Kiyim va oziq-ovqat bir joyda</h1>
+<main id="main-content">
+    <section class="hero" id="main-banner" aria-labelledby="hero-title">
+        <div class="banner-shapes" id="banner-shapes" aria-hidden="true"></div>
+        <div class="hero-copy">
+            <h1 id="hero-title"><span>Barcha xarid va xizmatlar —</span><span>bir bog'da</span></h1>
             <p>Sotuvchilarning mahsulotlarini ko'ring, savatga soling va buyurtma bering.</p>
-            <div class="banner-shapes" id="banner-shapes"></div>
+            <div class="hero-actions">
+                <a class="btn btn-lg" href="#catalog">Xarid qilishni boshlash</a>
+                <button type="button" class="btn-ghost" id="hero-search-btn">Mahsulot qidirish</button>
+            </div>
         </div>
+        <div class="hero-crest" aria-hidden="true">
+            <img src="assets/sakuramori-mark.svg" width="320" height="320" alt="">
+        </div>
+    </section>
 
-        <div class="trust-band">
+    <section class="trust-row" aria-label="Afzalliklar">
+        <div class="trust-band reveal">
             <div class="trust-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"></path><line x1="3" y1="6" x2="21" y2="6"></line><path d="M16 10a4 4 0 0 1-8 0"></path></svg>
             </div>
             <div>
                 <strong>Kiyim va oziq-ovqat</strong>
                 <p>Bitta savatda</p>
             </div>
         </div>
-
-        <div class="trust-band">
+        <div class="trust-band reveal">
             <div class="trust-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
             </div>
             <div>
                 <strong>Ko'plab sotuvchilar</strong>
                 <p>Har kim sotuvchi bo'la oladi</p>
             </div>
         </div>
-
-        <div class="trust-band trust-wide">
+        <div class="trust-band reveal">
             <div class="trust-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
             </div>
             <div>
                 <strong>Oson bekor qilish</strong>
@@ -68,15 +100,13 @@
         </div>
     </section>
 
-    <div class="star-divider">
-        <span>✦</span><span>✦</span><span>✦</span><span>✦</span><span>✦</span>
-    </div>
+    <h2 class="section-title" id="catalog">Bog'dagi mahsulotlar</h2>
 
     <div class="categories-scroll" id="category-filter-container">
         <!-- Kategoriyalar dinamik yuklanadi (API dan) -->
         <div class="category-circle active" onclick="filterByCategory('', this)">
             <div class="category-img">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
             </div>
             <span class="category-name">Barchasi</span>
         </div>
@@ -100,7 +130,7 @@
     </div>
 </main>
 
-<section class="seller-cta" id="seller-cta" aria-live="polite">
+<section class="seller-cta reveal" id="seller-cta" aria-live="polite">
     <div class="seller-cta-text">
         <h2>Siz ham sotuvchi bo'ling</h2>
         <p id="seller-cta-desc"></p>
@@ -125,9 +155,32 @@
     </a>
 </div>
 
-<footer>
-    <p>&copy; 2026 Internet do'kon. Barcha huquqlar himoyalangan.</p>
-    <div class="star-divider"><span>✦</span></div>
+<footer class="site-footer">
+    <div class="footer-grid">
+        <div class="footer-brand">
+            <img src="assets/sakuramori-mark.svg" width="56" height="56" alt="Sakuramori belgisi" loading="lazy">
+            <div>
+                <strong>SAKURAmori</strong>
+                <p>Barcha xarid va xizmatlar — bir bog'da</p>
+            </div>
+        </div>
+        <div class="footer-col">
+            <h2>Ma'lumot</h2>
+            <ul>
+                <li><a href="about.html">Biz haqimizda</a></li>
+                <li><a href="contact.html">Aloqa</a></li>
+                <li><a href="delivery.html">Yetkazib berish</a></li>
+            </ul>
+        </div>
+        <div class="footer-col">
+            <h2>Huquqiy</h2>
+            <ul>
+                <li><a href="terms.html">Foydalanish shartlari</a></li>
+                <li><a href="privacy.html">Maxfiylik siyosati</a></li>
+            </ul>
+        </div>
+    </div>
+    <p class="footer-bottom">&copy; 2026 Sakuramori. Barcha huquqlar himoyalangan.</p>
 </footer>
 
 <!-- Filtrlash uchun yashirin select (mavjud js ishlashi uchun) -->
@@ -140,28 +193,6 @@
 <script src="js/index.js?v=8"></script>
 
 <script>
-    // Banner animatsiyasi: shakllar faslga qarab almashadi
-    const shapesContainer = document.getElementById('banner-shapes');
-    const SHAPES = { bahor: '🌸', yoz: '✨', kuz: '🍂', qish: '❄️' };
-
-    function buildShapes() {
-        const season = document.documentElement.getAttribute('data-season');
-        shapesContainer.innerHTML = '';
-        for (let i = 0; i < 14; i++) {
-            const shape = document.createElement('div');
-            shape.className = 'falling-shape';
-            shape.textContent = SHAPES[season] || '✨';
-            shape.setAttribute('aria-hidden', 'true');
-            shape.style.left = Math.random() * 100 + '%';
-            shape.style.animationDuration = (Math.random() * 3 + 3) + 's';
-            shape.style.animationDelay = (Math.random() * 3) + 's';
-            shape.style.fontSize = (Math.random() * 10 + 12) + 'px';
-            shapesContainer.appendChild(shape);
-        }
-    }
-    buildShapes();
-    document.addEventListener('seasonchange', buildShapes);
-
     // Kategoriya doirasi bosilganda filtrlash
     function filterByCategory(id, el) {
         const select = document.getElementById('category-filter');
@@ -171,5 +202,6 @@
         el.classList.add('active');
     }
 </script>
+<script src="js/brand.js?v=10" defer></script>
 </body>
 </html>
