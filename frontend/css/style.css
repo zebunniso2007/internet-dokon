@@ -784,3 +784,80 @@ td .btn-temp-pass { padding: 8px 12px; }
 .inline-form { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; } .inline-form input { flex: 1 1 220px; min-width: 0; }
 
 main[tabindex="-1"]:focus { outline: none; }
+
+/* ===== R2: navbar yozuvlari ===== */
+.nav-icon { flex-direction: column; gap: 1px; min-width: 44px; width: auto; height: auto; min-height: 44px; padding: 3px 4px; }
+.nav-label { font-size: 10px; line-height: 1.1; font-weight: 700; color: inherit; white-space: nowrap; }
+@media (min-width: 480px) {
+    .nav-icon { padding: 3px 6px; }
+    .nav-label { font-size: 12px; }
+}
+@media (min-width: 768px) {
+    .nav-icon { flex-direction: row; gap: 6px; padding: 6px 10px; }
+    .nav-label { font-size: 14px; }
+}
+
+/* ===== R2: fayl tanlash tugmasi ===== */
+.file-input-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); opacity: 0; }
+.file-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 6px 0 10px; }
+.file-picker-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--gold-deep); background: var(--surface); color: var(--brand); font-weight: 700; font-size: 15px; cursor: pointer; }
+.file-picker-btn:hover { background: var(--tint); }
+.file-input-hidden:focus-visible + .file-picker .file-picker-btn { outline: 3px solid var(--ring); outline-offset: 2px; }
+.file-input-hidden:disabled + .file-picker .file-picker-btn { opacity: .6; cursor: not-allowed; }
+.file-picker-name { font-size: 14px; color: var(--ink-soft); overflow-wrap: anywhere; min-width: 0; }
+
+/* ===== R2: forma yordam matnlari, parol so'rovi, buyurtma mahsulotlari ===== */
+.field-hint { margin: -4px 0 10px; font-size: 14px; color: var(--ink-soft); }
+.forgot-link-row { margin-top: 12px; }
+.link-btn { background: none; border: 0; padding: 8px 0; min-height: 44px; color: var(--brand); font-weight: 700; font-size: 15px; text-decoration: underline; cursor: pointer; box-shadow: none; }
+.link-btn:hover { background: none; }
+.forgot-box { margin-top: 16px; }
+.forgot-box[hidden] { display: none; }
+.error.ok { color: #1B6B3A; }
+.order-items-list { margin: 0; padding-left: 16px; font-size: 14px; }
+.btn-reset-done { margin-left: 6px; }
+
+/* ===== R2: to'lov usuli ===== */
+.pay-methods { margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.pay-methods legend { padding: 0 6px; font-weight: 700; font-size: 15px; }
+.pay-option { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 0; font-size: 15px; font-weight: 600; cursor: pointer; }
+.pay-option input[type="radio"] { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--brand); }
+.pay-disabled { color: #8A7F6E; cursor: not-allowed; }
+.pay-soon { padding: 2px 8px; border-radius: 999px; background: var(--tint); border: 1px solid var(--line); font-size: 14px; font-weight: 700; color: #6B6153; }
+
+/* ===== R2: Yordam paneli ===== */
+.help-launcher { position: fixed; right: 10px; bottom: 144px; z-index: 100; min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 2px solid var(--gold); background: var(--brand); color: #fff; font-weight: 700; font-size: 15px; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); cursor: pointer; }
+.help-launcher[hidden], .help-panel[hidden] { display: none; }
+.help-panel { position: fixed; left: 8px; right: 8px; bottom: 92px; z-index: 1050; display: flex; flex-direction: column; max-height: min(68vh, 540px); background: var(--paper, #fff); border: 1px solid var(--gold); border-radius: 18px; box-shadow: 0 8px 28px rgba(0, 0, 0, .25); overflow: hidden; animation: ui-pop-in .18s ease-out; }
+.help-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 8px 16px; background: var(--brand); color: #fff; }
+.help-title { margin: 0; font-size: 18px; color: #fff; }
+.help-close { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #fff; font-size: 28px; line-height: 1; cursor: pointer; box-shadow: none; }
+.help-log { flex: 1 1 auto; min-height: 90px; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.help-bubble { max-width: 88%; padding: 8px 12px; border-radius: 14px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.help-bot { align-self: flex-start; background: var(--tint); border: 1px solid var(--line); color: var(--ink); }
+.help-user { align-self: flex-end; background: var(--brand); color: #fff; }
+.help-link { color: var(--brand); font-weight: 700; text-decoration: underline; }
+.help-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; max-height: 130px; overflow-y: auto; border-top: 1px solid var(--line); }
+.help-chip { min-height: 44px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--gold-deep); background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; box-shadow: none; }
+.help-chip:hover { background: var(--tint); }
+.help-form { display: flex; gap: 6px; margin: 0; padding: 8px 12px 12px; border-top: 1px solid var(--line); }
+.help-input { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 16px; }
+.help-send { flex: none; margin: 0; min-height: 44px; padding: 8px 14px; }
+@media (min-width: 768px) {
+    .help-launcher { right: 20px; bottom: 76px; }
+    .help-panel { left: auto; right: 20px; bottom: 76px; width: 380px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .help-panel { animation: none; }
+}
+
+/* umumiy form/button qoidalarini bu elementlar uchun bekor qilish */
+form.help-form { max-width: none; margin: 0; padding: 8px 12px 12px; border-radius: 0; border: 0; border-top: 1px solid var(--line); background: transparent; box-shadow: none; }
+.help-panel form button, .help-panel button { width: auto; margin-top: 0; }
+.help-panel .help-close { width: 44px; }
+.help-panel .help-send { width: auto; }
+.help-panel input.help-input { width: auto; margin-top: 0; }
+#login-form .link-btn { width: auto; margin-top: 0; }
+#login-form .forgot-link-row { margin-top: 8px; }
+.pay-option input[type="radio"] { width: 20px; min-height: 0; margin: 0; padding: 0; }
+.help-chips { max-height: 170px; }
