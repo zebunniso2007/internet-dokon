@@ -1,0 +1,79 @@
+# Backend testlari: har pull request va main ga push'da ishlaydi.
+# Testlar faqat "internet_dokon_test" bazasida ishlaydi (nomi "_test" bilan tugaydi).
+name: test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend-test:
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          # CI uchun vaqtinchalik qiymat, haqiqiy parol emas
+          MYSQL_ROOT_PASSWORD: ci_root_pw_only
+          MYSQL_DATABASE: internet_dokon_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: ci_root_pw_only
+      DB_NAME: internet_dokon_test
+      JWT_EXPIRES_IN: 7d
+      MYSQL_PWD: ci_root_pw_only
+
+    steps:
+      - name: Kodni olish
+        uses: actions/checkout@v4
+
+      - name: Node.js 22 o'rnatish
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: MySQL tayyor bo'lishini kutish
+        run: |
+          for i in $(seq 1 60); do
+            if mysqladmin ping -h 127.0.0.1 -P 3306 -uroot --silent; then
+              echo "MySQL tayyor"
+              exit 0
+            fi
+            echo "MySQL hali tayyor emas ($i/60)"
+            sleep 2
+          done
+          echo "XATO: MySQL 120 soniyada tayyor bo'lmadi"
+          exit 1
+
+      - name: Test bazasini yaratish (sxema va seed)
+        run: |
+          sed -e 's/internet_dokon;/internet_dokon_test;/' backend/sql/schema.sql | mysql -h 127.0.0.1 -P 3306 -uroot
+          sed -e 's/internet_dokon;/internet_dokon_test;/' backend/sql/seed.sql | mysql -h 127.0.0.1 -P 3306 -uroot
+
+      - name: JWT_SECRET yaratish
+        run: echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+
+      - name: Paketlarni o'rnatish
+        working-directory: backend
+        run: npm ci
+
+      - name: Testlarni ishga tushirish
+        working-directory: backend
+        run: npm test
