@@ -22,6 +22,8 @@ document.getElementById('category-form').addEventListener('submit', async (e) =>
     }
 });
 
+setupImageUpload({ file: 'p_image_file', url: 'p_image', preview: 'p_image_preview' });
+
 document.getElementById('product-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = document.getElementById('p-msg');

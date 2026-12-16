@@ -28,7 +28,8 @@ Skript qiladi:
 3. Baza bo'sh bo'lsa `schema.sql` va `seed.sql` ni yuklaydi.
 4. `internet-dokon` systemd xizmatini yaratadi, yoqadi va ishga tushiradi (`Restart=on-failure`).
 5. Backend javob berishini tekshiradi.
-6. Kunlik backup cron'ini o'rnatadi (har kuni 03:30, `~/backups/internet-dokon`, 14 kun saqlanadi).
+6. Kunlik backup cron'ini o'rnatadi (har kuni 03:30, `~/backups/internet-dokon`, 14 kun saqlanadi; baza va rasmlar papkasi).
+7. Rasmlar papkasi `/var/lib/dokon/uploads` ni yaratadi (`UPLOAD_DIR`); nginx sozlamasi qo'lda: pastdagi "Mahsulot rasmlari" bo'limi.
 
 ## Keyingi deploylar
 ```
@@ -49,6 +50,53 @@ cd ~/internet-dokon && git pull && ./deploy.sh
 5. Frontend API manzili `/api` (bitta domen). `frontend/js/config.js` ga `deploy.sh` yozadi.
    Sertifikatdan oldin HTTP orqali sinasangiz, `CORS_ORIGINS` ga `http://sakuramori.uz` ni ham qo'shing.
 
+## Mahsulot rasmlari (yuklash) - bir martalik server sozlamasi
+Rasmlar diskda `/var/lib/dokon/uploads` da saqlanadi (`.env` dagi `UPLOAD_DIR`), saytga nginx beradi (Express emas). Backend xizmati `deploy.sh` ishga tushirgan foydalanuvchi nomidan ishlaydi (`id -un`); quyida shu foydalanuvchi `$USER`.
+
+1. Papka (agar `./deploy.sh` ni server rejimida yurgizgan bo'lsangiz, u buni o'zi qiladi; qo'lda ham xavfsiz):
+```
+sudo mkdir -p /var/lib/dokon/uploads
+sudo chown "$USER":"$USER" /var/lib/dokon/uploads
+sudo chmod 750 /var/lib/dokon/uploads
+grep -q '^UPLOAD_DIR=' ~/internet-dokon/backend/.env || echo 'UPLOAD_DIR=/var/lib/dokon/uploads' >> ~/internet-dokon/backend/.env
+```
+2. nginx o'qiy olishi uchun. **Eng xavfsiz variant: ACL** (nginx foydalanuvchisiga faqat shu papkani o'qish huquqi; boshqa fayllar ochilmaydi, `www-data` ni guruhga qo'shish shart emas):
+```
+sudo apt install -y acl
+sudo chmod 750 /var/lib/dokon   # boshqa foydalanuvchilar papkani ko'ra olmasin; bu papkada boshqa narsa saqlamang
+sudo setfacl -m u:www-data:x /var/lib/dokon
+sudo setfacl -m u:www-data:rx /var/lib/dokon/uploads
+sudo setfacl -d -m u:www-data:rx /var/lib/dokon/uploads
+```
+(`/var/lib/dokon` ga faqat `x`: ichidagi nomni bilsa kiradi, ro'yxatni ko'ra olmaydi. `-d` yangi fayllar uchun avtomatik o'qish huquqi.) Nginx foydalanuvchisi `www-data` emas bo'lsa: `ps -o user= -C nginx | sort -u`.
+   Muqobil (ACL siz): `sudo usermod -aG "$USER" www-data` va `sudo systemctl restart nginx`. Bu `www-data` ga shu foydalanuvchi guruhidagi hamma narsani o'qish huquqini beradi, shuning uchun ACL afzal. `chmod o+x/o+r` qilmang: papka hamma uchun ochiladi.
+3. nginx bloklari: `deploy/nginx/uploads-location.conf.snippet` ichidagi ikki blokni `sakuramori.uz` ning `server { ... }` ichiga qo'shing (yangi o'rnatishda `deploy/nginx/sakuramori.uz.conf` shabloni ularni allaqachon o'z ichiga oladi):
+```
+sudo cp /etc/nginx/sites-available/sakuramori.uz /etc/nginx/sites-available/sakuramori.uz.bak-$(date +%Y%m%d)   # zaxira
+sudo nano /etc/nginx/sites-available/sakuramori.uz        # snippet'ni qo'shing
+sudo nginx -t                                              # XATO bo'lsa reload QILMANG
+sudo systemctl reload nginx
+```
+   **Orqaga qaytarish:** `sudo cp /etc/nginx/sites-available/sakuramori.uz.bak-<sana> /etc/nginx/sites-available/sakuramori.uz && sudo nginx -t && sudo systemctl reload nginx`.
+4. Kodni yangilash: `cd ~/internet-dokon && git pull && ./deploy.sh` (yangi paket `multer` uchun `npm ci` ni deploy.sh o'zi bajaradi).
+5. Tekshirish (login qilingan sotuvchi tokeni bilan; kichik PNG yuboring):
+```
+curl -s -XPOST https://sakuramori.uz/api/uploads -H "Authorization: Bearer <TOKEN>" -F image=@rasm.png
+# -> {"url":"/uploads/<32 hex>.png"}; keyin brauzerda https://sakuramori.uz/uploads/<fayl> ochilishi kerak
+curl -sI https://sakuramori.uz/uploads/<fayl> | grep -i -E 'nosniff|content-security'
+```
+   Rasm yuklansa-yu, ochilmasa: odatda ruxsat muammosi (2-qadam). `sudo -u www-data stat /var/lib/dokon/uploads/<fayl>` bilan tekshiring.
+
+### Backup (bazaga qo'shimcha: rasmlar ham)
+`scripts/backup-db.sh` endi har ishga tushganda baza nusxasi bilan birga `UPLOAD_DIR` ni ham `~/backups/internet-dokon/uploads-<sana>.tar.gz` qilib saqlaydi (14 kundan eskilari o'chadi; rasmlar papkasining o'ziga tegmaydi). Cron qatori o'zgarmaydi (`./deploy.sh` o'rnatgan):
+```
+30 3 * * * BACKUP_DIR="$HOME/backups/internet-dokon" "$HOME/internet-dokon/scripts/backup-db.sh" >> "$HOME/backups/internet-dokon/backup.log" 2>&1 # internet-dokon-backup
+```
+Rasmlarni tiklash: `tar -xzf ~/backups/internet-dokon/uploads-<sana>.tar.gz -C /var/lib/dokon/uploads`.
+
+### Rasm yuklashni o'chirib qo'yish (tezkor orqaga qaytarish)
+nginx dan `location = /api/uploads` va `location /uploads/` bloklarini olib tashlang (`sudo nginx -t && sudo systemctl reload nginx`). Mavjud mahsulotlar va baza o'zgarmaydi, qo'lda URL kiritish ishlayveradi. Papkani o'chirmang (rasmlar yo'qoladi).
+
 ## Birinchi admin
 Ro'yxatdan o'ting, so'ng bazada:
 ```
@@ -66,7 +114,7 @@ sudo mysql internet_dokon -e "UPDATE users SET role='admin' WHERE email='sizning
 | Holat | `sudo systemctl status internet-dokon` |
 | Loglar | `sudo journalctl -u internet-dokon -f` |
 | Qayta ishga tushirish | `sudo systemctl restart internet-dokon` |
-| Backup qo'lda | `./scripts/backup-db.sh` |
+| Backup qo'lda (baza + rasmlar) | `./scripts/backup-db.sh` |
 | Backup tiklash | `gunzip -c ~/backups/internet-dokon/<fayl>.sql.gz \| sudo mysql internet_dokon` (avval zaxira oling!) |
 
 ## Eslatmalar

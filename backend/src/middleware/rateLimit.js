@@ -70,4 +70,11 @@ const tempPasswordLimit = createRateLimit({
     message: "Juda ko'p vaqtinchalik parol berish urinishi. Keyinroq qayta urinib ko'ring"
 });
 
-module.exports = { createRateLimit, resetAllRateLimits, registerLimit, passwordLimit, tempPasswordLimit };
+// Rasm yuklash: foydalanuvchi bo'yicha soatiga 60 ta (requireAuth dan KEYIN)
+const uploadLimit = createRateLimit({
+    name: 'upload', envPrefix: 'UPLOAD_RATE', max: 60, windowMs: 60 * 60 * 1000,
+    keyFn: (req) => `u${req.user.id}`,
+    message: "Juda ko'p rasm yuklash urinishi. Keyinroq qayta urinib ko'ring"
+});
+
+module.exports = { createRateLimit, resetAllRateLimits, registerLimit, passwordLimit, tempPasswordLimit, uploadLimit };

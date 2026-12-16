@@ -211,3 +211,85 @@ document.addEventListener('DOMContentLoaded', () => {
     setupBottomNav();
     refreshSession();
 });
+
+// === Rasm yuklash (WP-7) ===
+const UPLOAD_MAX_BYTES = 3 * 1024 * 1024;
+const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+// Rasm manzilini <img src> uchun tayyorlaydi. Yuklangan rasm nisbiy ('/uploads/..') bo'ladi:
+// API manzili to'liq URL bo'lsa (lokal dev: boshqa port), API origin'i qo'shiladi.
+function imgSrc(url) {
+    if (typeof url !== 'string' || !url) return '';
+    if (url.startsWith('/uploads/') && /^https?:\/\//i.test(API_BASE)) {
+        try { return new URL(API_BASE).origin + url; } catch { return url; }
+    }
+    return url;
+}
+
+// Fayl tanlanganda brauzerda tekshiradi: xato bo'lsa matn, aks holda null (haqiqiy tekshiruv serverda)
+function checkImageFile(file) {
+    if (!UPLOAD_TYPES.includes(file.type)) return 'Faqat JPEG, PNG yoki WebP rasm tanlang';
+    if (file.size > UPLOAD_MAX_BYTES) return 'Rasm hajmi 3 MB dan oshmasligi kerak';
+    return null;
+}
+
+// Rasmni serverga yuboradi, { url } qaytaradi. Content-Type QO'YILMAYDI:
+// brauzer multipart chegarasini o'zi qo'shadi (apiFetch JSON uchun, bu yerda ishlatilmaydi).
+async function uploadImage(file) {
+    const fd = new FormData();
+    fd.append('image', file);
+    const headers = {};
+    const token = getToken();
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const res = await fetch(`${API_BASE}/uploads`, { method: 'POST', headers, body: fd });
+    if (res.status === 401) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        window.location.href = 'login.html';
+        return;
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.message || 'Rasm yuklanmadi');
+    return data;
+}
+
+// Forma uchun: fayl tanlash -> tekshiruv -> yuklash -> URL maydoni to'ldiriladi + oldindan ko'rish.
+// Qo'lda URL kiritish ham ishlayveradi. ids: { file, url, preview }
+function setupImageUpload({ file, url, preview }) {
+    const fileEl = document.getElementById(file);
+    const urlEl = document.getElementById(url);
+    const prevEl = document.getElementById(preview);
+    if (!fileEl || !urlEl || !prevEl) return;
+    const showPreview = () => {
+        const src = imgSrc(urlEl.value.trim());
+        prevEl.hidden = !src;
+        if (src) prevEl.src = src; else prevEl.removeAttribute('src');
+    };
+    urlEl.addEventListener('input', showPreview);
+    if (urlEl.form) urlEl.form.addEventListener('reset', () => setTimeout(showPreview, 0));
+    fileEl.addEventListener('change', async () => {
+        const f = fileEl.files && fileEl.files[0];
+        if (!f) return;
+        const problem = checkImageFile(f);
+        if (problem) {
+            fileEl.value = '';
+            UI.toast(problem, { type: 'error' });
+            return;
+        }
+        fileEl.disabled = true;
+        try {
+            const data = await uploadImage(f);
+            if (data && data.url) {
+                urlEl.value = data.url;
+                showPreview();
+                UI.toast('Rasm yuklandi', { type: 'success' });
+            }
+        } catch (e) {
+            UI.toast(e.message, { type: 'error' });
+        } finally {
+            fileEl.value = '';
+            fileEl.disabled = false;
+        }
+    });
+    showPreview();
+}

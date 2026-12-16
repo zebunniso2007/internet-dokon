@@ -9,6 +9,8 @@ const productRoutes = require('./routes/productRoutes');
 const categoryRoutes = require('./routes/categoryRoutes');
 const cartRoutes = require('./routes/cartRoutes');
 const orderRoutes = require('./routes/orderRoutes');
+const uploadRoutes = require('./routes/uploadRoutes');
+const { getUploadDir } = require('./config/uploads');
 
 const app = express();
 
@@ -34,6 +36,22 @@ app.use('/api/products', productRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/orders', orderRoutes);
+app.use('/api/uploads', uploadRoutes);
+
+// Yuklangan rasmlar: production'da ularni nginx beradi (deploy/nginx/uploads-location.conf.snippet).
+// Development'da (lokal sinov uchun) Express beradi; xavfsiz sarlavhalar bilan.
+if (process.env.NODE_ENV !== 'production') {
+    app.use('/uploads', express.static(getUploadDir(), {
+        dotfiles: 'ignore',
+        index: false,
+        redirect: false,
+        setHeaders(res) {
+            res.set('X-Content-Type-Options', 'nosniff');
+            res.set('Content-Disposition', 'inline');
+            res.set('Content-Security-Policy', "default-src 'none'");
+        }
+    }));
+}
 
 app.get('/', (req, res) => res.json({ message: 'Internet do\'kon API (MySQL) ishlayapti' }));
 

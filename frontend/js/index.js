@@ -10,7 +10,7 @@ function cardHtml(p) {
     return `
         <div class="card${soldOut ? ' is-sold-out' : ''}">
             <div class="card-img-wrapper">
-                <img src="${escapeHtml(p.image_url || placeholderImg(220))}" alt="${escapeHtml(p.name)}" loading="lazy">
+                <img src="${escapeHtml(imgSrc(p.image_url) || placeholderImg(220))}" alt="${escapeHtml(p.name)}" loading="lazy">
                 ${soldOut ? '<span class="sold-out sold-out-badge">Tugagan</span>' : ''}
             </div>
             <div class="card-content">

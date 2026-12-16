@@ -1,0 +1,59 @@
+const crypto = require('node:crypto');
+const path = require('node:path');
+const fs = require('node:fs');
+const multer = require('multer');
+const { MAX_UPLOAD_BYTES, ensureUploadDir, detectImageType } = require('../config/uploads');
+
+// Xotirada saqlash: diskka faqat tekshiruvdan o'tgan baytlar yoziladi
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 5, parts: 6 }
+}).single('image');
+
+function httpError(status, message) {
+    const err = new Error(message);
+    err.status = status;
+    return err;
+}
+
+// multer xatolarini o'zbekcha xabarga aylantiradi (xom multer matni mijozga chiqmaydi)
+function parseUpload(req, res, next) {
+    upload(req, res, (err) => {
+        if (!err) return next();
+        if (err.code === 'LIMIT_FILE_SIZE') {
+            return next(httpError(413, 'Rasm hajmi 3 MB dan oshmasligi kerak'));
+        }
+        if (err.code === 'LIMIT_UNEXPECTED_FILE') {
+            return next(httpError(400, 'Rasm "image" maydonida yuborilishi kerak'));
+        }
+        if (err.name === 'MulterError') {
+            return next(httpError(400, 'Yuklash so\'rovi noto\'g\'ri'));
+        }
+        // Noto'g'ri multipart tana va h.k.: 400 (so'rov xatosi), 5xx emas
+        console.error('Yuklash tahlilida xato:', err.message);
+        return next(httpError(400, 'Yuklash so\'rovi noto\'g\'ri'));
+    });
+}
+
+// POST /api/uploads: { url: '/uploads/<tasodifiy>.<ext>' }
+async function uploadImage(req, res, next) {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ message: 'Rasm fayli yuborilmadi ("image" maydoni)' });
+        }
+        const type = detectImageType(req.file.buffer);
+        if (!type) {
+            return res.status(400).json({ message: 'Faqat JPEG, PNG yoki WebP rasm yuklash mumkin' });
+        }
+        // Mijoz bergan fayl nomi HECH QAYERDA ishlatilmaydi
+        const name = `${crypto.randomBytes(16).toString('hex')}.${type.ext}`;
+        const dir = await ensureUploadDir();
+        // 'wx': mavjud faylni ustidan yozmaydi
+        await fs.promises.writeFile(path.join(dir, name), req.file.buffer, { flag: 'wx', mode: 0o640 });
+        res.status(201).json({ url: `/uploads/${name}` });
+    } catch (err) {
+        next(err);
+    }
+}
+
+module.exports = { parseUpload, uploadImage };
