@@ -2,6 +2,7 @@
 const box = document.getElementById('profile-box');
 const nameForm = document.getElementById('name-form');
 const passForm = document.getElementById('pass-form');
+const shopForm = document.getElementById('shop-form');
 
 const roleLabels = { customer: 'Xaridor', seller: 'Sotuvchi', admin: 'Admin' };
 const sellerLabels = {
@@ -31,6 +32,10 @@ function renderProfile(user, ordersCount) {
             <a href="orders.html" class="btn profile-orders-link">Buyurtmalarim</a>
         </div>`;
     document.getElementById('full-name').value = user.full_name;
+    // Do'kon nomi faqat tasdiqlangan sotuvchi va admin uchun
+    const canShop = user.role === 'admin' || (user.role === 'seller' && status === 'approved');
+    shopForm.hidden = !canShop;
+    document.getElementById('shop-name').value = user.shop_name || '';
 }
 
 async function loadProfile() {
@@ -63,6 +68,26 @@ nameForm.addEventListener('submit', async (e) => {
         // localStorage dagi foydalanuvchini yangilash (token o'sha-o'sha)
         saveSession(getToken(), data.user);
         renderNavAuth();
+        const count = box.querySelector('.mono')?.textContent;
+        renderProfile(data.user, count);
+        showMsg(msg, data.message, true);
+    } catch (err) {
+        showMsg(msg, err.message, false);
+    }
+});
+
+shopForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('shop-msg');
+    const shop_name = document.getElementById('shop-name').value.trim();
+    if (shop_name && (shop_name.length < 3 || shop_name.length > 60)) {
+        showMsg(msg, "Do'kon nomi 3-60 belgi bo'lishi kerak", false);
+        return;
+    }
+    try {
+        const data = await apiFetch('/auth/profile', { method: 'PUT', body: { shop_name } });
+        if (!data) return;
+        saveSession(getToken(), data.user);
         const count = box.querySelector('.mono')?.textContent;
         renderProfile(data.user, count);
         showMsg(msg, data.message, true);

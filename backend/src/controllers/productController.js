@@ -6,6 +6,8 @@ const SORTS = {
     arzon: 'price ASC, id DESC',
     qimmat: 'price DESC, id DESC'
 };
+// Sotuvchi nomi: do'kon nomi, yo'q bo'lsa 'Sakuramori' (email yoki to'liq ism HECH QACHON chiqmaydi)
+const SELLER_NAME_SQL = "COALESCE((SELECT NULLIF(u.shop_name, '') FROM users u WHERE u.id = products.seller_id), 'Sakuramori') AS seller_name";
 const DEFAULT_LIMIT = 12;
 const MAX_LIMIT = 50;
 const MAX_PAGE = 1000; // offset ilmiy yozuvga (1e+24) aylanib ketmasligi va katta OFFSET sekinlashmasligi uchun
@@ -46,7 +48,7 @@ async function getAll(req, res, next) {
             params.push(`%${safe}%`);
         }
         const where = conds.length ? ' WHERE ' + conds.join(' AND ') : '';
-        const base = 'SELECT id, name, description, price, stock_qty, category_id, image_url FROM products' + where;
+        const base = `SELECT id, name, description, price, stock_qty, category_id, image_url, ${SELLER_NAME_SQL} FROM products` + where;
 
         if (req.query.page === undefined && req.query.limit === undefined) {
             // Eski format (massiv): butun jadvalni qaytarmaslik uchun yuqori chegara
@@ -91,7 +93,7 @@ async function getMine(req, res, next) {
 async function getById(req, res, next) {
     try {
         const rows = await execute(
-            'SELECT id, name, description, price, stock_qty, category_id, image_url FROM products WHERE id = ?',
+            `SELECT id, name, description, price, stock_qty, category_id, image_url, ${SELLER_NAME_SQL} FROM products WHERE id = ?`,
             [req.params.id]
         );
         if (rows.length === 0) {

@@ -85,7 +85,7 @@ test('reconsider: rejected -> pending, boshqa holat 400', async () => {
     assert.equal(again.status, 400);
 });
 
-test('admin/list: egasi ismi bilan, faqat admin', async () => {
+test('admin/list: do\'kon nomi bilan (ism chiqmaydi), faqat admin', async () => {
     const owner = await ctx.makeUser({ role: 'seller' });
     const p = await ctx.makeProduct(owner, { price: 7, stock: 3 });
     assert.equal((await ctx.api('GET', '/api/products/admin/list')).status, 401);
@@ -93,7 +93,8 @@ test('admin/list: egasi ismi bilan, faqat admin', async () => {
     const r = await ctx.api('GET', '/api/products/admin/list', { token: admin.token });
     assert.equal(r.status, 200);
     const row = r.body.find((x) => x.id === p.id);
-    assert.equal(row.seller_name, owner.fullName);
+    // WP-9: seller_name = do'kon nomi, yo'q bo'lsa 'Sakuramori' (to'liq ism emas)
+    assert.equal(row.seller_name, 'Sakuramori');
     assert.equal(row.seller_id, owner.id);
     assert.equal(row.stock_qty, 3);
     assert.equal(Number(row.price), 7);

@@ -565,3 +565,9 @@ form .password-toggle:hover, form .password-toggle:active { background: var(--ti
 @media (prefers-reduced-motion: reduce) {
     .ui-backdrop, .ui-modal, .ui-toast { animation: none; }
 }
+
+/* === Kategoriya va do'kon nomi (WP-8/9) === */
+.cat-edit-input { width: 100%; min-width: 160px; margin: 0; }
+.product-seller { margin: 4px 0 10px; color: var(--muted); font-size: 14px; }
+.product-seller strong { color: var(--text, inherit); }
+/* === /Kategoriya va do'kon nomi (WP-8/9) === */

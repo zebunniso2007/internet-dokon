@@ -30,7 +30,8 @@ function publicUser(u) {
         email: u.email,
         role: u.role,
         seller_status: u.seller_status || 'none',
-        must_change_password: Number(u.must_change_password) === 1
+        must_change_password: Number(u.must_change_password) === 1,
+        shop_name: u.shop_name || null
     };
 }
 
@@ -87,7 +88,7 @@ async function login(req, res, next) {
         }
         // temp_expired: muddati o'tgan vaqtinchalik parol (yoki muddat yozilmagan). DB vaqti bilan
         const rows = await execute(
-            `SELECT id, full_name, email, password_hash, role, seller_status, must_change_password,
+            `SELECT id, full_name, email, password_hash, role, seller_status, must_change_password, shop_name,
                     (must_change_password = 1 AND (temp_password_expires_at IS NULL OR temp_password_expires_at < NOW())) AS temp_expired
              FROM users WHERE email = ?`,
             [email]
@@ -113,7 +114,7 @@ async function me(req, res, next) {
     try {
         // password_hash faqat token izi (pv) uchun o'qiladi, javobga chiqmaydi
         const rows = await execute(
-            'SELECT id, full_name, email, password_hash, role, seller_status, must_change_password FROM users WHERE id = ?',
+            'SELECT id, full_name, email, password_hash, role, seller_status, must_change_password, shop_name FROM users WHERE id = ?',
             [req.user.id]
         );
         if (rows.length === 0) {
@@ -133,25 +134,66 @@ async function me(req, res, next) {
     }
 }
 
-// PUT /api/auth/profile - ismni o'zgartirish
+const SHOP_NAME_MIN = 3;
+const SHOP_NAME_MAX = 60;
+
+// shop_name tekshiruvi: { value: string|null } yoki { error }. Bo'sh/null -> NULL (tozalash)
+function parseShopName(raw) {
+    if (raw === null) return { value: null };
+    if (typeof raw !== 'string') return { error: 'Do\'kon nomi matn bo\'lishi kerak' };
+    const v = raw.trim();
+    if (v === '') return { value: null };
+    if (/[\u0000-\u001f\u007f]/.test(v)) return { error: 'Do\'kon nomida boshqaruv belgilari bo\'lmasligi kerak' };
+    if (v.length < SHOP_NAME_MIN || v.length > SHOP_NAME_MAX) {
+        return { error: `Do'kon nomi ${SHOP_NAME_MIN}-${SHOP_NAME_MAX} belgi bo'lishi kerak` };
+    }
+    return { value: v };
+}
+
+// PUT /api/auth/profile - ism va (tasdiqlangan sotuvchi/admin uchun) do'kon nomini o'zgartirish
 async function updateProfile(req, res, next) {
     try {
-        const fullName = typeof req.body.full_name === 'string' ? req.body.full_name.trim() : '';
-        if (!fullName) {
-            return res.status(400).json({ message: 'Ism bo\'sh bo\'lmasligi kerak' });
+        const body = req.body || {};
+        const hasShop = body.shop_name !== undefined;
+        const hasName = body.full_name !== undefined || !hasShop; // faqat do'kon nomi yuborilsa ism talab qilinmaydi
+
+        const sets = [];
+        const params = [];
+        if (hasName) {
+            const fullName = typeof body.full_name === 'string' ? body.full_name.trim() : '';
+            if (!fullName) {
+                return res.status(400).json({ message: 'Ism bo\'sh bo\'lmasligi kerak' });
+            }
+            if (fullName.length > 100) {
+                return res.status(400).json({ message: 'Ism 100 belgidan oshmasligi kerak' });
+            }
+            sets.push('full_name = ?');
+            params.push(fullName);
         }
-        if (fullName.length > 100) {
-            return res.status(400).json({ message: 'Ism 100 belgidan oshmasligi kerak' });
+        if (hasShop) {
+            // Huquq bazadagi HOZIRGI holat bo'yicha: tasdiqlangan sotuvchi yoki admin
+            const cur = await execute('SELECT role, seller_status FROM users WHERE id = ?', [req.user.id]);
+            const u = cur[0];
+            if (!u) return res.status(404).json({ message: 'Foydalanuvchi topilmadi' });
+            const allowed = u.role === 'admin' || (u.role === 'seller' && u.seller_status === 'approved');
+            if (!allowed) {
+                return res.status(403).json({ message: 'Do\'kon nomini faqat tasdiqlangan sotuvchi o\'zgartira oladi' });
+            }
+            const { error, value } = parseShopName(body.shop_name);
+            if (error) return res.status(400).json({ message: error });
+            sets.push('shop_name = ?');
+            params.push(value);
         }
-        await execute('UPDATE users SET full_name = ? WHERE id = ?', [fullName, req.user.id]);
+        params.push(req.user.id);
+        await execute(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, params);
         const rows = await execute(
-            'SELECT id, full_name, email, role, seller_status FROM users WHERE id = ?',
+            'SELECT id, full_name, email, role, seller_status, shop_name FROM users WHERE id = ?',
             [req.user.id]
         );
         if (rows.length === 0) {
             return res.status(404).json({ message: 'Foydalanuvchi topilmadi' });
         }
-        res.json({ message: 'Ism yangilandi', user: publicUser(rows[0]) });
+        res.json({ message: hasName ? 'Ism yangilandi' : 'Do\'kon nomi yangilandi', user: publicUser(rows[0]) });
     } catch (err) {
         next(err);
     }

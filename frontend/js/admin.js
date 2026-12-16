@@ -15,6 +15,7 @@ document.getElementById('category-form').addEventListener('submit', async (e) =>
         msg.style.color = 'green';
         msg.textContent = "Kategoriya qo'shildi ✓";
         e.target.reset();
+        loadCategories();
     } catch (err) {
         msg.style.color = 'red';
         msg.textContent = err.message;
@@ -74,7 +75,7 @@ async function loadAllOrders() {
             </table>
         `;
     } catch (e) {
-        box.innerHTML = `<p>Xatolik: ${e.message}</p>`;
+        box.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
     }
 }
 
@@ -115,7 +116,7 @@ async function loadSellerRequests() {
             </table>
         `;
     } catch (e) {
-        box.innerHTML = `<p>Xatolik: ${e.message}</p>`;
+        box.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
     }
 }
 
@@ -226,8 +227,94 @@ async function deleteAdminProduct(id) {
     }
 }
 
+// ---- Kategoriyalar: ro'yxat, tahrirlash, o'chirish (WP-8) ----
+async function loadCategories() {
+    const box = document.getElementById('categories-box');
+    try {
+        const list = await apiFetch('/categories');
+        if (list.length === 0) {
+            box.innerHTML = "<p>Kategoriyalar yo'q.</p>";
+            return;
+        }
+        box.innerHTML = `
+            <div class="table-scroll"><table>
+                <tr><th>Nomi</th><th></th></tr>
+                ${list.map(c => `
+                    <tr data-cat-id="${Number(c.id)}">
+                        <td class="cat-name">${escapeHtml(c.name)}</td>
+                        <td class="row-actions">
+                            <button type="button" class="btn-edit" onclick="startEditCategory(${Number(c.id)})">Tahrirlash</button>
+                            <button type="button" class="btn-danger" onclick="deleteCategory(${Number(c.id)})">O'chirish</button>
+                        </td>
+                    </tr>
+                `).join('')}
+            </table></div>
+        `;
+    } catch (e) {
+        box.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
+    }
+}
+
+function startEditCategory(id) {
+    const row = document.querySelector(`#categories-box tr[data-cat-id="${id}"]`);
+    if (!row) return;
+    const cell = row.querySelector('.cat-name');
+    const current = cell.textContent;
+    cell.textContent = '';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = 100;
+    input.value = current;
+    input.className = 'cat-edit-input';
+    input.setAttribute('aria-label', 'Kategoriya nomi');
+    cell.appendChild(input);
+    const actions = row.querySelector('.row-actions');
+    actions.innerHTML = '';
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.textContent = 'Saqlash';
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.className = 'btn-cancel';
+    cancel.textContent = 'Bekor qilish';
+    actions.append(save, cancel);
+    save.addEventListener('click', () => saveCategory(id, input.value));
+    cancel.addEventListener('click', loadCategories);
+    input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') saveCategory(id, input.value);
+        if (e.key === 'Escape') loadCategories();
+    });
+    input.focus();
+    input.select();
+}
+
+async function saveCategory(id, name) {
+    name = name.trim();
+    if (!name) { UI.toast("Nom bo'sh bo'lmasligi kerak", { type: 'error' }); return; }
+    try {
+        await apiFetch(`/categories/${id}`, { method: 'PUT', body: { name } });
+        UI.toast('Kategoriya yangilandi', { type: 'success' });
+        loadCategories();
+    } catch (e) {
+        UI.toast(e.message, { type: 'error' });
+    }
+}
+
+async function deleteCategory(id) {
+    if (!(await UI.confirm("Kategoriyani o'chirasizmi?", { danger: true }))) return;
+    try {
+        await apiFetch(`/categories/${id}`, { method: 'DELETE' });
+        UI.toast("Kategoriya o'chirildi", { type: 'success' });
+        loadCategories();
+    } catch (e) {
+        // 409: kategoriyada mahsulotlar bor
+        UI.toast(e.message, { type: 'error' });
+    }
+}
+
 // ---- Tablar (T3) ----
 const tabLoaders = {
+    categories: loadCategories,
     requests: loadSellerRequests,
     sellers: loadSellers,
     products: loadAdminProducts,

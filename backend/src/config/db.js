@@ -65,4 +65,17 @@ async function withTransaction(fn) {
     }
 }
 
-module.exports = { initDB, execute, withTransaction };
+// Salomatlik tekshiruvi uchun: ulanish bor-yo'qligini sinaydi (xato bo'lsa throw qiladi)
+async function pingDB(timeoutMs = 2000) {
+    await pool.query({ sql: 'SELECT 1', timeout: timeoutMs });
+}
+
+// Pool'ni to'xtatadi (graceful shutdown). Qayta chaqirilsa zarar yo'q.
+async function closeDB() {
+    if (!pool) return;
+    const p = pool;
+    pool = undefined;
+    await p.end();
+}
+
+module.exports = { initDB, execute, withTransaction, pingDB, closeDB };
