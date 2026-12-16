@@ -37,3 +37,12 @@ Sana: 2026-12-16. VPS agenti uchun prompt: AGENT_VPS_PROMPT.md. Hammasi `integra
 ## Brend va matnlar (2026-12-16)
 - Ko'rinadigan nom "Sakuramori" -> "Sakura" (domen `sakuramori.uz`, fayl nomlari, baza o'zgarmadi). Logo va og-image dan "mori" olib tashlandi.
 - Barcha `[TO'LDIRING]` joylar to'ldirildi: aloqa (telefon, email), yetkazib berish/qaytarish (7 kun, 3 ish kuni, naqd to'lov), maxfiylik. Raqamlar (7 kun, 1-3 kun) egasi tomonidan o'zgartirilishi mumkin: `frontend/delivery.html`.
+
+## 2026-12-17
+- Aloqa ma'lumotlari soxta namunaga almashtirildi (`+998 90 000 00 00`, `info@sakura.example`, "namuna" belgisi bilan); contact.html da o'quv loyihasi izohi.
+- "Biz haqimizda" to'ldirildi (Sakura nima, xaridor/sotuvchi qanday ishlaydi, qadriyatlar, rejalar, o'quv loyihasi izohi).
+- `API.md` qo'shildi: barcha endpointlar, autentifikatsiya, limitlar, curl namunalari.
+- Parol so'rovlari: foydalanuvchi `forgot-request` yuboradi, admin ro'yxatni ko'rib vaqtinchalik parol beradi (backend agenti qo'shmoqda).
+- Yordam paneli (admin uchun parol so'rovlari va foydalanuvchi qidiruvi) frontend agenti tomonidan qilinmoqda.
+- To'lov usuli bo'limi: karta yo'q, faqat naqd; "tez orada onlayn to'lov (Click/Payme)" yozuvi (delivery, terms, about).
+- Karta formasi ATAYLAB qilinmadi: o'quv loyiha bo'lsa ham haqiqiy to'lovga o'xshab, foydalanuvchini karta ma'lumotini kiritishga undamasligi uchun.
