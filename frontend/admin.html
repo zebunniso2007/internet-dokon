@@ -50,6 +50,7 @@
 
     <div class="admin-tabs" role="tablist" aria-label="Admin bo'limlari">
         <button type="button" role="tab" class="admin-tab active" id="tab-requests" data-tab="requests" aria-selected="true" aria-controls="panel-requests">Arizalar</button>
+        <button type="button" role="tab" class="admin-tab" id="tab-resets" data-tab="resets" aria-selected="false" aria-controls="panel-resets" tabindex="-1">Parol so'rovlari</button>
         <button type="button" role="tab" class="admin-tab" id="tab-sellers" data-tab="sellers" aria-selected="false" aria-controls="panel-sellers" tabindex="-1">Sotuvchilar</button>
         <button type="button" role="tab" class="admin-tab" id="tab-categories" data-tab="categories" aria-selected="false" aria-controls="panel-categories" tabindex="-1">Kategoriyalar</button>
         <button type="button" role="tab" class="admin-tab" id="tab-products" data-tab="products" aria-selected="false" aria-controls="panel-products" tabindex="-1">Mahsulotlar</button>
@@ -59,6 +60,11 @@
     <section class="admin-panel" id="panel-requests" role="tabpanel" aria-labelledby="tab-requests">
         <h2>Sotuvchi arizalari</h2>
         <div id="seller-requests-box"><p>Yuklanmoqda...</p></div>
+    </section>
+
+    <section class="admin-panel" id="panel-resets" role="tabpanel" aria-labelledby="tab-resets" hidden>
+        <h2>Parol so'rovlari</h2>
+        <div id="reset-requests-box"><p>Yuklanmoqda...</p></div>
     </section>
 
     <section class="admin-panel" id="panel-sellers" role="tabpanel" aria-labelledby="tab-sellers" hidden>
@@ -166,5 +172,6 @@
 <script src="js/api.js?v=10"></script>
 <script src="js/admin.js?v=8"></script>
 <script src="js/brand.js?v=10" defer></script>
+<script src="js/help.js" defer></script>
 </body>
 </html>

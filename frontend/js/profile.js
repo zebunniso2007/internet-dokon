@@ -25,8 +25,8 @@ function renderProfile(user, ordersCount) {
             <div class="profile-row"><span>Email</span><strong>${escapeHtml(user.email)}</strong></div>
             <div class="profile-row"><span>Rol</span>
                 <span class="role-badge role-${escapeHtml(user.role)}">${escapeHtml(roleLabels[user.role] || user.role)}</span></div>
-            <div class="profile-row"><span>Sotuvchi holati</span>
-                <strong>${escapeHtml(sellerLabels[status] || status)}</strong></div>
+            ${user.role === 'customer' ? `<div class="profile-row"><span>Sotuvchi holati</span>
+                <strong>${escapeHtml(sellerLabels[status] || status)}</strong></div>` : ''}
             <div class="profile-row"><span>Buyurtmalar soni</span>
                 <strong class="mono">${Number(ordersCount) || 0}</strong></div>
             <a href="orders.html" class="btn profile-orders-link">Buyurtmalarim</a>
@@ -101,7 +101,7 @@ passForm.addEventListener('submit', async (e) => {
     const msg = document.getElementById('pass-msg');
     const old_password = document.getElementById('old-password').value;
     const new_password = document.getElementById('new-password').value;
-    if (new_password.length < 6) { showMsg(msg, "Yangi parol kamida 6 belgidan iborat bo'lsin", false); return; }
+    if ([...new_password].length < 8) { showMsg(msg, "Yangi parol kamida 8 belgidan iborat bo'lsin", false); return; }
     try {
         const data = await apiFetch('/auth/password', { method: 'PUT', body: { old_password, new_password } });
         if (!data) return;

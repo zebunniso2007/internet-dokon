@@ -1,5 +1,5 @@
 // Yangi parol o'rnatish sahifasi (vaqtinchalik parol bilan kirganlar uchun)
-const MIN_PASSWORD = 6;
+const MIN_PASSWORD = 8;
 const MAX_PASSWORD_BYTES = 72; // bcrypt 72 baytdan keyingisini e'tiborsiz qoldiradi
 
 // Tokensiz kirib bo'lmaydi: avval login

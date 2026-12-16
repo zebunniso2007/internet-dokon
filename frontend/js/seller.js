@@ -134,14 +134,6 @@ async function deleteProduct(id) {
 }
 
 // ===== T2: sotuvchi mahsulotlari bo'yicha buyurtmalar =====
-const orderStatusLabels = {
-    pending: 'Kutilmoqda',
-    paid: "To'langan",
-    shipped: 'Yuborilgan',
-    completed: 'Yakunlangan',
-    cancelled: 'Bekor qilingan'
-};
-
 async function loadSellerOrders() {
     const box = document.getElementById('seller-orders-box');
     try {
@@ -163,7 +155,7 @@ async function loadSellerOrders() {
                         <td>${escapeHtml(r.address || '—')}</td>
                         <td>${r.quantity}</td>
                         <td>${Number(r.price).toLocaleString()} so'm</td>
-                        <td>${escapeHtml(orderStatusLabels[r.status] || r.status)}</td>
+                        <td>${escapeHtml(orderStatusLabel(r.status))}</td>
                     </tr>
                 `).join('')}
             </table></div>

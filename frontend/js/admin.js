@@ -51,6 +51,14 @@ document.getElementById('product-form').addEventListener('submit', async (e) => 
 
 const statusOptions = ['pending', 'paid', 'shipped', 'completed', 'cancelled'];
 
+// Buyurtma mahsulotlari: "Nomi × soni". items yo'q yoki bo'sh bo'lsa xatosiz o'tkaziladi
+function orderItemsHtml(items) {
+    if (!Array.isArray(items) || items.length === 0) return '<small>—</small>';
+    return '<ul class="order-items-list">' + items.map(i =>
+        `<li>${escapeHtml((i && i.name) || 'Mahsulot')} × ${Number(i && i.quantity) || 0}</li>`
+    ).join('') + '</ul>';
+}
+
 async function loadAllOrders() {
     const box = document.getElementById('orders-admin-box');
     try {
@@ -61,17 +69,18 @@ async function loadAllOrders() {
         }
         box.innerHTML = `
             <div class="table-scroll"><table>
-                <tr><th>№</th><th>Mijoz</th><th>Telefon</th><th>Manzil</th><th>Summa</th><th>Holati</th></tr>
+                <tr><th>№</th><th>Mijoz</th><th>Telefon</th><th>Manzil</th><th>Mahsulotlar</th><th>Summa</th><th>Holati</th></tr>
                 ${orders.map(o => `
                     <tr>
                         <td>${o.id}</td>
                         <td>${escapeHtml(o.full_name)}<br><small>${escapeHtml(o.email)}</small></td>
                         <td>${escapeHtml(o.phone || '—')}</td>
                         <td>${escapeHtml(o.address || '—')}</td>
+                        <td>${orderItemsHtml(o.items)}</td>
                         <td>${Number(o.total_price).toLocaleString()} so'm</td>
                         <td>
-                            <select onchange="changeStatus(${o.id}, this.value)">
-                                ${statusOptions.map(s => `<option value="${s}" ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}
+                            <select aria-label="Buyurtma holati" onchange="changeStatus(${o.id}, this.value)">
+                                ${statusOptions.map(s => `<option value="${s}" ${s === o.status ? 'selected' : ''}>${escapeHtml(orderStatusLabel(s))}</option>`).join('')}
                             </select>
                         </td>
                     </tr>
@@ -249,6 +258,54 @@ document.addEventListener('click', (e) => {
     if (btn) issueTempPassword(Number(btn.dataset.id), btn);
 });
 
+// ---- Parol so'rovlari ----
+async function loadResetRequests() {
+    const box = document.getElementById('reset-requests-box');
+    try {
+        const list = await apiFetch('/auth/reset-requests');
+        if (!Array.isArray(list) || list.length === 0) {
+            box.innerHTML = "<p>Yangi parol so'rovlari yo'q.</p>";
+            return;
+        }
+        box.innerHTML = `
+            <div class="table-scroll"><table>
+                <tr><th>Email</th><th>Ism</th><th>Sana</th><th></th></tr>
+                ${list.map(r => `
+                    <tr>
+                        <td>${escapeHtml(r.email)}</td>
+                        <td>${escapeHtml(r.full_name || '—')}</td>
+                        <td>${escapeHtml(r.created_at ? new Date(r.created_at).toLocaleString() : '—')}</td>
+                        <td class="row-actions">
+                            ${r.user_id
+                                ? `<button type="button" class="btn-temp-pass" data-id="${Number(r.user_id)}">Vaqtinchalik parol</button>`
+                                : '<small>Foydalanuvchi topilmadi</small>'}
+                            <button type="button" class="btn-reset-done" data-id="${Number(r.id)}">Yopish</button>
+                        </td>
+                    </tr>
+                `).join('')}
+            </table></div>
+        `;
+    } catch (e) {
+        box.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
+    }
+}
+
+async function closeResetRequest(id, btn) {
+    if (btn) btn.disabled = true;
+    try {
+        await apiFetch(`/auth/reset-requests/${id}/done`, { method: 'PUT' });
+        loadResetRequests();
+    } catch (e) {
+        if (btn) btn.disabled = false;
+        await UI.alert(e.message);
+    }
+}
+
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-reset-done');
+    if (btn) closeResetRequest(Number(btn.dataset.id), btn);
+});
+
 // ---- Mahsulotlar (T3) ----
 async function loadAdminProducts() {
     const box = document.getElementById('products-admin-box');
@@ -380,6 +437,7 @@ async function deleteCategory(id) {
 const tabLoaders = {
     categories: loadCategories,
     requests: loadSellerRequests,
+    resets: loadResetRequests,
     sellers: loadSellers,
     products: loadAdminProducts,
     orders: loadAllOrders
