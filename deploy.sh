@@ -26,7 +26,9 @@ BACKUP_SCRIPT="$ROOT/scripts/backup-db.sh"
 NGINX_TEMPLATE="$ROOT/deploy/nginx/sakuramori.uz.conf"
 # nginx root: standart repo/frontend. Tavsiya: FRONTEND_DIR=/var/www/sakuramori (scripts/publish-frontend.sh nashr qiladi,
 # shunda nginx foydalanuvchining uy papkasiga kirishi shart emas).
-FRONTEND_DIR="${FRONTEND_DIR:-$ROOT/frontend}"
+if [ -z "${FRONTEND_DIR:-}" ]; then
+    if [ -d /var/www/sakuramori ]; then FRONTEND_DIR=/var/www/sakuramori; else FRONTEND_DIR="$ROOT/frontend"; fi
+fi
 CRON_MARK="# internet-dokon-backup"
 REQUIRED_NODE_MAJOR=22
 
@@ -35,6 +37,8 @@ LOCAL_TEST=0
 NGINX_AUTO=0
 ROLLBACK=0
 RESTORE_DB=0
+NO_PULL=0
+NO_FRONTEND=0
 STATE_FILE="$BACKUP_DIR/.deploy-state"
 
 usage() {
@@ -43,8 +47,11 @@ deploy.sh: internet-dokon ni serverda o'rnatish, yangilash va orqaga qaytarish.
 
 Ishlatish: ./deploy.sh [parametrlar]
 
-  (parametrsiz)     Yangilash: DB zaxirasi -> paketlar -> migratsiyalar -> qayta ishga tushirish -> tekshiruv.
+  (parametrsiz)     To'liq yangilash, har qadam oldingisi muvaffaqiyatli bo'lsagina bajariladi:
+                    git pull -> DB zaxirasi -> paketlar -> migratsiyalar -> qayta ishga tushirish -> tekshiruv -> frontend nashri.
                     Zaxira migratsiyadan OLDIN olinadi; olinmasa deploy to'xtaydi.
+  --no-pull         git pull qilmaydi (kod allaqachon yangilangan).
+  --no-frontend     Frontend nashrini (publish-frontend.sh) o'tkazib yuboradi.
   --yes             Savolsiz (birinchi deployda kerakli muhit o'zgaruvchilari berilishi shart).
   --nginx           nginx blokini /etc/nginx ga ulaydi (mavjud farqli faylni bosib yozmaydi).
   --local-test      Lokal sinov (systemd --user, root kerak emas, crontab/unit oxirida qaytariladi).
@@ -69,12 +76,25 @@ for arg in "$@"; do
         --local-test) LOCAL_TEST=1 ;;
         --nginx) NGINX_AUTO=1 ;;
         --rollback) ROLLBACK=1 ;;
+        --no-pull) NO_PULL=1 ;;
+        --no-frontend) NO_FRONTEND=1 ;;
         --restore-db) RESTORE_DB=1 ;;
         -h|--help) usage; exit 0 ;;
         *) printf 'Noma'\''lum parametr: %s\n\n' "$arg" >&2; usage >&2; exit 1 ;;
     esac
 done
 [ "$RESTORE_DB" = 0 ] || [ "$ROLLBACK" = 1 ] || { echo "XATO: --restore-db faqat --rollback bilan ishlatiladi." >&2; exit 1; }
+
+# --- 0. git pull (faqat fast-forward). Skript o'zi o'zgarishi mumkin, shuning uchun yangilangach o'zini qayta ishga tushiradi ---
+if [ "$ROLLBACK" = 0 ] && [ "$NO_PULL" = 0 ] && [ -z "${DEPLOY_PULLED:-}" ] && [ -d "$ROOT/.git" ]; then
+    printf '==> git pull (--ff-only)\n'
+    if ! git -C "$ROOT" pull --ff-only; then
+        echo "XATO: git pull muvaffaqiyatsiz (lokal o'zgarishlar yoki shoxlar ajralgan). Deploy to'xtatildi, hech narsa o'zgarmadi." >&2
+        exit 1
+    fi
+    export DEPLOY_PULLED=1
+    exec bash "$ROOT/deploy.sh" "$@"
+fi
 
 say()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m  %s\n' "$*" >&2; }
@@ -499,6 +519,14 @@ if [ "$ok" = 1 ]; then
     printf 'DEPLOYED_COMMIT=%s\nPREV_COMMIT=%s\nPRE_BACKUP=%s\nTIME=%s\n' \
         "$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)" "${PREV_DEPLOYED:-}" "${PRE_BACKUP:-}" "$(date '+%F %T')" > "$STATE_FILE"
     chmod 600 "$STATE_FILE"
+    # Frontend: nginx repo/frontend dan emas, alohida papkadan (FRONTEND_DIR) xizmat qilsa, shu yerga nashr qilinadi
+    if [ "$NO_FRONTEND" = 0 ] && [ "$FRONTEND_DIR" != "$ROOT/frontend" ]; then
+        say "Frontend nashr qilinmoqda: $FRONTEND_DIR"
+        PUB_SUDO=""; [ -w "$FRONTEND_DIR" ] || PUB_SUDO="$SUDO"
+        $PUB_SUDO env TARGET="$FRONTEND_DIR" "$ROOT/scripts/publish-frontend.sh" || die "Frontend nashri muvaffaqiyatsiz (backend yangilangan). Qayta urinish: TARGET=$FRONTEND_DIR ./scripts/publish-frontend.sh"
+    elif [ "$FRONTEND_DIR" = "$ROOT/frontend" ]; then
+        say "Frontend: nginx repo/frontend dan xizmat qiladi, alohida nashr kerak emas"
+    fi
 else
     sctl status "$APP_NAME" --no-pager -n 20 || true
     die "Backend javob bermadi. Loglar: journalctl $([ "$LOCAL_TEST" = 1 ] && echo --user) -u $APP_NAME -n 50"
