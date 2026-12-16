@@ -8,30 +8,52 @@ function cardHtml(p) {
     // Ombor 0 bo'lsa kartada "Tugagan" belgisi
     const soldOut = (Number(p.stock_qty) || 0) <= 0;
     return `
-        <div class="card${soldOut ? ' is-sold-out' : ''}">
+        <div class="card reveal${soldOut ? ' is-sold-out' : ''}">
             <div class="card-img-wrapper">
-                <img src="${escapeHtml(imgSrc(p.image_url) || placeholderImg(220))}" alt="${escapeHtml(p.name)}" loading="lazy">
+                <img src="${escapeHtml(imgSrc(p.image_url) || placeholderImg(220))}" alt="${escapeHtml(p.name)}" width="400" height="400" loading="lazy" decoding="async">
                 ${soldOut ? '<span class="sold-out sold-out-badge">Tugagan</span>' : ''}
             </div>
             <div class="card-content">
                 <h3 class="card-title">${escapeHtml(p.name)}</h3>
                 <div class="card-price">${Number(p.price).toLocaleString()} so'm</div>
-                <a class="btn" href="product.html?id=${p.id}" style="display: block; margin-top: 10px;">Ko'rish</a>
+                <a class="btn card-btn" href="product.html?id=${p.id}" aria-label="${escapeHtml(p.name)}: ko'rish">Ko'rish</a>
             </div>
         </div>
     `;
+}
+
+// Yuklanish paytida ko'rsatiladigan skelet kartalar (shimmer faqat transform bilan)
+function skeletonHtml(n = 6) {
+    const one = `
+        <div class="card skeleton-card" aria-hidden="true">
+            <div class="sk sk-img"></div>
+            <div class="sk sk-line"></div>
+            <div class="sk sk-line short"></div>
+            <div class="sk sk-btn"></div>
+        </div>`;
+    return one.repeat(n);
+}
+
+// Kategoriya chiplari klaviatura bilan ham ishlashi uchun
+function makeChipAccessible(el) {
+    el.setAttribute('role', 'button');
+    el.setAttribute('tabindex', '0');
+    el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
+    });
 }
 
 // Ro'yxatni noldan chizadi (append=false) yoki oxiriga qo'shadi (append=true)
 function renderGrid(products, append = false) {
     const grid = document.getElementById('product-grid');
     if (!append && products.length === 0) {
-        grid.innerHTML = '<p>Mahsulot topilmadi.</p>';
+        grid.innerHTML = '<p class="state-msg">Mahsulot topilmadi.</p>';
         return;
     }
     const html = products.map(cardHtml).join('');
     if (append) grid.insertAdjacentHTML('beforeend', html);
     else grid.innerHTML = html;
+    if (window.Brand && window.Brand.reveal) window.Brand.reveal(grid);
 }
 
 async function loadCategories() {
@@ -63,6 +85,7 @@ async function loadCategories() {
                 </div>
                 <span class="category-name">${escapeHtml(c.name)}</span>
             `;
+            makeChipAccessible(circle);
             container.appendChild(circle);
         });
     } catch (e) { console.error(e); }
@@ -99,7 +122,8 @@ async function loadProducts(append = false) {
         moreBtn.textContent = 'Yuklanmoqda...';
     } else {
         moreBtn.hidden = true;
-        grid.innerHTML = '<p>Yuklanmoqda...</p>';
+        grid.setAttribute('aria-busy', 'true');
+        grid.innerHTML = skeletonHtml(PAGE_LIMIT / 2);
     }
     try {
         const data = await apiFetch(buildProductsUrl(page));
@@ -113,10 +137,11 @@ async function loadProducts(append = false) {
             // Sahifani pastga aylantirganda chiqadi: modal emas, bloklamaydigan toast
             UI.toast('Xatolik: ' + e.message, { type: 'error' });
         } else {
-            grid.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
+            grid.innerHTML = `<p class="state-msg error">Xatolik: ${escapeHtml(e.message)}</p>`;
         }
     } finally {
         if (seq === loadSeq) {
+            grid.removeAttribute('aria-busy');
             moreBtn.disabled = false;
             moreBtn.textContent = 'Yana yuklash';
         }
@@ -132,6 +157,7 @@ document.getElementById('search-input').addEventListener('input', () => {
 document.getElementById('sort-select').addEventListener('change', () => loadProducts(false));
 document.getElementById('load-more').addEventListener('click', () => loadProducts(true));
 
+document.querySelectorAll('.category-circle').forEach(makeChipAccessible);
 loadCategories();
 loadProducts();
 
