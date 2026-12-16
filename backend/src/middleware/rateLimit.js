@@ -70,6 +70,22 @@ const tempPasswordLimit = createRateLimit({
     message: "Juda ko'p vaqtinchalik parol berish urinishi. Keyinroq qayta urinib ko'ring"
 });
 
+// Parol tiklash so'rovi (ommaviy): IP bo'yicha soatiga 5 ta
+const forgotIpLimit = createRateLimit({
+    name: 'forgot-ip', envPrefix: 'FORGOT_IP_RATE', max: 5, windowMs: 60 * 60 * 1000,
+    keyFn: (req) => req.ip,
+    message: "Juda ko'p so'rov yuborildi. Keyinroq qayta urinib ko'ring"
+});
+// Bir email uchun soatiga 3 ta (kalit uzunligi cheklangan, xotira to'lmasin)
+const forgotEmailLimit = createRateLimit({
+    name: 'forgot-email', envPrefix: 'FORGOT_EMAIL_RATE', max: 3, windowMs: 60 * 60 * 1000,
+    keyFn: (req) => {
+        const e = req.body && req.body.email;
+        return `e${typeof e === 'string' ? e.toLowerCase().slice(0, 190) : ''}`;
+    },
+    message: "Juda ko'p so'rov yuborildi. Keyinroq qayta urinib ko'ring"
+});
+
 // Rasm yuklash: foydalanuvchi bo'yicha soatiga 60 ta (requireAuth dan KEYIN)
 const uploadLimit = createRateLimit({
     name: 'upload', envPrefix: 'UPLOAD_RATE', max: 60, windowMs: 60 * 60 * 1000,
@@ -77,4 +93,4 @@ const uploadLimit = createRateLimit({
     message: "Juda ko'p rasm yuklash urinishi. Keyinroq qayta urinib ko'ring"
 });
 
-module.exports = { createRateLimit, resetAllRateLimits, registerLimit, passwordLimit, tempPasswordLimit, uploadLimit };
+module.exports = { createRateLimit, resetAllRateLimits, registerLimit, passwordLimit, tempPasswordLimit, uploadLimit, forgotIpLimit, forgotEmailLimit };
