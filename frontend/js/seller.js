@@ -120,14 +120,14 @@ document.getElementById('my-products-box').addEventListener('click', (e) => {
 });
 
 async function deleteProduct(id) {
-    if (!confirm("Haqiqatan ham shu mahsulotni o'chirmoqchimisiz?")) return;
+    if (!(await UI.confirm("Haqiqatan ham shu mahsulotni o'chirmoqchimisiz?", { title: "Mahsulotni o'chirish", danger: true }))) return;
     try {
         await apiFetch(`/products/${id}`, { method: 'DELETE' });
         if (editingId === id) setEditMode(null);
         loadMyProducts();
     } catch (e) {
         // Masalan 409: "Bu mahsulot buyurtmalarda mavjud, o'chirib bo'lmaydi..."
-        alert(e.message);
+        await UI.alert(e.message);
     }
 }
 
