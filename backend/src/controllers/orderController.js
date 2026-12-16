@@ -7,6 +7,47 @@ function httpError(status, message) {
 
 const ALLOWED_STATUSES = ['pending', 'paid', 'shipped', 'completed', 'cancelled'];
 
+const PHONE_ERROR = 'Telefon raqami noto\'g\'ri. Masalan: +998901234567';
+
+// Telefon: bo'shliq, tire va qavslar olib tashlanadi, so'ng +998XXXXXXXXX ko'rinishiga keltiriladi.
+// Qabul qilinadi: +998XXXXXXXXX, 998XXXXXXXXX yoki 9 ta raqam. Boshqasi null qaytaradi.
+function normalizePhone(raw) {
+    if (typeof raw !== 'string') return null;
+    const s = raw.replace(/[\s\-()]/g, '');
+    if (/^\+998\d{9}$/.test(s)) return s;
+    if (/^998\d{9}$/.test(s)) return '+' + s;
+    if (/^\d{9}$/.test(s)) return '+998' + s;
+    return null;
+}
+
+// Yetkazib berish ma'lumotini tekshiradi. Tranzaksiyadan OLDIN chaqiriladi:
+// xato bo'lsa ombor o'zgarmaydi, buyurtma yozilmaydi, savat tozalanmaydi.
+function parseContact(body) {
+    const b = body || {};
+    const phone = normalizePhone(b.phone);
+    if (!phone) {
+        throw httpError(400, PHONE_ERROR);
+    }
+    // Uzunlik belgilarda o'lchanadi (MySQL VARCHAR ham belgi hisoblaydi)
+    const address = typeof b.address === 'string' ? b.address.trim() : '';
+    const addressLen = [...address].length;
+    if (addressLen < 5 || addressLen > 300) {
+        throw httpError(400, 'Manzil 5 dan 300 belgigacha bo\'lishi kerak');
+    }
+    let comment = null;
+    if (b.comment !== undefined && b.comment !== null) {
+        if (typeof b.comment !== 'string') {
+            throw httpError(400, 'Izoh matn bo\'lishi kerak');
+        }
+        const trimmed = b.comment.trim();
+        if ([...trimmed].length > 500) {
+            throw httpError(400, 'Izoh 500 belgidan oshmasligi kerak');
+        }
+        comment = trimmed === '' ? null : trimmed;
+    }
+    return { phone, address, comment };
+}
+
 // Buyurtma qatorlari bo'yicha omborni qaytaradi (faqat tranzaksiya ichida chaqiriladi)
 async function restoreStock(conn, orderId) {
     const [items] = await conn.execute(
@@ -21,12 +62,14 @@ async function restoreStock(conn, orderId) {
     }
 }
 
-// POST /api/orders
-// Hammasi bitta tranzaksiyada: savat + mahsulotlar FOR UPDATE bilan qulflanadi,
+// POST /api/orders { phone, address, comment? }
+// Avval telefon/manzil tekshiriladi (tranzaksiyadan oldin).
+// Keyin hammasi bitta tranzaksiyada: savat + mahsulotlar FOR UPDATE bilan qulflanadi,
 // ombor tekshiriladi, buyurtma yoziladi, ombor kamayadi, savat tozalanadi.
 // Narx faqat bazadan olinadi (mijoz yuborgan narx hech qachon ishlatilmaydi).
 async function createOrder(req, res, next) {
     try {
+        const contact = parseContact(req.body);
         const result = await withTransaction(async (conn) => {
             // ORDER BY p.id tartibni yaxshilaydi, lekin kafolatlamaydi: deadlock bo'lsa withTransaction qayta urinadi
             const [items] = await conn.execute(
@@ -59,8 +102,9 @@ async function createOrder(req, res, next) {
             const total = totalCents / 100;
 
             const [orderResult] = await conn.execute(
-                'INSERT INTO orders (user_id, total_price) VALUES (?, ?)',
-                [req.user.id, total]
+                `INSERT INTO orders (user_id, total_price, phone, address, \`comment\`, payment_method)
+                 VALUES (?, ?, ?, ?, ?, 'cash')`,
+                [req.user.id, total, contact.phone, contact.address, contact.comment]
             );
             const orderId = orderResult.insertId;
 
@@ -106,7 +150,8 @@ async function getMyOrders(req, res, next) {
 async function getAllOrders(req, res, next) {
     try {
         const rows = await execute(
-            `SELECT o.id, o.total_price, o.status, o.created_at, u.full_name, u.email
+            `SELECT o.id, o.total_price, o.status, o.created_at, o.phone, o.address,
+                    u.full_name, u.email
              FROM orders o JOIN users u ON u.id = o.user_id
              ORDER BY o.created_at DESC`
         );
@@ -174,20 +219,28 @@ async function cancelOrder(req, res, next) {
 
 // GET /api/orders/seller (sotuvchi yoki admin)
 // Sotuvchining O'Z mahsulotlari bo'yicha buyurtma qatorlari; admin hammasini ko'radi.
-// Mijozdan faqat full_name chiqadi (email va boshqa ma'lumotlar yo'q).
+// Mijozdan faqat full_name chiqadi (email yo'q).
+// Telefon va manzil: admin uchun hamma qatorda; sotuvchiga faqat o'z mahsuloti va
+// bekor qilinmagan buyurtma qatorida, qolganda null.
 async function getSellerOrders(req, res, next) {
     try {
         const isAdmin = req.user.role === 'admin';
         const params = [];
         let where = '';
+        let contactSql = 'o.phone, o.address';
         if (!isAdmin) {
+            const visible = "p.seller_id = ? AND o.status <> 'cancelled'";
+            contactSql = `CASE WHEN ${visible} THEN o.phone ELSE NULL END AS phone,
+                          CASE WHEN ${visible} THEN o.address ELSE NULL END AS address`;
+            // SELECT dagi ikki "?" va WHERE dagi "?" uchun id uch marta
+            params.push(req.user.id, req.user.id, req.user.id);
             where = 'WHERE p.seller_id = ?';
-            params.push(req.user.id);
         }
         const rows = await execute(
             `SELECT o.id AS order_id, o.created_at, o.status,
                     p.id AS product_id, p.name AS product_name,
-                    oi.quantity, oi.price, u.full_name AS customer_name
+                    oi.quantity, oi.price, u.full_name AS customer_name,
+                    ${contactSql}
              FROM order_items oi
              JOIN orders o ON o.id = oi.order_id
              JOIN products p ON p.id = oi.product_id
@@ -210,7 +263,7 @@ async function getOrderById(req, res, next) {
             return res.status(404).json({ message: 'Buyurtma topilmadi' });
         }
         const orders = await execute(
-            'SELECT id, user_id, total_price, status, created_at FROM orders WHERE id = ?',
+            'SELECT id, user_id, total_price, status, created_at, phone, address, `comment`, payment_method FROM orders WHERE id = ?',
             [id]
         );
         const order = orders[0];
@@ -231,4 +284,7 @@ async function getOrderById(req, res, next) {
     }
 }
 
-module.exports = { createOrder, getMyOrders, getAllOrders, updateStatus, cancelOrder, getSellerOrders, getOrderById };
+module.exports = {
+    createOrder, getMyOrders, getAllOrders, updateStatus, cancelOrder, getSellerOrders, getOrderById,
+    normalizePhone, parseContact
+};

@@ -1,7 +1,7 @@
 // T1: ombor (stock_qty) mantig'i va tranzaksiyalar
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { createContext } = require('./helpers');
+const { createContext, CONTACT } = require('./helpers');
 const { execute, withTransaction } = require('../src/config/db');
 
 const ctx = createContext();
@@ -69,7 +69,7 @@ test('POST /orders: narx mijozdan emas, bazadan olinadi', async () => {
         token: customer.token, body: { product_id: p.id, quantity: 2, price: 1 }
     });
     const o = await ctx.api('POST', '/api/orders', {
-        token: customer.token, body: { total: 1, total_price: 1, price: 1 }
+        token: customer.token, body: { ...CONTACT, total: 1, total_price: 1, price: 1 }
     });
     assert.equal(o.status, 201);
     assert.equal(Number(o.body.total), 200);
@@ -86,7 +86,7 @@ test('POST /orders: bir qator yetmasa butun buyurtma bekor, boshqa mahsulot ombo
     await ctx.api('POST', '/api/cart', { token: customer.token, body: { product_id: ok.id, quantity: 2 } });
     await ctx.api('POST', '/api/cart', { token: customer.token, body: { product_id: low.id, quantity: 4 } });
     await execute('UPDATE products SET stock_qty = 3 WHERE id = ?', [low.id]);
-    const r = await ctx.api('POST', '/api/orders', { token: customer.token });
+    const r = await ctx.api('POST', '/api/orders', { token: customer.token, body: CONTACT });
     assert.equal(r.status, 400);
     assert.ok(r.body.message.includes(low.name));
     assert.equal(await stockOf(ok.id), 5);
@@ -160,8 +160,8 @@ test('parallel buyurtmalar: stock=1, ikki mijoz bir vaqtda - aynan biri 201, omb
         assert.equal(add.status, 201);
     }
     const results = await Promise.all([
-        ctx.api('POST', '/api/orders', { token: a.token }),
-        ctx.api('POST', '/api/orders', { token: b.token })
+        ctx.api('POST', '/api/orders', { token: a.token, body: CONTACT }),
+        ctx.api('POST', '/api/orders', { token: b.token, body: CONTACT })
     ]);
     const statuses = results.map((r) => r.status).sort();
     assert.deepEqual(statuses, [201, 400]);
@@ -178,7 +178,7 @@ test('parallel buyurtmalar: stock=5, 4 mijoz 2 tadan - ko\'pi bilan 2 tasi o\'ta
         await ctx.api('POST', '/api/cart', { token: u.token, body: { product_id: p.id, quantity: 2 } });
         users.push(u);
     }
-    const results = await Promise.all(users.map((u) => ctx.api('POST', '/api/orders', { token: u.token })));
+    const results = await Promise.all(users.map((u) => ctx.api('POST', '/api/orders', { token: u.token, body: CONTACT })));
     const ok = results.filter((r) => r.status === 201).length;
     const bad = results.filter((r) => r.status === 400).length;
     assert.equal(ok, 2);

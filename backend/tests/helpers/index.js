@@ -25,6 +25,8 @@ function rnd() {
 // "wave_test_<tasodifiy>_". Shunda parallel fayllar bir-birining ma'lumotini o'chirmaydi.
 const PREFIX = `wave_test_${rnd()}_`;
 const PASSWORD = 'wave_test_Parol123';
+// Buyurtma uchun majburiy yetkazib berish ma'lumoti (POST /api/orders)
+const CONTACT = { phone: '+998901234567', address: 'Toshkent, Chilonzor 1-uy' };
 // SQL LIKE uchun: "_" belgisi maxsus, shuning uchun qochiriladi
 const LIKE = PREFIX.replace(/_/g, '\\_') + '%';
 
@@ -103,7 +105,7 @@ function createContext() {
             });
             if (a.status !== 201) throw new Error('makeOrder: savatga qo\'shilmadi: ' + a.status);
         }
-        const o = await ctx.api('POST', '/api/orders', { token: customer.token });
+        const o = await ctx.api('POST', '/api/orders', { token: customer.token, body: CONTACT });
         if (o.status !== 201) throw new Error('makeOrder: buyurtma yaratilmadi: ' + o.status);
         return o.body.order_id;
     };
@@ -155,4 +157,4 @@ function createContext() {
     return ctx;
 }
 
-module.exports = { PREFIX, PASSWORD, rnd, createContext };
+module.exports = { PREFIX, PASSWORD, CONTACT, rnd, createContext };
