@@ -110,7 +110,8 @@ async function loadProducts(append = false) {
     } catch (e) {
         if (seq !== loadSeq) return;
         if (append) {
-            alert('Xatolik: ' + e.message);
+            // Sahifani pastga aylantirganda chiqadi: modal emas, bloklamaydigan toast
+            UI.toast('Xatolik: ' + e.message, { type: 'error' });
         } else {
             grid.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
         }

@@ -83,7 +83,7 @@ async function changeStatus(orderId, status) {
         await apiFetch(`/orders/${orderId}/status`, { method: 'PUT', body: { status } });
     } catch (e) {
         // Masalan: bekor qilingan buyurtma holatini o'zgartirib bo'lmaydi
-        alert(e.message);
+        await UI.alert(e.message);
     }
     // Muvaffaqiyatda ham, xatoda ham ro'yxat serverdagi haqiqiy holat bilan yangilanadi
     await loadAllOrders();
@@ -121,13 +121,13 @@ async function loadSellerRequests() {
 
 async function decideSeller(id, action) {
     const text = action === 'approve' ? "Bu foydalanuvchini sotuvchi sifatida tasdiqlaysizmi?" : "Arizani rad etasizmi?";
-    if (!confirm(text)) return;
+    if (!(await UI.confirm(text, { danger: action === 'reject' }))) return;
     try {
         await apiFetch(`/auth/seller-requests/${id}/${action}`, { method: 'PUT' });
         loadSellerRequests();
         loadSellers();
     } catch (e) {
-        alert(e.message);
+        await UI.alert(e.message);
     }
 }
 
@@ -165,12 +165,12 @@ async function loadSellers() {
 }
 
 async function revokeSeller(id) {
-    if (!confirm("Sotuvchilikni bekor qilasizmi? Mahsulotlari saqlanadi.")) return;
+    if (!(await UI.confirm("Sotuvchilikni bekor qilasizmi? Mahsulotlari saqlanadi.", { danger: true }))) return;
     try {
         await apiFetch(`/auth/sellers/${id}/revoke`, { method: 'PUT' });
         loadSellers();
     } catch (e) {
-        alert(e.message);
+        await UI.alert(e.message);
     }
 }
 
@@ -180,7 +180,7 @@ async function reconsiderSeller(id) {
         loadSellers();
         loadSellerRequests();
     } catch (e) {
-        alert(e.message);
+        await UI.alert(e.message);
     }
 }
 
@@ -213,7 +213,7 @@ async function loadAdminProducts() {
 }
 
 async function deleteAdminProduct(id) {
-    if (!confirm("Mahsulotni o'chirasizmi?")) return;
+    if (!(await UI.confirm("Mahsulotni o'chirasizmi?", { danger: true }))) return;
     const msg = document.getElementById('products-msg');
     msg.textContent = '';
     try {

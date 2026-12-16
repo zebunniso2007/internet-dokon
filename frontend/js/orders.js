@@ -79,12 +79,12 @@ async function toggleOrderItems(row) {
 }
 
 async function cancelOrder(orderId) {
-    if (!confirm("Haqiqatan ham shu buyurtmani bekor qilmoqchimisiz?")) return;
+    if (!(await UI.confirm("Haqiqatan ham shu buyurtmani bekor qilmoqchimisiz?", { title: 'Buyurtmani bekor qilish', danger: true }))) return;
     try {
         await apiFetch(`/orders/${orderId}/cancel`, { method: 'PUT' });
         loadOrders();
     } catch (e) {
-        alert(e.message);
+        await UI.alert(e.message);
     }
 }
 
