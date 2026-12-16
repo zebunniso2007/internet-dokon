@@ -1,4 +1,4 @@
-// Sakuramori: bezak animatsiyalar (hammasi ixtiyoriy, sayt ularsiz ham to'liq ishlaydi).
+// Sakura: bezak animatsiyalar (hammasi ixtiyoriy, sayt ularsiz ham to'liq ishlaydi).
 //  1) Sakura barglari: bitta yengil <canvas>, eng ko'pi bilan 18 ta barg.
 //     Tab yashirilsa, hero ekrandan chiqsa yoki "harakatni kamaytirish" yoqilgan bo'lsa to'xtaydi.
 //  2) Skroll bilan paydo bo'lish (IntersectionObserver; qo'llab-quvvatlanmasa hammasi darhol ko'rinadi).

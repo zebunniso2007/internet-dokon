@@ -41,4 +41,4 @@ GitHub tokeni `workflow` huquqisiz bo'lgani uchun CI fayli `.github/workflows/` 
 2. Nima o'zgartirilgani (aniq buyruq va natija).
 3. Sayt tekshiruvi natijasi.
 4. Egasi hal qilishi kerak bo'lgan savollar (ro'yxat).
-5. Ochiq qolgan ishlar (`HISTORY.md` ning "Ochiq" qismidan: `[TO'LDIRING]` joylar va boshqalar).
+5. Ochiq qolgan ishlar (`HISTORY.md` ning "Ochiq" qismidan).

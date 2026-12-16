@@ -7,8 +7,8 @@ const SORTS = {
     arzon: 'price ASC, id DESC',
     qimmat: 'price DESC, id DESC'
 };
-// Sotuvchi nomi: do'kon nomi, yo'q bo'lsa 'Sakuramori' (email yoki to'liq ism HECH QACHON chiqmaydi)
-const SELLER_NAME_SQL = "COALESCE((SELECT NULLIF(u.shop_name, '') FROM users u WHERE u.id = products.seller_id), 'Sakuramori') AS seller_name";
+// Sotuvchi nomi: do'kon nomi, yo'q bo'lsa 'Sakura' (email yoki to'liq ism HECH QACHON chiqmaydi)
+const SELLER_NAME_SQL = "COALESCE((SELECT NULLIF(u.shop_name, '') FROM users u WHERE u.id = products.seller_id), 'Sakura') AS seller_name";
 const DEFAULT_LIMIT = 12;
 const MAX_LIMIT = 50;
 const MAX_PAGE = 1000; // offset ilmiy yozuvga (1e+24) aylanib ketmasligi va katta OFFSET sekinlashmasligi uchun

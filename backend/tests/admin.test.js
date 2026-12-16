@@ -93,8 +93,8 @@ test('admin/list: do\'kon nomi bilan (ism chiqmaydi), faqat admin', async () => 
     const r = await ctx.api('GET', '/api/products/admin/list', { token: admin.token });
     assert.equal(r.status, 200);
     const row = r.body.find((x) => x.id === p.id);
-    // WP-9: seller_name = do'kon nomi, yo'q bo'lsa 'Sakuramori' (to'liq ism emas)
-    assert.equal(row.seller_name, 'Sakuramori');
+    // WP-9: seller_name = do'kon nomi, yo'q bo'lsa 'Sakura' (to'liq ism emas)
+    assert.equal(row.seller_name, 'Sakura');
     assert.equal(row.seller_id, owner.id);
     assert.equal(row.stock_qty, 3);
     assert.equal(Number(row.price), 7);

@@ -5,10 +5,10 @@ const box = document.getElementById('product-detail');
 // Sahifa sarlavhasi va tavsifini yuklangan mahsulotdan qo'yadi (faqat matn sifatida, HTML emas)
 function updateSeo(p) {
     const name = String(p.name || '').trim();
-    document.title = `${name} — Sakuramori`;
+    document.title = `${name} — Sakura`;
     const raw = String(p.description || '').replace(/\s+/g, ' ').trim();
     const price = `${Number(p.price).toLocaleString()} so'm`;
-    let desc = raw ? `${raw} Narxi: ${price}.` : `${name}. Narxi: ${price}. Sakuramori onlayn do'konida.`;
+    let desc = raw ? `${raw} Narxi: ${price}.` : `${name}. Narxi: ${price}. Sakura onlayn do'konida.`;
     if (desc.length > 160) desc = desc.slice(0, 157).trimEnd() + '...';
     const setMeta = (sel, value) => { const el = document.querySelector(sel); if (el) el.setAttribute('content', value); };
     setMeta('meta[name="description"]', desc);
@@ -44,7 +44,7 @@ async function loadProduct() {
                 <img class="product-detail-img" src="${escapeHtml(imgSrc(p.image_url) || placeholderImg(400))}" alt="${escapeHtml(p.name)}" width="600" height="600" decoding="async">
                 <div class="product-detail-info">
                     <h1>${escapeHtml(p.name)}</h1>
-                    <p class="product-seller">Sotuvchi: <strong>${escapeHtml(p.seller_name || 'Sakuramori')}</strong></p>
+                    <p class="product-seller">Sotuvchi: <strong>${escapeHtml(p.seller_name || 'Sakura')}</strong></p>
                     <p class="product-desc">${escapeHtml(p.description)}</p>
                     <div class="product-price">${Number(p.price).toLocaleString()} so'm</div>
                     ${soldOut

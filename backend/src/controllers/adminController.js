@@ -135,7 +135,7 @@ async function reconsiderSeller(req, res, next) {
 async function listProductsAdmin(req, res, next) {
     try {
         const rows = await execute(
-            `SELECT p.id, p.name, p.price, p.stock_qty, p.seller_id, COALESCE(NULLIF(u.shop_name, ''), 'Sakuramori') AS seller_name
+            `SELECT p.id, p.name, p.price, p.stock_qty, p.seller_id, COALESCE(NULLIF(u.shop_name, ''), 'Sakura') AS seller_name
              FROM products p LEFT JOIN users u ON u.id = p.seller_id
              ORDER BY p.id DESC`
         );

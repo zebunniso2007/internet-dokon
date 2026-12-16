@@ -86,7 +86,7 @@ test('oddiy ism o\'zgartirish avvalgidek ishlaydi (shop_name yuborilmasa tegilma
     assert.equal((await ctx.api('PUT', '/api/auth/profile', { token: seller.token, body: {} })).status, 400);
 });
 
-test('mahsulotlarda seller_name: do\'kon nomi yoki Sakuramori; email va ism chiqmaydi', async () => {
+test('mahsulotlarda seller_name: do\'kon nomi yoki Sakura; email va ism chiqmaydi', async () => {
     const withShop = await ctx.makeUser({ role: 'seller', sellerStatus: 'approved' });
     await setShop(withShop, 'Mening Do\'konim');
     const noShop = await ctx.makeUser({ role: 'seller', sellerStatus: 'approved' });
@@ -97,12 +97,12 @@ test('mahsulotlarda seller_name: do\'kon nomi yoki Sakuramori; email va ism chiq
     const one1 = await ctx.api('GET', `/api/products/${p1.id}`);
     assert.equal(one1.body.seller_name, 'Mening Do\'konim');
     const one2 = await ctx.api('GET', `/api/products/${p2.id}`);
-    assert.equal(one2.body.seller_name, 'Sakuramori');
+    assert.equal(one2.body.seller_name, 'Sakura');
     assert.equal((await ctx.api('GET', `/api/products/${mine.id}`)).body.seller_name, 'Admin Do\'koni');
 
     const list = await ctx.api('GET', '/api/products');
     const l2 = list.body.find((x) => x.id === p2.id);
-    assert.equal(l2.seller_name, 'Sakuramori');
+    assert.equal(l2.seller_name, 'Sakura');
     const paged = await ctx.api('GET', `/api/products?page=1&limit=50&q=${encodeURIComponent(p1.name)}`);
     assert.equal(paged.body.items[0].seller_name, 'Mening Do\'konim');
 
@@ -114,13 +114,13 @@ test('mahsulotlarda seller_name: do\'kon nomi yoki Sakuramori; email va ism chiq
 
     const adminList = await ctx.api('GET', '/api/products/admin/list', { token: admin.token });
     const a2 = adminList.body.find((x) => x.id === p2.id);
-    assert.equal(a2.seller_name, 'Sakuramori');
+    assert.equal(a2.seller_name, 'Sakura');
     assert.equal(adminList.body.find((x) => x.id === p1.id).seller_name, 'Mening Do\'konim');
     assert.ok(!JSON.stringify(adminList.body).includes(noShop.fullName));
 });
 
-test('sotuvchisiz (seller_id NULL) mahsulot Sakuramori ko\'rsatadi', async () => {
+test('sotuvchisiz (seller_id NULL) mahsulot Sakura ko\'rsatadi', async () => {
     const r = await execute('INSERT INTO products (name, price, stock_qty) VALUES (?, 5, 1)', [`${require('./helpers').PREFIX}egasiz`]);
     const one = await ctx.api('GET', `/api/products/${r.insertId}`);
-    assert.equal(one.body.seller_name, 'Sakuramori');
+    assert.equal(one.body.seller_name, 'Sakura');
 });
