@@ -65,6 +65,8 @@ Ishlatish: ./deploy.sh [parametrlar]
   -h, --help        Shu yordamni ko'rsatadi.
 
 Muhit: BACKUP_DIR (standart ~/backups/internet-dokon), FRONTEND_DIR, ROLLBACK_COMMIT.
+  FRONTEND_DIR faqat /var/www/sakuramori yoki repo/frontend; boshqasi faqat ALLOW_FRONTEND_DIR=<aynan shu yo'l> bilan
+                    (u holda frontend avtomatik nashr qilinmaydi).
   ALLOW_UPLOAD_DIR=<yo'l>  .env dagi UPLOAD_DIR standart (/var/lib/dokon/uploads) bo'lmasa, aynan shu yo'lning tasdig'i.
 Rollbackdan keyin frontend ham eski bo'lishi kerak bo'lsa: ./scripts/publish-frontend.sh
 Oldinga qaytish: git checkout <asosiy branch> && ./deploy.sh
@@ -109,6 +111,21 @@ say()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m  %s\n' "$*" >&2; }
 die()  { printf '\033[1;31mXATO:\033[0m %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "'$1' o'rnatilmagan. $2"; }
+
+# FRONTEND_DIR ruxsat ro'yxati: nginx root shu yerga qaratiladi va publish-frontend.sh u yerga --delete bilan yozadi.
+# Ruxsat: /var/www/sakuramori yoki repo ichidagi frontend. Boshqa yo'l faqat ALLOW_FRONTEND_DIR=<aynan shu yo'l> bilan.
+validate_frontend_dir() {
+    [[ "$FRONTEND_DIR" =~ ^/[A-Za-z0-9._/-]+$ ]] && [[ "$FRONTEND_DIR" != *..* ]] \
+        || die "FRONTEND_DIR noto'g'ri: '$FRONTEND_DIR' (mutlaq yo'l; faqat harf, raqam, . _ / -; '..' bo'lmasin)"
+    case "$FRONTEND_DIR" in
+        /var/www/sakuramori|"$ROOT/frontend") return 0 ;;
+    esac
+    [ "${ALLOW_FRONTEND_DIR:-}" = "$FRONTEND_DIR" ] \
+        || die "FRONTEND_DIR ruxsat etilmagan: $FRONTEND_DIR (ruxsat: /var/www/sakuramori yoki $ROOT/frontend). Aniq kerak bo'lsa: ALLOW_FRONTEND_DIR=$FRONTEND_DIR"
+    warn "FRONTEND_DIR standart emas (ALLOW_FRONTEND_DIR bilan tasdiqlangan): $FRONTEND_DIR"
+}
+FRONTEND_DIR="${FRONTEND_DIR%/}"
+validate_frontend_dir
 
 # ask VAR "savol" "standart" [secret]: VAR muhitda allaqachon berilgan bo'lsa so'ramaydi
 ask() {
@@ -629,7 +646,10 @@ if [ "$ok" = 1 ]; then
         "$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)" "${PREV_DEPLOYED:-}" "${PRE_BACKUP:-}" "$(date '+%F %T')" > "$STATE_FILE"
     chmod 600 "$STATE_FILE"
     # Frontend: nginx repo/frontend dan emas, alohida papkadan (FRONTEND_DIR) xizmat qilsa, shu yerga nashr qilinadi
-    if [ "$NO_FRONTEND" = 0 ] && [ "$FRONTEND_DIR" != "$ROOT/frontend" ]; then
+    if [ "$NO_FRONTEND" = 0 ] && [ "$FRONTEND_DIR" != "$ROOT/frontend" ] && [ "$FRONTEND_DIR" != /var/www/sakuramori ]; then
+        # ALLOW_FRONTEND_DIR bilan tasdiqlangan boshqa papka: publish-frontend.sh u yerga --delete bilan yozmaydi (o'z ro'yxati bor)
+        warn "Frontend avtomatik nashr qilinmadi: $FRONTEND_DIR standart emas. Qo'lda nusxalang yoki FRONTEND_DIR=/var/www/sakuramori ishlating."
+    elif [ "$NO_FRONTEND" = 0 ] && [ "$FRONTEND_DIR" = /var/www/sakuramori ]; then
         say "Frontend nashr qilinmoqda: $FRONTEND_DIR"
         # Skript butunlay sudo bilan EMAS: u o'zi faqat kerakli buyruqlarni (mkdir, rsync) nishon yozilmasa sudo bilan
         # ko'taradi. Nusxa, ?v= yangilash (bump-version.sh) va tekshiruvlar oddiy foydalanuvchi nomidan bajariladi.
@@ -664,8 +684,7 @@ BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || warn "Backup xatolik berdi. Qo'lda 
 validate_nginx_vars() {
     [[ "$APP_DOMAIN" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] \
         || die "APP_DOMAIN noto'g'ri: '$APP_DOMAIN' (faqat kichik harf, raqam, nuqta va chiziqcha; masalan sakuramori.uz)"
-    [[ "$FRONTEND_DIR" =~ ^/[A-Za-z0-9._/-]+$ ]] && [[ "$FRONTEND_DIR" != *..* ]] \
-        || die "FRONTEND_DIR noto'g'ri: '$FRONTEND_DIR' (mutlaq yo'l; faqat harf, raqam, . _ / -; '..' bo'lmasin)"
+    validate_frontend_dir
     [[ "$APP_PORT" =~ ^[1-9][0-9]{0,4}$ ]] && [ "$APP_PORT" -le 65535 ] \
         || die "PORT noto'g'ri: '$APP_PORT' (1 dan 65535 gacha butun son)"
 }
