@@ -66,8 +66,8 @@ function validateAdminProductForm() {
     }
     if (!category) return { id: 'p_category', text: 'Kategoriyani tanlang' };
     if (!image) return { id: 'p_image', text: 'Mahsulot rasmi majburiy (rasm yuklang yoki https:// havola kiriting)' };
-    if (!/^https?:\/\//i.test(image) && !/^\/uploads\/[0-9a-f]{32}\.(jpg|png|webp)$/.test(image)) {
-        return { id: 'p_image', text: "Rasm manzili http:// yoki https:// bilan boshlanishi yoki yuklangan rasm bo'lishi kerak" };
+    if (!/^https:\/\//i.test(image) && !/^\/uploads\/[0-9a-f]{32}\.(jpg|png|webp)$/.test(image)) {
+        return { id: 'p_image', text: "Rasm manzili https:// bilan boshlanishi yoki yuklangan rasm bo'lishi kerak" };
     }
     return null;
 }

@@ -165,10 +165,10 @@ function validateProduct(body, current = {}) {
     if (image_url !== undefined) {
         image = null;
         if (isGiven(image_url)) {
-            // Ruxsat: http(s):// manzil YOKI o'zimiz yuklagan aniq shakldagi /uploads/<32 hex>.<jpg|png|webp>
+            // Ruxsat: faqat https:// manzil (http:// rad etiladi) YOKI o'zimiz yuklagan aniq shakldagi /uploads/<32 hex>.<jpg|png|webp>
             if (typeof image_url !== 'string'
-                || !(/^https?:\/\//i.test(image_url.trim()) || isLocalImageUrl(image_url.trim()))) {
-                return { error: 'Rasm manzili http:// yoki https:// bilan boshlanishi yoki yuklangan rasm bo\'lishi kerak' };
+                || !(/^https:\/\//i.test(image_url.trim()) || isLocalImageUrl(image_url.trim()))) {
+                return { error: 'Rasm manzili https:// bilan boshlanishi yoki yuklangan rasm bo\'lishi kerak' };
             }
             if (image_url.trim().length > MAX_IMAGE_URL_LENGTH) {
                 return { error: `Rasm manzili ${MAX_IMAGE_URL_LENGTH} belgidan oshmasligi kerak` };
