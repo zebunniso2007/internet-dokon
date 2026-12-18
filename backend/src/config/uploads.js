@@ -7,6 +7,17 @@ const MAX_UPLOAD_BYTES = 3 * 1024 * 1024; // 3 MB
 // Saqlangan fayl nomi: 32 ta kichik hex belgi + kengaytma. image_url ham aynan shu shaklda bo'lishi shart
 const LOCAL_IMAGE_RE = /^\/uploads\/([0-9a-f]{32}\.(?:jpg|png|webp))$/;
 
+// Yuklash papkasida kamida shuncha bo'sh joy bo'lmasa yangi rasm qabul qilinmaydi (MB). Env: UPLOAD_MIN_FREE_MB
+const DEFAULT_MIN_FREE_MB = 2048; // 2 GB
+
+// Minimal bo'sh joy (bayt). Har chaqiruvda o'qiladi. 0 = tekshiruv o'chiq; noto'g'ri qiymat = standart.
+function getMinFreeBytes() {
+    const raw = (process.env.UPLOAD_MIN_FREE_MB || '').trim();
+    const n = Number(raw);
+    const mb = raw !== '' && Number.isFinite(n) && n >= 0 ? n : DEFAULT_MIN_FREE_MB;
+    return mb * 1024 * 1024;
+}
+
 // UPLOAD_DIR: production'da standart /var/lib/dokon/uploads, aks holda backend/uploads.
 // Har chaqiruvda o'qiladi (testlar muhitni o'zgartira oladi).
 function getUploadDir() {
@@ -22,6 +33,20 @@ async function ensureUploadDir() {
     const dir = getUploadDir();
     await fs.promises.mkdir(dir, { recursive: true, mode: 0o750 });
     return dir;
+}
+
+// Papkada yetarli bo'sh joy bormi? statfs xatosi yuklashni to'sib qo'ymaydi (log + davom).
+// Kirish: dir (papka yo'li), statfsFn (testlar uchun almashtiriladi). Chiqish: { ok, freeBytes } (freeBytes xatoda null).
+async function checkFreeSpace(dir, statfsFn = fs.promises.statfs) {
+    try {
+        const st = await statfsFn(dir);
+        const freeBytes = Number(st.bavail) * Number(st.bsize);
+        if (!Number.isFinite(freeBytes)) throw new Error('statfs natijasi noto\'g\'ri');
+        return { ok: freeBytes >= getMinFreeBytes(), freeBytes };
+    } catch (err) {
+        console.error(`Bo'sh joyni tekshirib bo'lmadi (yuklash davom etadi): papka=${dir}, xato=${err.code || err.message}`);
+        return { ok: true, freeBytes: null };
+    }
 }
 
 // Faqat birinchi baytlarga qaraydi (mijoz bergan nom va mimetype ISHONCHSIZ).
@@ -63,6 +88,6 @@ async function deleteLocalImage(url) {
 }
 
 module.exports = {
-    MAX_UPLOAD_BYTES, LOCAL_IMAGE_RE, getUploadDir, ensureUploadDir,
+    MAX_UPLOAD_BYTES, DEFAULT_MIN_FREE_MB, LOCAL_IMAGE_RE, getMinFreeBytes, checkFreeSpace, getUploadDir, ensureUploadDir,
     detectImageType, isLocalImageUrl, deleteLocalImage
 };

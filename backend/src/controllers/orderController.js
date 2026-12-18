@@ -1,4 +1,5 @@
 const { execute, withTransaction } = require('../config/db');
+const { MAX_LIST_ROWS } = require('../config/limits');
 
 // Foydalanuvchiga ko'rinadigan xato (status bilan), errorHandler xabarni mijozga chiqaradi
 function httpError(status, message) {
@@ -180,7 +181,8 @@ async function getAllOrders(req, res, next) {
             `SELECT o.id, o.total_price, o.status, o.created_at, o.phone, o.address,
                     u.full_name, u.email
              FROM orders o JOIN users u ON u.id = o.user_id
-             ORDER BY o.created_at DESC, o.id DESC`
+             ORDER BY o.created_at DESC, o.id DESC
+             LIMIT ${MAX_LIST_ROWS}`
         );
         res.json(await attachItems(rows));
     } catch (err) {
@@ -286,7 +288,8 @@ async function getSellerOrders(req, res, next) {
              JOIN products p ON p.id = oi.product_id
              JOIN users u ON u.id = o.user_id
              ${where}
-             ORDER BY o.created_at DESC, o.id DESC, oi.id`,
+             ORDER BY o.created_at DESC, o.id DESC, oi.id
+             LIMIT ${MAX_LIST_ROWS}`,
             params
         );
         res.json(rows);

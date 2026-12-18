@@ -7,6 +7,8 @@ const crypto = require('node:crypto');
 const TMP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'dokon-upl-test-'));
 const UPLOAD_DIR = path.join(TMP_DIR, 'uploads');
 process.env.UPLOAD_DIR = UPLOAD_DIR;
+// Test mashinasida bo'sh joy kam bo'lsa ham testlar yiqilmasin: bo'sh joy tekshiruvi o'chiriladi (507 testi uni o'zi yoqadi)
+process.env.UPLOAD_MIN_FREE_MB = '0';
 
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -269,5 +271,45 @@ test('papkaga yozib bo\'lmasa: logda yo\'l va xato kodi, mijozga umumiy xabar', 
     } finally {
         console.error = origError;
         process.env.UPLOAD_DIR = oldDir;
+    }
+});
+
+test('bo\'sh joy kam bo\'lsa 507 va o\'zbekcha xabar, fayl yozilmaydi', async () => {
+    const u = await ctx.makeUser({ role: 'seller' });
+    const before = filesInDir().length;
+    const old = process.env.UPLOAD_MIN_FREE_MB;
+    process.env.UPLOAD_MIN_FREE_MB = '999999999999'; // hech qaysi disk bunchalik bo'sh emas
+    const origError = console.error;
+    console.error = () => {};
+    try {
+        const r = await upload(u.token, PNG);
+        assert.equal(r.status, 507);
+        assert.match(r.body.message, /bo'sh joy yetarli emas/);
+        assert.equal(filesInDir().length, before, 'fayl yozilmasligi kerak');
+    } finally {
+        console.error = origError;
+        process.env.UPLOAD_MIN_FREE_MB = old;
+    }
+    // tekshiruv o'chirilganda (0) yuklash yana ishlaydi
+    assert.equal((await upload(u.token, PNG)).status, 201);
+});
+
+test('umumiy sutkalik limit: boshqa-boshqa foydalanuvchilar ham 429 oladi', async () => {
+    const { uploadGlobalLimit, resetAllRateLimits } = require('../src/middleware/rateLimit');
+    const u1 = await ctx.makeUser({ role: 'seller' });
+    const u2 = await ctx.makeUser({ role: 'seller' });
+    const old = uploadGlobalLimit.settings.max;
+    resetAllRateLimits();
+    uploadGlobalLimit.settings.max = 2;
+    try {
+        assert.equal((await upload(u1.token, PNG)).status, 201);
+        assert.equal((await upload(u2.token, PNG)).status, 201);
+        const r = await upload(u1.token, PNG);
+        assert.equal(r.status, 429);
+        assert.match(r.body.message, /limit/);
+        assert.equal((await upload(u2.token, PNG)).status, 429);
+    } finally {
+        uploadGlobalLimit.settings.max = old;
+        resetAllRateLimits();
     }
 });

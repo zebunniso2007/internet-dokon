@@ -86,11 +86,21 @@ const forgotEmailLimit = createRateLimit({
     message: "Juda ko'p so'rov yuborildi. Keyinroq qayta urinib ko'ring"
 });
 
-// Rasm yuklash: foydalanuvchi bo'yicha soatiga 60 ta (requireAuth dan KEYIN)
+// Rasm yuklash: foydalanuvchi bo'yicha soatiga 30 ta (requireAuth dan KEYIN)
+const UPLOAD_USER_HOURLY_MAX = 30;
 const uploadLimit = createRateLimit({
-    name: 'upload', envPrefix: 'UPLOAD_RATE', max: 60, windowMs: 60 * 60 * 1000,
+    name: 'upload', envPrefix: 'UPLOAD_RATE', max: UPLOAD_USER_HOURLY_MAX, windowMs: 60 * 60 * 1000,
     keyFn: (req) => `u${req.user.id}`,
     message: "Juda ko'p rasm yuklash urinishi. Keyinroq qayta urinib ko'ring"
 });
 
-module.exports = { createRateLimit, resetAllRateLimits, registerLimit, passwordLimit, tempPasswordLimit, uploadLimit, forgotIpLimit, forgotEmailLimit };
+// Rasm yuklash: BARCHA foydalanuvchilar bo'yicha umumiy sutkalik limit (disk to'lib ketmasin).
+// Env: UPLOAD_GLOBAL_DAILY_MAX (standart 500), UPLOAD_GLOBAL_DAILY_WINDOW_MS (standart 24 soat)
+const UPLOAD_GLOBAL_DAILY_MAX = 500;
+const uploadGlobalLimit = createRateLimit({
+    name: 'upload-global', envPrefix: 'UPLOAD_GLOBAL_DAILY', max: UPLOAD_GLOBAL_DAILY_MAX, windowMs: 24 * 60 * 60 * 1000,
+    keyFn: () => 'global',
+    message: "Bugungi rasm yuklash limiti tugadi. Ertaga qayta urinib ko'ring"
+});
+
+module.exports = { createRateLimit, resetAllRateLimits, registerLimit, passwordLimit, tempPasswordLimit, uploadLimit, uploadGlobalLimit, forgotIpLimit, forgotEmailLimit };

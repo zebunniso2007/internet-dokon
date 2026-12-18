@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const { execute } = require('../config/db');
+const { MAX_LIST_ROWS } = require('../config/limits');
 
 const BCRYPT_ROUNDS = 10;
 // Parol belgilari: 0, O, o, 1, l, I chalkashtirmaslik uchun olib tashlangan
@@ -145,7 +146,8 @@ async function listProductsAdmin(req, res, next) {
         const rows = await execute(
             `SELECT p.id, p.name, p.price, p.stock_qty, p.seller_id, COALESCE(NULLIF(u.shop_name, ''), 'Sakura') AS seller_name
              FROM products p LEFT JOIN users u ON u.id = p.seller_id
-             ORDER BY p.id DESC`
+             ORDER BY p.id DESC
+             LIMIT ${MAX_LIST_ROWS}`
         );
         res.json(rows);
     } catch (err) {

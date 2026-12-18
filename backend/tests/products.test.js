@@ -56,6 +56,10 @@ test('POST /products: qisqa nom, qisqa tavsif, kategoriyasiz, rasmsiz, arzon nar
         ['kategoriya null', { ...valid(), category_id: null }, /Kategoriyani tanlang/],
         ['rasmsiz', (() => { const b = valid(); delete b.image_url; return b; })(), /rasmi majburiy/],
         ['bo\'sh rasm', { ...valid(), image_url: '' }, /rasmi majburiy/],
+        ['http:// rasm havolasi', { ...valid(), image_url: 'http://example.test/rasm.png' }, /https:\/\/ bilan boshlanishi/],
+        ['HTTP:// (katta harf) rasm havolasi', { ...valid(), image_url: 'HTTP://example.test/rasm.png' }, /https:\/\/ bilan boshlanishi/],
+        ['ftp:// rasm havolasi', { ...valid(), image_url: 'ftp://example.test/rasm.png' }, /https:\/\/ bilan boshlanishi/],
+        ['noto\'g\'ri /uploads/ nomi', { ...valid(), image_url: '/uploads/../../etc/passwd' }, /https:\/\/ bilan boshlanishi/],
         ['narx 999 (1000 dan kam)', { ...valid(), price: 999 }, /kamida 1000/],
         ['narx 0', { ...valid(), price: 0 }, /kamida 1000/],
         ['kasr narx', { ...valid(), price: 1500.5 }, /butun son/],
@@ -91,6 +95,8 @@ test('PUT /products/:id: tahrirlashda ham majburiy maydonlar tekshiriladi', asyn
     assert.equal((await put({ ...valid, description: 'qisqa' })).status, 400);
     assert.equal((await put({ ...valid, category_id: null })).status, 400);
     assert.equal((await put({ ...valid, image_url: '' })).status, 400);
+    assert.equal((await put({ ...valid, image_url: 'http://example.test/a.png' })).status, 400);
+    assert.equal((await put({ ...valid, image_url: 'https://example.test/a.png' })).status, 200);
     assert.equal((await put({ ...valid, price: 500 })).status, 400);
     assert.equal((await put({ ...valid, price: 1500.5 })).status, 400);
     assert.equal((await put(valid)).status, 200);

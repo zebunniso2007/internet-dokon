@@ -1,5 +1,6 @@
 const { execute, withTransaction } = require('../config/db');
 const { isLocalImageUrl, deleteLocalImage } = require('../config/uploads');
+const { MAX_LIST_ROWS } = require('../config/limits');
 
 // Saralash: ORDER BY ga faqat oq ro'yxatdagi literal qo'yiladi (foydalanuvchi qiymati emas)
 const SORTS = {
@@ -79,13 +80,14 @@ async function getAll(req, res, next) {
 // GET /api/products/mine - faqat o'zining (yoki admin bo'lsa - hammasi) mahsulotlari
 async function getMine(req, res, next) {
     try {
-        let sql = 'SELECT id, name, description, price, stock_qty, category_id, image_url, seller_id FROM products';
+        // Eng yangi MAX_LIST_ROWS tasi olinadi, javob avvalgidek id bo'yicha o'sish tartibida qoladi
+        let inner = 'SELECT id, name, description, price, stock_qty, category_id, image_url, seller_id FROM products';
         const params = [];
         if (req.user.role !== 'admin') {
-            sql += ' WHERE seller_id = ?';
+            inner += ' WHERE seller_id = ?';
             params.push(req.user.id);
         }
-        const rows = await execute(sql, params);
+        const rows = await execute(`SELECT * FROM (${inner} ORDER BY id DESC LIMIT ${MAX_LIST_ROWS}) AS t ORDER BY id`, params);
         res.json(rows);
     } catch (err) {
         next(err);
@@ -165,10 +167,10 @@ function validateProduct(body, current = {}) {
     if (image_url !== undefined) {
         image = null;
         if (isGiven(image_url)) {
-            // Ruxsat: http(s):// manzil YOKI o'zimiz yuklagan aniq shakldagi /uploads/<32 hex>.<jpg|png|webp>
+            // Ruxsat: faqat https:// manzil (http:// rad etiladi) YOKI o'zimiz yuklagan aniq shakldagi /uploads/<32 hex>.<jpg|png|webp>
             if (typeof image_url !== 'string'
-                || !(/^https?:\/\//i.test(image_url.trim()) || isLocalImageUrl(image_url.trim()))) {
-                return { error: 'Rasm manzili http:// yoki https:// bilan boshlanishi yoki yuklangan rasm bo\'lishi kerak' };
+                || !(/^https:\/\//i.test(image_url.trim()) || isLocalImageUrl(image_url.trim()))) {
+                return { error: 'Rasm manzili https:// bilan boshlanishi yoki yuklangan rasm bo\'lishi kerak' };
             }
             if (image_url.trim().length > MAX_IMAGE_URL_LENGTH) {
                 return { error: `Rasm manzili ${MAX_IMAGE_URL_LENGTH} belgidan oshmasligi kerak` };
