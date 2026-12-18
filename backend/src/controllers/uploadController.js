@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs');
 const multer = require('multer');
+const { recordUpload } = require('../middleware/rateLimit');
 const { MAX_UPLOAD_BYTES, getUploadDir, ensureUploadDir, detectImageType, checkFreeSpace } = require('../config/uploads');
 
 // Xotirada saqlash: diskka faqat tekshiruvdan o'tgan baytlar yoziladi
@@ -65,6 +66,8 @@ async function uploadImage(req, res, next) {
             console.error(`Rasm saqlanmadi: papka=${dir || getUploadDir()}, xato kodi=${err.code || "noma'lum"}`);
             throw err;
         }
+        // Fayl diskka yozildi: endi sutkalik kvotalarga hisoblanadi
+        recordUpload(req);
         res.status(201).json({ url: `/uploads/${name}` });
     } catch (err) {
         next(err);

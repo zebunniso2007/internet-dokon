@@ -9,6 +9,8 @@ const UPLOAD_DIR = path.join(TMP_DIR, 'uploads');
 process.env.UPLOAD_DIR = UPLOAD_DIR;
 // Test mashinasida bo'sh joy kam bo'lsa ham testlar yiqilmasin: bo'sh joy tekshiruvi o'chiriladi (507 testi uni o'zi yoqadi)
 process.env.UPLOAD_MIN_FREE_MB = '0';
+// Foydalanuvchi sutkalik kvotasi (standart 20) bu fayldagi ko'p yuklashlarga halaqit bermasin; kvota testlari settings.max ni o'zlari qo'yadi
+process.env.UPLOAD_USER_DAILY_MAX = '1000';
 
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
@@ -295,12 +297,14 @@ test('bo\'sh joy kam bo\'lsa 507 va o\'zbekcha xabar, fayl yozilmaydi', async ()
 });
 
 test('umumiy sutkalik limit: boshqa-boshqa foydalanuvchilar ham 429 oladi', async () => {
-    const { uploadGlobalLimit, resetAllRateLimits } = require('../src/middleware/rateLimit');
+    const { uploadGlobalQuota, resetAllRateLimits } = require('../src/middleware/rateLimit');
     const u1 = await ctx.makeUser({ role: 'seller' });
     const u2 = await ctx.makeUser({ role: 'seller' });
-    const old = uploadGlobalLimit.settings.max;
+    const old = uploadGlobalQuota.settings.max;
     resetAllRateLimits();
-    uploadGlobalLimit.settings.max = 2;
+    uploadGlobalQuota.settings.max = 2;
+    const origError = console.error;
+    console.error = () => {}; // to'lganda ogohlantirish chiqadi
     try {
         assert.equal((await upload(u1.token, PNG)).status, 201);
         assert.equal((await upload(u2.token, PNG)).status, 201);
@@ -309,7 +313,48 @@ test('umumiy sutkalik limit: boshqa-boshqa foydalanuvchilar ham 429 oladi', asyn
         assert.match(r.body.message, /limit/);
         assert.equal((await upload(u2.token, PNG)).status, 429);
     } finally {
-        uploadGlobalLimit.settings.max = old;
+        console.error = origError;
+        uploadGlobalQuota.settings.max = old;
+        resetAllRateLimits();
+    }
+});
+
+test('umumiy kvota faqat MUVAFFAQIYATLI fayllarni sanaydi: noto\'g\'ri/bo\'sh/rad etilgan so\'rovlar kvotani yemaydi', async () => {
+    const { uploadGlobalQuota, resetAllRateLimits } = require('../src/middleware/rateLimit');
+    const u = await ctx.makeUser({ role: 'seller' });
+    const old = uploadGlobalQuota.settings.max;
+    resetAllRateLimits();
+    uploadGlobalQuota.settings.max = 2;
+    try {
+        assert.equal((await upload(u.token, null)).status, 400); // fayl yo'q
+        assert.equal((await upload(u.token, GIF, { filename: 'a.gif', type: 'image/gif' })).status, 400); // rasm emas
+        assert.equal((await upload(u.token, SVG, { filename: 'a.svg', type: 'image/svg+xml' })).status, 400);
+        assert.equal((await upload(u.token, PNG, { field: 'file' })).status, 400); // noto'g'ri maydon
+        // Kvota hali to'liq: ikkita haqiqiy yuklash o'tadi, uchinchisi 429
+        assert.equal((await upload(u.token, PNG)).status, 201);
+        assert.equal((await upload(u.token, PNG)).status, 201);
+    } finally {
+        uploadGlobalQuota.settings.max = old;
+        resetAllRateLimits();
+    }
+});
+
+test('foydalanuvchi sutkalik kvotasi: bitta sotuvchi to\'lsa ham boshqasi yuklay oladi', async () => {
+    const { uploadUserDailyQuota, resetAllRateLimits } = require('../src/middleware/rateLimit');
+    const hog = await ctx.makeUser({ role: 'seller' });
+    const fair = await ctx.makeUser({ role: 'seller' });
+    const old = uploadUserDailyQuota.settings.max;
+    resetAllRateLimits();
+    uploadUserDailyQuota.settings.max = 2;
+    try {
+        assert.equal((await upload(hog.token, PNG)).status, 201);
+        assert.equal((await upload(hog.token, PNG)).status, 201);
+        const r = await upload(hog.token, PNG);
+        assert.equal(r.status, 429);
+        assert.match(r.body.message, /limitingiz/);
+        assert.equal((await upload(fair.token, PNG)).status, 201);
+    } finally {
+        uploadUserDailyQuota.settings.max = old;
         resetAllRateLimits();
     }
 });
