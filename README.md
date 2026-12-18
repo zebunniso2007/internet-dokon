@@ -69,6 +69,8 @@ Keyin saytdan qayta kiring, "Admin" bo'limi ko'rinadi.
 
 ## Demo ma'lumot
 
+**`backend/sql/seed_demo.sql` faylini JONLI (production) serverda ishga tushirmang. Faqat lokal/sinov bazasi uchun.**
+
 Sayt bo'sh ko'rinmasligi uchun 18 ta tayyor mahsulot (Elektronika, Kiyim, Oziq-ovqat) bor. `schema.sql` dan keyin ishga tushiring:
 
 ```bash

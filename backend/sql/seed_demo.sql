@@ -1,3 +1,7 @@
+-- ############################################################
+-- # DIQQAT! Bu faylni JONLI (production) serverda ishga      #
+-- # tushirmang. Faqat lokal/sinov bazasi uchun.              #
+-- ############################################################
 -- ============================================
 -- Demo ma'lumot: 18 ta mahsulot, 3 kategoriya, demo sotuvchi
 -- Ishga tushirish: mysql -u <user> -p < backend/sql/seed_demo.sql
