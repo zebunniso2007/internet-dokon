@@ -10,8 +10,8 @@
 #        limit_conn_zone $binary_remote_addr zone=sakuramori_conn:10m;
 #        map "$request_method:$uri" $sakuramori_auth_key {
 #            default                                               "";
-#            "~^POST:/api/auth/(login|register|forgot-request)/?$" $binary_remote_addr;
-#            "~^PUT:/api/auth/password/?$"                         $binary_remote_addr;
+#            "~*^POST:/api/auth/(login|register|forgot-request)/?$" $binary_remote_addr;
+#            "~*^PUT:/api/auth/password/?$"                         $binary_remote_addr;
 #        }
 #        limit_req_zone $sakuramori_auth_key zone=sakuramori_auth:10m rate=10r/m;
 #      Bu nomlar boshqa joyda (masalan /etc/nginx/conf.d/sakuramori-limit.conf) bo'lsa, o'sha eski faylni olib tashlang.
