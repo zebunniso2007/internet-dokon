@@ -36,6 +36,7 @@ internet-dokon/
 │       └── 10-sandbox.conf        systemd sandbox drop-in shabloni (hozircha o'rnatilmaydi, izohini o'qing)
 │
 ├── scripts/                   Server va dev skriptlari
+│   ├── setup-demo.sh              O'z kompyuterida bitta buyruq bilan demo (.env, baza, demo ma'lumot; jonli serverda ishlamaydi)
 │   ├── backup-db.sh               Kunlik mysqldump + gzip va rasmlar arxivi (cron, 14 kun)
 │   ├── backup-offsite.sh          Eng so'nggi backup'ni age bilan shifrlab boshqa joyga rsync qiladi
 │   ├── bump-version.sh            frontend/*.html dagi ?v=N ni yangilaydi (joyida; faqat nusxada ishlating)
@@ -94,6 +95,7 @@ internet-dokon/
 │   └── tests/                 Avtomatik testlar (node:test, `wave_test_` prefiksli ma'lumot, faqat `_test` baza)
 │       ├── helpers/index.js               Server ishga tushirish, ma'lumot yaratish, tozalash, muhit himoyasi
 │       ├── guard.test.js                  Test muhiti himoyasi (baza nomi, production)
+│       ├── setup-demo.test.js             scripts/setup-demo.sh himoya shartlari (bazasiz)
 │       ├── auth.test.js                   Kirish, ro'yxatdan o'tish, profil, parol, sotuvchi arizasi
 │       ├── temp-password.test.js          Vaqtinchalik parol va majburiy almashtirish
 │       ├── reset-requests.test.js         Parol tiklash so'rovlari, parol uzunligi

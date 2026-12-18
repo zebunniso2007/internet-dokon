@@ -70,6 +70,19 @@ Yoki VS Code'da `frontend/index.html` ni **Live Server** bilan oching. Frontend 
 - Telefondan lokal tarmoq orqali sinash uchun backend'ni `HOST=0.0.0.0` bilan ishga tushiring (standart holatda faqat shu kompyuterdan ochiladi).
 - Backend alohida domenda bo'lsa: `config.js` ga to'liq manzil yozing yoki `API_BASE=https://api.dokon.uz/api ./deploy.sh`.
 
+### Bir buyruq bilan demo
+
+**JONLI (production) serverda ishlatmang**, u yer uchun `./deploy.sh` bor. Bu skript faqat o'z kompyuteringizda (Linux/macOS, Node 22+, ishlab turgan MySQL/MariaDB) sinab ko'rish uchun:
+
+```bash
+./scripts/setup-demo.sh          # yordam: ./scripts/setup-demo.sh --help
+```
+
+- `npm ci` qiladi, `backend/.env` yo'q bo'lsa yaratadi (MySQL foydalanuvchi va parolni so'raydi), bazani tayyorlaydi, demo mahsulotlarni qo'shadi va ishga tushirish buyruqlarini ko'rsatadi. Keyin saytni `http://localhost:8080` da oching.
+- Qayta ishga tushirsa bo'ladi: mavjud `.env` o'zgarmaydi. Bazada ma'lumot bo'lsa, demo mahsulot so'ramasdan qo'shilmaydi.
+- `NODE_ENV=production` bo'lsa, `internet-dokon` systemd xizmati bor kompyuterda yoki MySQL boshqa kompyuterda bo'lsa, skript ishlamaydi.
+- Linux'da `root` parolsiz (`sudo mysql`) bo'lsa, alohida foydalanuvchi oching; ulanish bo'lmasa skript tayyor buyruqni ko'rsatadi.
+
 ## Birinchi admin
 
 Admin rolini faqat SQL orqali beriladi. Avval `register.html` orqali oddiy akkaunt oching, so'ng:
@@ -157,7 +170,7 @@ frontend/
   css/style.css          dizayn
   js/                    sahifa skriptlari, api.js markaziy fayl
   assets/                logo, shriftlar, demo rasmlar
-scripts/                 backup, frontend nashri, demo rasmlar
+scripts/                 backup, frontend nashri, demo rasmlar, lokal demo sozlash (setup-demo.sh)
 deploy/                  nginx va systemd shablonlari
 docs/                    qo'shimcha hujjatlar
 .github/workflows/       CI (testlar)
@@ -196,7 +209,7 @@ npm install
 npm test
 ```
 
-- Hozir 289 ta test bor (2026-12-18 holati).
+- Hozir 295 ta test bor (2026-12-18 holati).
 - Testlar Node.js ichki `node:test` kutubxonasida yozilgan (yangi paket kerak emas), `backend/tests/` papkasida.
 - Testlar faqat alohida test bazasida ishlaydi (`DB_NAME` nomi `_test` bilan tugashi shart, masalan `internet_dokon_test`; aks holda test darhol to'xtaydi). Yaratish va ishga tushirish: [docs/AGENT_SETUP.md](docs/AGENT_SETUP.md) 3a bo'limi.
 - Har test yaratgan hamma narsa (foydalanuvchi, mahsulot, kategoriya, buyurtma) nomi `wave_test_` bilan boshlanadi va fayl oxirida o'chiriladi. Mavjud ma'lumotga tegilmaydi.
