@@ -895,3 +895,14 @@ form.help-form { max-width: none; margin: 0; padding: 8px 12px 12px; border-radi
 @media (min-width: 768px) and (max-width: 1023px) {
     nav { padding-left: 20px; padding-right: 20px; gap: 8px 12px; }
 }
+
+/* ===== Admin paneli (telefon) ===== */
+/* Tablar qatori: gorizontal aylanadi, skroll chizig'i yashirin, chetlarida aylantirish mumkinligini bildiruvchi xira (fade).
+   .fade-l / .fade-r klasslarini admin.js (updateTabFades) kerak bo'lganda qo'shadi. */
+.admin-tabs { scroll-snap-type: x proximity; scroll-padding: 0 28px; scrollbar-width: none; overscroll-behavior-x: contain; --fade-l: 0px; --fade-r: 0px;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%); }
+.admin-tabs::-webkit-scrollbar { display: none; }
+.admin-tabs.fade-l { --fade-l: 32px; }
+.admin-tabs.fade-r { --fade-r: 32px; }
+.admin-tab { scroll-snap-align: center; min-height: 44px; }

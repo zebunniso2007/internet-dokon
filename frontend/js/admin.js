@@ -537,11 +537,25 @@ function selectTab(name, focus) {
         btn.tabIndex = active ? 0 : -1;
         document.getElementById('panel-' + btn.dataset.tab).hidden = !active;
         if (active) {
-            btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            btn.scrollIntoView({ block: 'nearest', inline: 'center' });
             if (focus) btn.focus();
         }
     });
     if (tabLoaders[name]) tabLoaders[name]();
+}
+
+// Tablar qatorining chetlarida xira (fade) ko'rsatadi: qaysi tomonga aylantirish mumkin bo'lsa, o'sha tomonda.
+// Kirish: yo'q. Chiqish: yo'q; .admin-tabs ga fade-l / fade-r klasslari qo'yiladi yoki olinadi.
+const tabsBar = document.querySelector('.admin-tabs');
+function updateTabFades() {
+    if (!tabsBar) return;
+    const max = tabsBar.scrollWidth - tabsBar.clientWidth;
+    tabsBar.classList.toggle('fade-l', tabsBar.scrollLeft > 4);
+    tabsBar.classList.toggle('fade-r', max - tabsBar.scrollLeft > 4);
+}
+if (tabsBar) {
+    tabsBar.addEventListener('scroll', updateTabFades, { passive: true });
+    window.addEventListener('resize', updateTabFades);
 }
 
 tabButtons.forEach((btn, i) => {
@@ -560,6 +574,7 @@ tabButtons.forEach((btn, i) => {
 });
 
 selectTab('requests');
+updateTabFades();
 // ---- Foydalanuvchi qidirish: oddiy mijozlarga ham vaqtinchalik parol berish uchun ----
 document.getElementById('user-search-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
