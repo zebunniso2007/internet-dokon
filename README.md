@@ -196,7 +196,7 @@ npm install
 npm test
 ```
 
-- Hozir 287 ta test bor (2026-12-18 holati).
+- Hozir 289 ta test bor (2026-12-18 holati).
 - Testlar Node.js ichki `node:test` kutubxonasida yozilgan (yangi paket kerak emas), `backend/tests/` papkasida.
 - Testlar faqat alohida test bazasida ishlaydi (`DB_NAME` nomi `_test` bilan tugashi shart, masalan `internet_dokon_test`; aks holda test darhol to'xtaydi). Yaratish va ishga tushirish: [docs/AGENT_SETUP.md](docs/AGENT_SETUP.md) 3a bo'limi.
 - Har test yaratgan hamma narsa (foydalanuvchi, mahsulot, kategoriya, buyurtma) nomi `wave_test_` bilan boshlanadi va fayl oxirida o'chiriladi. Mavjud ma'lumotga tegilmaydi.

@@ -30,7 +30,7 @@ Qanday foydalanish:
 - Backend API'da **40 ta endpoint** `backend/src/routes/*.js` fayllarida va yana 1 ta oddiy tekshiruv yo'li (`GET /`) `backend/src/app.js` da. (Endpoint: serverning bitta manzili, masalan `POST /api/auth/login`.)
 - Ma'lumotlar bazasida **7 ta jadval** (`backend/sql/schema.sql`).
 - Frontend'da **15 ta HTML sahifa** (`frontend/*.html`) va **14 ta JavaScript fayl** (`frontend/js/`).
-- **287 ta avtomatik test**, 25 ta test faylida (`backend/tests/*.test.js`).
+- **289 ta avtomatik test**, 26 ta test faylida (`backend/tests/*.test.js`).
 
 **Nima YO'Q (oldindan bilib qo'ying):**
 - Onlayn to'lov yo'q: faqat yetkazib berilganda naqd pul. Savat sahifasida "Karta" tugmasi bor, lekin u o'chirilgan va yonida "tez orada" yozuvi turadi (`frontend/js/cart.js`).
@@ -106,7 +106,7 @@ internet-dokon/
 │   │   ├── controllers/   asosiy mantiq (auth, product, cart, order, category, admin, upload)
 │   │   ├── middleware/    auth, limitlar, so'rov logi, xato ishlovchi, id tekshiruvi
 │   │   └── config/        MySQL ulanishi, rasm papkasi, ro'yxat chegarasi, tinglash manzili
-│   └── tests/             287 ta avtomatik test (25 fayl) va helpers/index.js
+│   └── tests/             289 ta avtomatik test (26 fayl) va helpers/index.js
 ├── frontend/
 │   ├── *.html             15 ta sahifa (bosh sahifa, mahsulot, savat, buyurtmalar, profil, kirish,
 │   │                      ro'yxatdan o'tish, parolni almashtirish, sotuvchi, admin va 5 ta ma'lumot sahifasi)
@@ -424,7 +424,7 @@ nginx (shablonda): umumiy `/api/` uchun IP'ga soniyasiga 20 so'rov; login, ro'yx
 | Rate limit xotirada | Server qayta ishga tushsa hisoblar nolga tushadi; bir nechta jarayon orasida bo'linmaydi | `rateLimit.js`, `loginRateLimit.js` izohlari |
 | Rasm qayta kodlanmaydi | Faqat birinchi baytlar tekshiriladi; rasm ichidagi metama'lumot (EXIF) o'chirilmaydi. Xavf nginx sarlavhalari bilan kamaytirilgan | `backend/src/config/uploads.js` |
 | HSTS qisqa | `max-age=300` (5 daqiqa), hali oshirilmagan | `deploy/nginx/headers.conf.snippet` |
-| Frontend uchun avtomatik test yo'q | 287 ta test faqat backend uchun; frontend qo'lda sinaladi | `backend/tests/` |
+| Frontend uchun avtomatik test yo'q | 289 ta test faqat backend uchun; frontend qo'lda sinaladi | `backend/tests/` |
 | Onlayn to'lov yo'q | Faqat naqd; "Karta" tugmasi o'chirilgan | `frontend/js/cart.js`, `schema.sql` |
 
 ---
@@ -470,7 +470,7 @@ Yo'q. Hozir faqat yetkazib berilganda naqd pul: backend har buyurtmaga `payment_
 Backend `internet-dokon` nomli systemd xizmati sifatida ishlaydi: server qayta yuklansa o'zi yonadi, yiqilsa 5 soniyadan keyin qayta ishga tushadi. Oldida nginx turadi: sahifa va rasmlarni o'zi beradi, `/api/` ni backend'ga uzatadi. Backend faqat `127.0.0.1` da tinglaydi, tashqaridan to'g'ridan-to'g'ri ochiq emas. O'rnatish va yangilash bitta buyruq: `./deploy.sh`. Sayt manzili: `[TO'LDIRING]`. Qayerda: `deploy.sh`, `deploy/nginx/sakuramori.uz.conf`, `backend/src/config/host.js`, `DEPLOY.md`.
 
 **13. Testlar bormi? Ular haqiqiy bazani buzib qo'ymaydimi?**
-287 ta avtomatik test bor (25 fayl), Node.js ichki `node:test` bilan, qo'shimcha paketsiz. Testlar faqat nomi `_test` bilan tugaydigan alohida bazada ishlaydi; aks holda yoki `NODE_ENV=production` bo'lsa darhol to'xtaydi. Har test o'z ma'lumotini `wave_test_` prefiksi bilan yaratadi va oxirida o'chiradi. GitHub'da har pull request va `main` ga push'da testlar avtomatik ishlaydi. Qayerda: `backend/tests/helpers/index.js`, `backend/tests/guard.test.js`, `.github/workflows/test.yml`.
+289 ta avtomatik test bor (26 fayl), Node.js ichki `node:test` bilan, qo'shimcha paketsiz. Testlar faqat nomi `_test` bilan tugaydigan alohida bazada ishlaydi; aks holda yoki `NODE_ENV=production` bo'lsa darhol to'xtaydi. Har test o'z ma'lumotini `wave_test_` prefiksi bilan yaratadi va oxirida o'chiradi. GitHub'da har pull request va `main` ga push'da testlar avtomatik ishlaydi. Qayerda: `backend/tests/helpers/index.js`, `backend/tests/guard.test.js`, `.github/workflows/test.yml`.
 
 **14. Loyihani o'zingiz yozdingizmi? AI ishlatdingizmi?**
 (Halol javob tavsiyasi.) Ha, AI yordamchidan foydalandim (vibe-kodlash). Lekin qoidalarni men belgiladim (`CLAUDE.md`): parametrli SQL, `escapeHtml`, har o'zgarishga test, faqat alohida test bazasi, maxfiy fayllarni commit qilmaslik. Har bir qismni tushuntira olaman: masalan buyurtma tranzaksiyasi `createOrder` da qanday ishlashini ko'rsataman. O'zgarishlar tarixi Git'da (`git log`) va `docs/HISTORY.md` da.

@@ -137,7 +137,7 @@ internet-dokon/
     │   ├── fonts/                 Mahalliy shriftlar (Cormorant Garamond, Manrope) va litsenziyalari
     │   └── demo/                  Demo mahsulot rasmlari (seed_demo.sql uchun)
     └── js/
-        ├── config.js          Production uchun backend manzili (DOKON_API_BASE)
+        ├── config.js          Backend manzili: o'zi tanlaydi (lokal :5000/api, serverda /api)
         ├── api.js             Markaziy: API_BASE, apiFetch, sessiya, escapeHtml, navbar va pastki navigatsiya
         ├── ui.js              alert/confirm o'rniga modal va toast
         ├── brand.js           Bezak animatsiyalar (sakura barglari, skroll bilan paydo bo'lish)
