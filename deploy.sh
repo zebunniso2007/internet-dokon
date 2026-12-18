@@ -315,12 +315,15 @@ if [ "$LOCAL_TEST" = 0 ]; then
     env_ensure UPLOAD_DIR /var/lib/dokon/uploads
     UPLOAD_DIR_PATH="$(env_get UPLOAD_DIR)"; UPLOAD_DIR_PATH="${UPLOAD_DIR_PATH:-/var/lib/dokon/uploads}"
     if [[ "$UPLOAD_DIR_PATH" == /?* && "$UPLOAD_DIR_PATH" != *..* ]]; then
-        # chown faqat papkaning o'ziga (rekursiv emas), chmod 750: egasi va guruh o'qiydi
+        # chown faqat papkaning o'ziga (rekursiv emas), chmod 750: egasi va guruh o'qiydi.
+        # Guruh FAQAT papka yangi yaratilganda o'rnatiladi: mavjud papkada guruh www-data (setgid usuli, DEPLOY.md)
+        # bo'lishi mumkin, uni har deployda qayta yozsak nginx rasmlarni o'qiy olmay qoladi. chmod 750 setgid bitini saqlaydi.
+        UP_OWNER="$(id -un)"; $SUDO test -d "$UPLOAD_DIR_PATH" || UP_OWNER="$(id -un):$(id -gn)"
         { $SUDO mkdir -p "$UPLOAD_DIR_PATH" \
-            && $SUDO chown "$(id -un)":"$(id -gn)" "$UPLOAD_DIR_PATH" \
+            && $SUDO chown "$UP_OWNER" "$UPLOAD_DIR_PATH" \
             && $SUDO chmod 750 "$UPLOAD_DIR_PATH"; } \
             || warn "Rasmlar papkasini tayyorlab bo'lmadi: $UPLOAD_DIR_PATH (DEPLOY.md dagi buyruqlarni qo'lda bajaring)"
-        say "Rasmlar papkasi: $UPLOAD_DIR_PATH (nginx o'qishi uchun DEPLOY.md dagi ACL buyrug'ini bir marta bajaring)"
+        say "Rasmlar papkasi: $UPLOAD_DIR_PATH (nginx o'qishi uchun DEPLOY.md dagi ACL yoki setgid buyrug'ini bir marta bajaring)"
     else
         warn "UPLOAD_DIR mutlaq yo'l bo'lishi kerak (hozir: $UPLOAD_DIR_PATH). Papka yaratilmadi."
     fi
