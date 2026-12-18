@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs');
 const multer = require('multer');
-const { MAX_UPLOAD_BYTES, getUploadDir, ensureUploadDir, detectImageType } = require('../config/uploads');
+const { MAX_UPLOAD_BYTES, getUploadDir, ensureUploadDir, detectImageType, checkFreeSpace } = require('../config/uploads');
 
 // Xotirada saqlash: diskka faqat tekshiruvdan o'tgan baytlar yoziladi
 const upload = multer({
@@ -51,6 +51,12 @@ async function uploadImage(req, res, next) {
         let dir;
         try {
             dir = await ensureUploadDir();
+            // Disk to'lib ketmasin: bo'sh joy kam bo'lsa yozmaymiz (507). statfs xatosi yuklashni to'smaydi.
+            const space = await checkFreeSpace(dir);
+            if (!space.ok) {
+                console.error(`Rasm saqlanmadi: bo'sh joy kam (${Math.floor(space.freeBytes / 1024 / 1024)} MB), papka=${dir}`);
+                return res.status(507).json({ message: "Serverda bo'sh joy yetarli emas, rasm yuklab bo'lmadi. Keyinroq urinib ko'ring" });
+            }
             // 'wx': mavjud faylni ustidan yozmaydi
             await fs.promises.writeFile(path.join(dir, name), req.file.buffer, { flag: 'wx', mode: 0o640 });
         } catch (err) {
