@@ -573,6 +573,17 @@ install_nginx() {
         warn "$target allaqachon bor va farq qiladi. Qo'shib yubormadim: qo'lda tekshiring."
         return 1
     fi
+    # Shablon include qiladigan snippet'lar (sarlavhalar va proxy sozlamalari). Mavjud farqli faylni bosib yozmaydi.
+    local snip_src snip_dst
+    $SUDO mkdir -p /etc/nginx/snippets
+    for snip_src in headers proxy; do
+        snip_dst="/etc/nginx/snippets/sakuramori-$snip_src.conf"
+        if [ -f "$snip_dst" ] && ! cmp -s "$ROOT/deploy/nginx/$snip_src.conf.snippet" "$snip_dst"; then
+            warn "$snip_dst allaqachon bor va farq qiladi. Bosib yozmadim: diff bilan solishtirib, qo'lda yangilang."
+            return 1
+        fi
+        [ -f "$snip_dst" ] || $SUDO install -m 644 "$ROOT/deploy/nginx/$snip_src.conf.snippet" "$snip_dst"
+    done
     $SUDO install -m 644 "$rendered" "$target"
     $SUDO ln -sfn "$target" "$link"
     if $SUDO nginx -t >/dev/null 2>&1; then
@@ -603,6 +614,7 @@ Qo'lda qolgan qadamlar:
 1) DNS: $APP_DOMAIN A yozuvi shu serverning IP'siga yo'naltirilgan bo'lsin.
    Tekshirish: getent hosts $APP_DOMAIN
 2) nginx ulanmagan bo'lsa: deploy.sh --nginx (yoki shablonni /etc/nginx/sites-available/$APP_DOMAIN ga nusxalab,
+   deploy/nginx/{headers,proxy}.conf.snippet ni /etc/nginx/snippets/sakuramori-{headers,proxy}.conf ga o'rnatib,
    sites-enabled ga symlink qiling, so'ng: sudo nginx -t && sudo systemctl reload nginx)
 3) HTTPS: sudo apt install certbot python3-certbot-nginx && sudo certbot --nginx -d $APP_DOMAIN
 4) Frontend o'qiladigan bo'lsin: namei -m $ROOT/frontend/index.html

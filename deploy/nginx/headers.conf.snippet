@@ -1,0 +1,22 @@
+# headers.conf.snippet: sakuramori.uz uchun xavfsizlik sarlavhalari (bitta joyda).
+# O'rnatiladigan joy: /etc/nginx/snippets/sakuramori-headers.conf
+#   (deploy.sh --nginx o'zi o'rnatadi; qo'lda: sudo install -m 644 deploy/nginx/headers.conf.snippet /etc/nginx/snippets/sakuramori-headers.conf)
+#
+# MUHIM (nginx qoidasi): location ichida BITTA add_header bo'lsa ham, server{} darajasidagi add_header'lar
+# o'sha location'da meros OLINMAYDI (jimgina yo'qoladi). Shuning uchun bu fayl:
+#   1) server { } darajasida include qilinadi (o'z add_header'i yo'q location'lar shuni meros oladi);
+#   2) o'z add_header'i bor HAR location ichida (masalan /uploads/) yana include qilinadi.
+# Bu yerga Content-Security-Policy QO'YMANG: /uploads/ o'zining qattiq CSP'sini qo'shadi, ikkitasi to'qnashadi.
+
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header X-Frame-Options "DENY" always;
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
+
+# HSTS: brauzer saytga faqat HTTPS bilan kirishga majbur bo'ladi. HTTP (80) javobida brauzerlar uni e'tiborsiz
+# qoldiradi, shuning uchun certbot 443 ni qo'shmaguncha zararsiz. Boshlanishi ataylab 5 daqiqa (max-age=300):
+# HTTPS buzilsa, foydalanuvchilar ko'pi bilan 5 daqiqa qulflanadi.
+# Bosqichma-bosqich oshiring (har bosqichda bir necha kun muammosiz ishlasin, sertifikat yangilanishi tekshirilgan bo'lsin):
+#   300 (5 daqiqa) -> 86400 (1 kun) -> 2592000 (30 kun) -> 31536000 (1 yil)
+# includeSubDomains va preload QO'SHMANG: boshqa subdomenlar HTTPS'siz bo'lishi mumkin, preload'dan qaytish oylab davom etadi.
+add_header Strict-Transport-Security "max-age=300" always;
