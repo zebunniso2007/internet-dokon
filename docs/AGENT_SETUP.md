@@ -14,7 +14,7 @@ Izoh va xabarlar o'zbek tilida bo'lishi kerak.
 ## 1. Nimalar kerak (tekshirish)
 ```bash
 for c in node npm git curl jq mysql; do printf "%-6s" $c; command -v $c || echo "YO'Q"; done
-node -v        # 18 yoki undan yuqori
+node -v        # 22 (npm test uchun 22.9 yoki yangiroq)
 systemctl is-active mysql     # active bo'lishi kerak
 ls backend/node_modules >/dev/null 2>&1 && echo "node_modules bor" || echo "node_modules YO'Q"
 ls backend/.env >/dev/null 2>&1 && echo ".env bor" || echo ".env YO'Q"
