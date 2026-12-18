@@ -57,20 +57,49 @@ function setEditMode(product) {
 setupImageUpload({ file: 's_image_file', url: 's_image', preview: 's_image_preview' });
 document.getElementById('s-cancel').addEventListener('click', () => setEditMode(null));
 
+// Forma qoidalari (backend validateProduct bilan bir xil).
+// Birinchi topilgan xatoni { id, text } ko'rinishida qaytaradi, xato bo'lmasa null.
+function validateSellerForm() {
+    const name = document.getElementById('s_name').value.trim();
+    const description = document.getElementById('s_description').value.trim();
+    const priceRaw = document.getElementById('s_price').value.trim();
+    const price = Number(priceRaw);
+    const category = document.getElementById('s_category').value;
+    const image = document.getElementById('s_image').value.trim();
+    if (name.length < 3) return { id: 's_name', text: 'Mahsulot nomi kamida 3 belgidan iborat bo\'lishi kerak' };
+    if (description.length < 10) return { id: 's_description', text: 'Tavsif kamida 10 belgidan iborat bo\'lishi kerak' };
+    if (!priceRaw || !Number.isFinite(price)) return { id: 's_price', text: 'Narxni kiriting' };
+    if (!Number.isInteger(price)) return { id: 's_price', text: 'Narx butun son bo\'lishi kerak (tiyin kiritilmaydi)' };
+    if (price < 1000) return { id: 's_price', text: 'Narx kamida 1000 so\'m bo\'lishi kerak' };
+    if (!category) return { id: 's_category', text: 'Kategoriyani tanlang' };
+    if (!image) return { id: 's_image', text: 'Mahsulot rasmi majburiy (rasm yuklang yoki https:// havola kiriting)' };
+    if (!/^(https?:\/\/|\/uploads\/)/i.test(image)) {
+        return { id: 's_image', text: 'Rasm manzili http:// yoki https:// bilan boshlanishi yoki yuklangan rasm bo\'lishi kerak' };
+    }
+    return null;
+}
+
 document.getElementById('seller-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = document.getElementById('s-msg');
+    const problem = validateSellerForm();
+    if (problem) {
+        msg.style.color = 'red';
+        msg.textContent = problem.text;
+        document.getElementById(problem.id).focus();
+        return;
+    }
     const wasEditing = editingId !== null;
     try {
         await apiFetch(wasEditing ? `/products/${editingId}` : '/products', {
             method: wasEditing ? 'PUT' : 'POST',
             body: {
-                name: document.getElementById('s_name').value,
-                description: document.getElementById('s_description').value,
+                name: document.getElementById('s_name').value.trim(),
+                description: document.getElementById('s_description').value.trim(),
                 price: Number(document.getElementById('s_price').value),
                 stock_qty: Number(document.getElementById('s_stock').value) || 0,
                 category_id: Number(document.getElementById('s_category').value) || null,
-                image_url: document.getElementById('s_image').value
+                image_url: document.getElementById('s_image').value.trim()
             }
         });
         setEditMode(null); // formani tozalaydi, yangi-mahsulot rejimiga qaytaradi

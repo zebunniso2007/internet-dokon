@@ -30,6 +30,14 @@ const PREFIX = `wave_test_${rnd()}_`;
 const PASSWORD = 'wave_test_Parol123';
 // Buyurtma uchun majburiy yetkazib berish ma'lumoti (POST /api/orders)
 const CONTACT = { phone: '+998901234567', address: 'Toshkent, Chilonzor 1-uy' };
+// Mahsulot yaratish/yangilash uchun to'g'ri (majburiy qoidalarga mos) ma'lumot:
+// tavsif 10+ belgi, rasm manzili bor, narx butun va 1000 dan kam emas.
+// category_id har testda o'z kategoriyasidan qo'shiladi.
+const PRODUCT_DEFAULTS = {
+    description: 'Sinov uchun mahsulot tavsifi',
+    price: 1500,
+    image_url: 'https://example.test/rasm.png'
+};
 // SQL LIKE uchun: "_" belgisi maxsus, shuning uchun qochiriladi
 const LIKE = PREFIX.replace(/_/g, '\\_') + '%';
 
@@ -94,8 +102,8 @@ function createContext() {
     ctx.makeProduct = async (seller, { price = 10, stock = 5, categoryId = null } = {}) => {
         const name = `${PREFIX}mahsulot_${rnd()}`;
         const r = await execute(
-            'INSERT INTO products (name, price, stock_qty, category_id, seller_id) VALUES (?, ?, ?, ?, ?)',
-            [name, price, stock, categoryId, seller.id]
+            'INSERT INTO products (name, description, price, stock_qty, category_id, image_url, seller_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [name, PRODUCT_DEFAULTS.description, price, stock, categoryId, PRODUCT_DEFAULTS.image_url, seller.id]
         );
         return { id: r.insertId, name, price, stock };
     };
@@ -161,4 +169,4 @@ function createContext() {
     return ctx;
 }
 
-module.exports = { PREFIX, PASSWORD, CONTACT, rnd, createContext };
+module.exports = { PREFIX, PASSWORD, CONTACT, PRODUCT_DEFAULTS, rnd, createContext };
