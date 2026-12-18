@@ -4,3 +4,5 @@ node_modules/
 .claude/
 CLAUDE_HANDOFF.md
 backend/uploads/
+.env.*
+!.env.example
