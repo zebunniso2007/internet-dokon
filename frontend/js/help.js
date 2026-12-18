@@ -80,6 +80,7 @@
         var launcher = el('button', 'help-launcher', 'Yordam');
         launcher.type = 'button';
         launcher.id = 'help-launcher';
+        launcher.title = 'Yordam';
         launcher.setAttribute('aria-haspopup', 'dialog');
         launcher.setAttribute('aria-expanded', 'false');
         launcher.setAttribute('aria-controls', 'help-panel');

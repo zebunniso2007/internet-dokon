@@ -928,3 +928,19 @@ form.help-form { max-width: none; margin: 0; padding: 8px 12px 12px; border-radi
     nav .nav-role .nav-label { font-size: 14px; }
     .bottom-nav-item { min-width: 0; }
 }
+
+/* Yordam va Fasl tugmalari telefonda kichik doira (pastki panel ustida, yonma-yon), kontentni yopmasin:
+   pastga aylantirganda yashirinadi (season.js), sahifa oxirida footer ostida joy qoldiriladi. */
+@media (max-width: 767px) {
+    .season-selector { right: 10px; bottom: calc(100px + env(safe-area-inset-bottom)); }
+    .help-launcher {
+        right: 62px; bottom: calc(100px + env(safe-area-inset-bottom));
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 44px; height: 44px; padding: 0; font-size: 0;
+    }
+    .help-launcher::before { content: '?'; font-size: 22px; font-weight: 800; line-height: 1; }
+    .season-selector, .help-launcher { transition: opacity .2s, transform .2s, visibility .2s; }
+    html.fab-away .season-selector, html.fab-away .help-launcher { opacity: 0; visibility: hidden; transform: translateY(16px); pointer-events: none; }
+    .help-panel { bottom: calc(76px + env(safe-area-inset-bottom)); max-height: min(68vh, 540px); max-height: min(68dvh, 540px); }
+    .site-footer { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
+}
