@@ -85,6 +85,14 @@ for arg in "$@"; do
 done
 [ "$RESTORE_DB" = 0 ] || [ "$ROLLBACK" = 1 ] || { echo "XATO: --restore-db faqat --rollback bilan ishlatiladi." >&2; exit 1; }
 
+# root bilan ishga tushirish TAQIQLANGAN (istisno yo'q): backend xizmati, git fayllari, .env va zaxiralar root
+# egaligiga o'tib qoladi. Oddiy foydalanuvchi bilan ishga tushiring; kerakli joyda skript sudo ni o'zi chaqiradi.
+# git pull dan OLDIN tekshiriladi, aks holda repo fayllari root nomidan yozilib qolardi.
+if [ "$(id -u)" -eq 0 ]; then
+    echo "XATO: deploy.sh ni root (yoki sudo) bilan ishga tushirmang. Oddiy foydalanuvchi bilan: ./deploy.sh" >&2
+    exit 1
+fi
+
 # --- 0. git pull (faqat fast-forward). Skript o'zi o'zgarishi mumkin, shuning uchun yangilangach o'zini qayta ishga tushiradi ---
 if [ "$ROLLBACK" = 0 ] && [ "$NO_PULL" = 0 ] && [ -z "${DEPLOY_PULLED:-}" ] && [ -d "$ROOT/.git" ]; then
     printf '==> git pull (--ff-only)\n'
@@ -203,9 +211,6 @@ SUDO=""
 if [ "$LOCAL_TEST" = 0 ] && [ "$(id -u)" -ne 0 ]; then
     need sudo "systemd xizmati uchun root huquqi kerak."
     SUDO="sudo"
-fi
-if [ "$LOCAL_TEST" = 0 ] && [ "$(id -u)" -eq 0 ]; then
-    warn "root bilan ishlayapsiz: backend xizmati ham root huquqi bilan ishlaydi. Tavsiya: oddiy foydalanuvchi bilan ishga tushiring (sudo ni skript o'zi ishlatadi)."
 fi
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
 [ "$NODE_MAJOR" -ge "$REQUIRED_NODE_MAJOR" ] || die "Node $REQUIRED_NODE_MAJOR+ kerak (hozir: $(node -v))."
@@ -372,7 +377,7 @@ do_rollback() {
             say "orders.phone/address ga standart '-' qo'yildi"
         fi
     fi
-    (cd "$BACKEND" && npm ci --omit=dev) || { warn "npm ci xato berdi; servis ishga tushirilmoqda urinib ko'riladi"; }
+    (cd "$BACKEND" && npm ci --omit=dev --ignore-scripts) || { warn "npm ci xato berdi; servis ishga tushirilmoqda urinib ko'riladi"; }
     sctl start "$APP_NAME"
     if health_wait; then say "Backend javob beryapti (rollback tugadi)"; else
         sctl status "$APP_NAME" --no-pager -n 20 || true
@@ -389,7 +394,9 @@ if [ "$ROLLBACK" = 1 ]; then do_rollback; exit 0; fi
 
 # --- 3. Paketlar ---
 say "npm paketlarini o'rnatish"
-(cd "$BACKEND" && npm ci --omit=dev)
+# --ignore-scripts: paketlarning preinstall/postinstall skriptlari ishga tushmaydi (zararli paket server'da kod
+# bajara olmasin). Hozirgi production paketlarida install skripti yo'q (faqat dev'dagi fsevents, u o'rnatilmaydi).
+(cd "$BACKEND" && npm ci --omit=dev --ignore-scripts)
 
 # --- 4. Baza ---
 say "Baza holatini tekshirish"
@@ -549,8 +556,20 @@ say "Birinchi backup tekshiruvi"
 BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || warn "Backup xatolik berdi. Qo'lda ko'ring: $BACKUP_SCRIPT"
 
 # --- 9. Nginx ---
+# Shablonga sed bilan qo'yiladigan qiymatlarni tekshirish: noto'g'ri belgi (| ; { } bo'sh joy, yangi qator) nginx
+# konfiguratsiyasiga yangi direktiva qo'shib yuborishi yoki sed ifodasini buzishi mumkin.
+validate_nginx_vars() {
+    [[ "$APP_DOMAIN" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] \
+        || die "APP_DOMAIN noto'g'ri: '$APP_DOMAIN' (faqat kichik harf, raqam, nuqta va chiziqcha; masalan sakuramori.uz)"
+    [[ "$FRONTEND_DIR" =~ ^/[A-Za-z0-9._/-]+$ ]] && [[ "$FRONTEND_DIR" != *..* ]] \
+        || die "FRONTEND_DIR noto'g'ri: '$FRONTEND_DIR' (mutlaq yo'l; faqat harf, raqam, . _ / -; '..' bo'lmasin)"
+    [[ "$APP_PORT" =~ ^[1-9][0-9]{0,4}$ ]] && [ "$APP_PORT" -le 65535 ] \
+        || die "PORT noto'g'ri: '$APP_PORT' (1 dan 65535 gacha butun son)"
+}
+
 install_nginx() {
     local rendered
+    validate_nginx_vars
     rendered="$(mktemp)"
     sed -e "s|sakuramori\.uz|$APP_DOMAIN|g" \
         -e "s|__FRONTEND_DIR__|$FRONTEND_DIR|g" \
