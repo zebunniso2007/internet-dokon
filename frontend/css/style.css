@@ -868,3 +868,11 @@ form.help-form { max-width: none; margin: 0; padding: 8px 12px 12px; border-radi
 #login-form .forgot-link-row { margin-top: 8px; }
 .pay-option input[type="radio"] { width: 20px; min-height: 0; margin: 0; padding: 0; }
 .help-chips { max-height: 170px; }
+
+/* ===== Navbar: "Bosh sahifa" tugmasi (api.js addHomeLink) ===== */
+/* Telefonda yashirin: pastki panelda "Asosiy" bor. Kompyuterda (>=768px) ko'rinadi. */
+.nav-home { display: none; }
+@media (min-width: 768px) {
+    .nav-home { display: flex; }
+    .nav-home.active { color: var(--brand); background: var(--tint); }
+}
