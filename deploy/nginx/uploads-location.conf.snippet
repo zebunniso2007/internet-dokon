@@ -1,9 +1,9 @@
 # Rasm yuklash va API uchun nginx bloklari: MAVJUD (certbot o'zgartirgan) sakuramori.uz server { } ichiga qo'lda qo'shiladi.
 # Yangi o'rnatishda kerak emas: deploy/nginx/sakuramori.uz.conf shabloni bularni allaqachon o'z ichiga oladi.
-# Tartib: DEPLOY.md "Mahsulot rasmlari" va OPS.md 7.7. O'zgartirgach: sudo nginx -t && sudo systemctl reload nginx
+# Tartib: DEPLOY.md "Mahsulot rasmlari" va docs/OPS.md 7.7. O'zgartirgach: sudo nginx -t && sudo systemctl reload nginx
 #
 # Shartlar:
-#   1) snippets/sakuramori-headers.conf va snippets/sakuramori-proxy.conf o'rnatilgan (OPS.md 7.1, 7.7).
+#   1) snippets/sakuramori-headers.conf va snippets/sakuramori-proxy.conf o'rnatilgan (docs/OPS.md 7.1, 7.7).
 #   2) http{} darajasida zonalar bor: sayt faylining ENG TEPASIGA (server { } dan oldin, tashqarida) shu qatorlarni qo'shing
 #      (sites-enabled fayli http{} ichiga ulanadi, shuning uchun u yer http darajasi):
 #        limit_req_zone $binary_remote_addr zone=sakuramori_api:10m rate=20r/s;

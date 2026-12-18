@@ -1,18 +1,18 @@
-# HISTORY.md: bajarilgan ishlar (qisqa). Batafsil rejalar: TASKS.md, server: DEPLOY.md va OPS.md
+# HISTORY.md: bajarilgan ishlar (qisqa). Batafsil rejalar: docs/TASKS.md, server: DEPLOY.md va docs/OPS.md
 
 Sana: 2026-12-16. VPS agenti uchun prompt: AGENT_VPS_PROMPT.md. Hammasi `integrate2` branchida (main ga hali qo'shilmagan bo'lishi mumkin: `git log main..integrate2`).
 
 ## Bajarildi
 | Ish | Qayerda |
 |---|---|
-| Test himoyasi (faqat `*_test` baza, productionda to'xtaydi) | `backend/tests/helpers/index.js`, `AGENT_SETUP.md` |
+| Test himoyasi (faqat `*_test` baza, productionda to'xtaydi) | `backend/tests/helpers/index.js`, `docs/AGENT_SETUP.md` |
 | `alert/confirm` o'rniga `UI.confirm/alert/toast` | `frontend/js/ui.js` |
 | Vaqtinchalik parol (24 soat), majburiy parol almashtirish | `authController.js`, `middleware/auth.js`, `frontend/change-password.html` |
 | Buyurtmada telefon/manzil/izoh, naqd to'lov, maxfiylik qoidalari | `orderController.js`, `cart.js`, `migration_20261216_order_contact.sql` |
 | Yangi dizayn, brend, animatsiya, 5 ta sahifa (about, contact, terms, privacy, delivery), SEO | `frontend/css/style.css`, `js/brand.js`, `frontend/assets/` |
 | Rasm yuklash (multer, magic-byte, nginx beradi) | `uploadController.js`, `config/uploads.js`, `deploy/nginx/uploads-location.conf.snippet` |
 | Kategoriya PUT/DELETE, do'kon nomi (`shop_name`), `/api/health`, graceful shutdown, so'rov logi | `backend/src` |
-| OPS qo'llanma, `publish-frontend.sh`, `bump-version.sh`, `backup-offsite.sh`, nginx kuchaytirish | `OPS.md`, `scripts/` |
+| OPS qo'llanma, `publish-frontend.sh`, `bump-version.sh`, `backup-offsite.sh`, nginx kuchaytirish | `docs/OPS.md`, `scripts/` |
 | Audit tuzatishlari: login kaliti, CORS, JSON 404, id tekshiruv, nginx `/api` limit | commit `77a70b6` |
 | Frontend QA tuzatishlari (login xato matni, klaviatura, 360px overflow, kontrast) | `frontend/js/api.js`, `orders.js`, `seller.js`, `css/style.css` |
 | Admin uchun foydalanuvchi qidirish (`GET /api/auth/users?q=`) va admin sahifasida qidiruv formasi | `adminController.js`, `admin.html`, `admin.js` |

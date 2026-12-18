@@ -23,7 +23,7 @@ Hujjat `backend/src/routes/*.js` va `controllers/*.js` fayllaridan olingan.
 - Rollar: `customer` (mijoz), `seller` (sotuvchi), `admin`. Jadvallarda "Kim" ustuni: Ommaviy / Mijoz (har qanday kirgan foydalanuvchi) / Sotuvchi (sotuvchi yoki admin) / Admin.
 - `:id` yo'l parametri faqat musbat butun son bo'lishi kerak (1-10 xona); aks holda 404 `{ "message": "Topilmadi" }` (savat, buyurtma, mahsulot yo'llarida).
 - Noma'lum yo'l: 404 `{ "message": "Topilmadi" }`. Kutilmagan xato: 500 `{ "message": "Serverda kutilmagan xatolik yuz berdi" }` (ichki tafsilot chiqmaydi).
-- Umumiy xato kodlari: 400 noto'g'ri so'rov, 401 token yo'q/yaroqsiz, 403 ruxsat yo'q, 404 topilmadi, 409 ziddiyat, 413 hajm katta, 429 juda ko'p so'rov, 500 server xatosi.
+- Umumiy xato kodlari: 400 noto'g'ri so'rov, 401 token yo'q/yaroqsiz, 403 ruxsat yo'q, 404 topilmadi, 409 ziddiyat, 413 hajm katta, 429 juda ko'p so'rov, 500 server xatosi, 507 serverda bo'sh joy yetarli emas (faqat rasm yuklash).
 - CORS: `CORS_ORIGINS` berilsa faqat shu manzillar, bo'sh bo'lsa hammaga (development).
 
 ## 2. Autentifikatsiya
@@ -57,7 +57,7 @@ Xotirada hisoblanadi (server qayta ishga tushsa nolga tushadi). Oshsa: 429 `{ "m
 | `POST /api/auth/register` | IP bo'yicha soatiga 20 ta |
 | `PUT /api/auth/password` | Foydalanuvchi bo'yicha 15 daqiqada 10 ta |
 | `POST /api/auth/users/:id/temp-password` | Admin bo'yicha soatiga 20 ta |
-| `POST /api/uploads` | Foydalanuvchi bo'yicha soatiga 60 ta |
+| `POST /api/uploads` | Foydalanuvchi bo'yicha soatiga 30 ta urinish (noto'g'ri so'rovlar ham sanaladi); sutkasiga 20 ta saqlangan rasm (`UPLOAD_USER_DAILY_MAX`); barcha foydalanuvchilar bo'yicha sutkasiga 500 ta (`UPLOAD_GLOBAL_DAILY_MAX`) |
 | `POST /api/auth/forgot-request` | IP bo'yicha 5/soat, bir email uchun 3/soat (xotirada) |
 
 Qiymatlar `.env` orqali o'zgarishi mumkin (masalan `LOGIN_RATE_MAX`, `REGISTER_RATE_MAX`). Production'da nginx ham `/api` ga umumiy limit qo'yadi (`deploy/nginx/sakuramori.uz.conf`).
@@ -246,12 +246,12 @@ Tana: `{ "status": "shipped" }`. Holat faqat oldinga: `pending -> paid -> shippe
 
 ## 10. Rasm yuklash
 ### POST /api/uploads
-Kim: Sotuvchi (sotuvchi yoki admin). `multipart/form-data`, fayl maydoni nomi **`image`** (faqat bitta fayl). Hajm 3 MB gacha. Faqat JPEG, PNG, WebP (fayl ichidagi bayt bo'yicha tekshiriladi, mijoz bergan nom ishlatilmaydi). Limit: soatiga 60 ta.
+Kim: Sotuvchi (sotuvchi yoki admin). `multipart/form-data`, fayl maydoni nomi **`image`** (faqat bitta fayl). Hajm 3 MB gacha. Faqat JPEG, PNG, WebP (fayl ichidagi bayt bo'yicha tekshiriladi, mijoz bergan nom ishlatilmaydi). Limitlar: foydalanuvchiga soatiga 30 ta urinish (`UPLOAD_RATE_MAX`) va sutkasiga 20 ta saqlangan rasm (`UPLOAD_USER_DAILY_MAX`), hammaga birgalikda sutkasiga 500 ta (`UPLOAD_GLOBAL_DAILY_MAX`).
 
 ```json
 201 { "url": "/uploads/3f2a9c...e1.jpg" }
 ```
-Xatolar: 400 (`Rasm fayli yuborilmadi ("image" maydoni)`, `Rasm "image" maydonida yuborilishi kerak`, `Faqat JPEG, PNG yoki WebP rasm yuklash mumkin`, `Yuklash so'rovi noto'g'ri`), 401, 403, 413 `Rasm hajmi 3 MB dan oshmasligi kerak`, 429.
+Xatolar: 400 (`Rasm fayli yuborilmadi ("image" maydoni)`, `Rasm "image" maydonida yuborilishi kerak`, `Faqat JPEG, PNG yoki WebP rasm yuklash mumkin`, `Yuklash so'rovi noto'g'ri`), 401, 403, 413 `Rasm hajmi 3 MB dan oshmasligi kerak`, 429 (`Juda ko'p rasm yuklash urinishi. ...`, `Bugungi rasm yuklash limitingiz tugadi. ...` yoki umumiy `Bugungi rasm yuklash limiti tugadi. ...`; `Retry-After` sarlavhasi bilan), 507 `Serverda bo'sh joy yetarli emas, rasm yuklab bo'lmadi. Keyinroq urinib ko'ring` (diskda `UPLOAD_MIN_FREE_MB`, standart 2048 MB, dan kam joy qolganda).
 Olingan `url` mahsulotning `image_url` maydoniga yoziladi. Production'da `/uploads/` ni nginx beradi.
 
 ## 11. Yangi endpointlar

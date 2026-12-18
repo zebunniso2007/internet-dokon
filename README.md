@@ -4,7 +4,7 @@ Universitetning "Individual loyiha" fani uchun oddiy internet do'kon (kiyim-kech
 
 ## Talablar
 
-- Node.js 18 yoki undan yuqori
+- Node.js 22 (LTS; `npm test` uchun 22.9 yoki yangiroq)
 - MySQL 8 (yoki 5.7+)
 - Frontend uchun oddiy statik server: `python3` yoki VS Code Live Server
 
@@ -55,7 +55,20 @@ cd frontend
 python3 -m http.server 8080      # http://localhost:8080
 ```
 
-Yoki VS Code'da `frontend/index.html` ni **Live Server** bilan oching. Frontend backend manziliga `frontend/js/api.js` dagi `API_BASE` orqali murojaat qiladi (standart: port 5000).
+Yoki VS Code'da `frontend/index.html` ni **Live Server** bilan oching. Frontend backend manziliga `frontend/js/api.js` dagi `API_BASE` orqali murojaat qiladi.
+
+### API manzili (`/api` li va `/api` siz ko'rinish)
+
+`frontend/js/config.js` manzilni o'zi tanlaydi, qo'lda o'zgartirish shart emas:
+
+| Qanday ochildi | Frontend backend'ga qayerga murojaat qiladi |
+|---|---|
+| Lokal statik server: `http.server` (8080) yoki Live Server (5500) | `http://<host>:5000/api` (`/api` siz sozlama, backend alohida 5000-portda) |
+| Server yoki lokal nginx (80/443 port) | `/api` (bitta manzil, nginx so'rovni backend'ga uzatadi) |
+
+- Boshqa portda statik server ishlatsangiz, `config.js` dagi portlar ro'yxatiga qo'shing.
+- Telefondan lokal tarmoq orqali sinash uchun backend'ni `HOST=0.0.0.0` bilan ishga tushiring (standart holatda faqat shu kompyuterdan ochiladi).
+- Backend alohida domenda bo'lsa: `config.js` ga to'liq manzil yozing yoki `API_BASE=https://api.dokon.uz/api ./deploy.sh`.
 
 ## Birinchi admin
 
@@ -93,7 +106,7 @@ Sotuvchi bo'lish: `PUT /api/auth/become-seller` arizani `pending` holatiga o'tka
 
 ## API qisqa jadvali
 
-Barcha yo'llar `/api` prefiksi bilan. Himoyalangan yo'llar `Authorization: Bearer <token>` sarlavhasini talab qiladi.
+Asosiy yo'llar quyida; to'liq ro'yxat (rasm yuklash, health, parol so'rovlari va boshqalar) [API.md](API.md) da. Barcha yo'llar `/api` prefiksi bilan. Himoyalangan yo'llar `Authorization: Bearer <token>` sarlavhasini talab qiladi.
 
 | Yo'nalish | Endpoint | Kim uchun |
 |---|---|---|
@@ -130,24 +143,50 @@ Barcha yo'llar `/api` prefiksi bilan. Himoyalangan yo'llar `Authorization: Beare
 ```
 backend/
   server.js              kirish nuqtasi
-  sql/schema.sql         baza sxemasi
-  sql/seed.sql           kategoriyalar
+  .env.example           muhit o'zgaruvchilari namunasi
+  sql/                   schema.sql, seed.sql, seed_demo.sql, migration_*.sql
+  scripts/               yetim rasmlarni tozalash
   src/app.js             Express ilovasi, marshrutlar
   src/routes/            API marshrutlari
   src/controllers/       biznes mantiq
-  src/middleware/        auth, xatoliklarni qayta ishlash
-  src/config/db.js       MySQL ulanishi
+  src/middleware/        auth, limitlar, so'rov logi, xatoliklarni qayta ishlash
+  src/config/            MySQL ulanishi, tinglash manzili, ro'yxat chegarasi, rasm yuklash
+  tests/                 avtomatik testlar
 frontend/
   *.html                 sahifalar
   css/style.css          dizayn
   js/                    sahifa skriptlari, api.js markaziy fayl
+  assets/                logo, shriftlar, demo rasmlar
+scripts/                 backup, frontend nashri, demo rasmlar
+deploy/                  nginx va systemd shablonlari
+docs/                    qo'shimcha hujjatlar
+.github/workflows/       CI (testlar)
+deploy.sh                serverga o'rnatish va yangilash
 ```
+
+To'liq daraxt va har faylning vazifasi: [docs/PROJECT_TREE.md](docs/PROJECT_TREE.md).
 
 ## Serverga chiqarish va xavfsizlik
 
-- `DEPLOY.md`: serverga o'rnatish va release buyrug'i (`git pull && ./deploy.sh && ./scripts/publish-frontend.sh`).
-- `OPS.md`: server xavfsizligi (SSH, ufw, fail2ban, nginx, MySQL), off-server backup va tiklash mashqi.
+Serverda backend `internet-dokon` nomli **systemd** xizmati sifatida ishlaydi (`./deploy.sh` yaratadi), frontend'ni va rasmlarni nginx beradi.
+
+- [DEPLOY.md](DEPLOY.md): serverga o'rnatish va release buyrug'i (`git pull && ./deploy.sh && ./scripts/publish-frontend.sh`).
+- [docs/OPS.md](docs/OPS.md): server xavfsizligi (SSH, ufw, fail2ban, nginx, MySQL), off-server backup va tiklash mashqi.
 - `scripts/publish-frontend.sh` frontend'ni nusxalab, `?v=` ni yangilab, `/var/www/sakuramori` ga yuboradi (kesh yangilanishi uchun).
+
+## Hujjatlar
+
+| Fayl | Nima haqida |
+|---|---|
+| [API.md](API.md) | Barcha endpointlar, autentifikatsiya, limitlar, curl namunalari |
+| [DEPLOY.md](DEPLOY.md) | Serverga chiqarish, backup, rollback |
+| [LOYIHA_HIMOYASI.md](LOYIHA_HIMOYASI.md) | Loyiha himoyasi: stek, baza, jarayonlar, xavfsizlik va 15 ta qiyin savol |
+| [AGENT_VPS_PROMPT.md](AGENT_VPS_PROMPT.md) | VPS'da ishlaydigan agent uchun yo'naltiruvchi prompt |
+| [docs/OPS.md](docs/OPS.md) | Server xavfsizligi va ishonchliligi |
+| [docs/AGENT_SETUP.md](docs/AGENT_SETUP.md) | Yangi kompyuterda muhitni sozlash, test bazasi |
+| [docs/TASKS.md](docs/TASKS.md) | Vazifalar ro'yxati |
+| [docs/HISTORY.md](docs/HISTORY.md) | Bajarilgan ishlar |
+| [docs/PROJECT_TREE.md](docs/PROJECT_TREE.md) | Loyiha daraxti |
 
 ## Testlar
 
@@ -157,8 +196,9 @@ npm install
 npm test
 ```
 
+- Hozir 289 ta test bor (2026-12-18 holati).
 - Testlar Node.js ichki `node:test` kutubxonasida yozilgan (yangi paket kerak emas), `backend/tests/` papkasida.
-- Testlar faqat alohida test bazasida ishlaydi (`DB_NAME` nomi `_test` bilan tugashi shart, masalan `internet_dokon_test`; aks holda test darhol to'xtaydi). Yaratish va ishga tushirish: `AGENT_SETUP.md` 3a bo'limi.
+- Testlar faqat alohida test bazasida ishlaydi (`DB_NAME` nomi `_test` bilan tugashi shart, masalan `internet_dokon_test`; aks holda test darhol to'xtaydi). Yaratish va ishga tushirish: [docs/AGENT_SETUP.md](docs/AGENT_SETUP.md) 3a bo'limi.
 - Har test yaratgan hamma narsa (foydalanuvchi, mahsulot, kategoriya, buyurtma) nomi `wave_test_` bilan boshlanadi va fayl oxirida o'chiriladi. Mavjud ma'lumotga tegilmaydi.
 - Test o'rtada to'xtab qolsa, qoldiqni `wave_test_%` bo'yicha qidirib qo'lda o'chirish mumkin.
 - `todo` bilan belgilangan testlar ma'lum xatolarni bildiradi (xato tuzatilganda ular o'tadi).
