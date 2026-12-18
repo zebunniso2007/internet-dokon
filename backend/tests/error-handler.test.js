@@ -81,3 +81,47 @@ test('haqiqiy body-parser xatosi: buzuq JSON ichidagi parol logga tushmaydi', as
     assert.ok(!log.includes(SECRET), 'xom tana logga tushmasligi kerak');
     assert.match(log, /entity\.parse\.failed/);
 });
+
+// ---- LOW-4: MySQL xatolarida foydalanuvchi qiymati va path tozalash ----
+
+test('5xx MySQL xatosi: sqlMessage/message/sql (email) logga tushmaydi, faqat code/errno/sqlState va stack kadrlari', () => {
+    const email = 'wave_test_shaxsiy@example.com';
+    const err = Object.assign(new Error(`Duplicate entry '${email}' for key 'users.email'`), {
+        code: 'ER_DUP_ENTRY', errno: 1062, sqlState: '23000',
+        sqlMessage: `Duplicate entry '${email}' for key 'users.email'`,
+        sql: `INSERT INTO users (email) VALUES ('${email}')`
+    });
+    const res = fakeRes();
+    const log = captureLogs(() => errorHandler(err, { method: 'POST', path: '/api/auth/register' }, res, () => {}));
+    assert.equal(res.code, 500);
+    assert.equal(res.body.message, 'Serverda kutilmagan xatolik yuz berdi');
+    assert.ok(!log.includes(email), 'email logga tushmasligi kerak');
+    assert.ok(!/Duplicate entry/.test(log));
+    assert.ok(!/INSERT INTO/.test(log));
+    assert.match(log, /code=ER_DUP_ENTRY/);
+    assert.match(log, /errno=1062/);
+    assert.match(log, /sqlState=23000/);
+    assert.match(log, /at /, 'stack kadrlari qoladi');
+    assert.match(log, /POST \/api\/auth\/register/);
+});
+
+test('5xx oddiy xato (SQL emas): xabar va stack avvalgidek logda', () => {
+    const log = captureLogs(() => errorHandler(new Error('Ichki xato 42'), { method: 'GET', path: '/x' }, fakeRes(), () => {}));
+    assert.match(log, /Ichki xato 42/);
+});
+
+test('path 200 belgigacha kesiladi va boshqaruv belgilari (yangi qator) tozalanadi: 4xx va 5xx', () => {
+    const long = '/api/' + 'a'.repeat(5000);
+    const log4 = captureLogs(() => errorHandler(Object.assign(new Error('x'), { status: 400, type: 'entity.parse.failed' }), { method: 'GET', path: long }, fakeRes(), () => {}));
+    const logged = /GET (\S+) status/.exec(log4)[1];
+    assert.equal(logged.length, 200);
+    assert.ok(log4.length < 400);
+
+    const evil = '/api/x\nSun Jan 1 Server xatosi: soxta qator\r\u0007\u001b[31m';
+    const log5 = captureLogs(() => errorHandler(new Error('y'), { method: 'GET', path: evil }, fakeRes(), () => {}));
+    const first = log5.split('\n')[0];
+    assert.ok(first.includes('/api/xSun Jan 1 Server xatosi: soxta qator[31m'), first);
+    assert.ok(!/[\u0000-\u0009\u000b-\u001f\u007f]/.test(first));
+    const log4b = captureLogs(() => errorHandler(Object.assign(new Error('x'), { status: 404 }), { method: 'GET', path: evil }, fakeRes(), () => {}));
+    assert.equal(log4b.split('\n').length, 1, '4xx logi bitta qator bo\'lishi kerak');
+});

@@ -6,18 +6,43 @@ const BODY_ERROR_MESSAGES = {
     'entity.parse.failed': 'So\'rov tanasidagi JSON noto\'g\'ri'
 };
 
+const MAX_LOG_PATH = 200;
+
+// Logga yoziladigan matndan boshqaruv belgilarini (yangi qator ham) olib tashlaydi va uzunligini kesadi (log buzish/to'ldirishdan himoya).
+function cleanForLog(value, max) {
+    return String(value).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, '').slice(0, max);
+}
+
+// MySQL (mysql2) xatosimi? Ularning message/sqlMessage qismida foydalanuvchi qiymati (masalan email) bo'lishi mumkin
+// ("Duplicate entry 'a@b.c' for key ..."), shuning uchun matni logga yozilmaydi.
+function isSqlError(err) {
+    return err.sqlMessage !== undefined || err.sqlState !== undefined || err.sql !== undefined;
+}
+
+// Faqat stack kadrlari ("    at ..."): birinchi qator (xato xabari) tashlanadi
+function stackFramesOnly(stack) {
+    return String(stack).split('\n').filter((l) => /^\s+at /.test(l)).join('\n');
+}
+
 // Xatoni logga yozadi. MUHIM: `err.body` (body-parser xom so'rov tanasini shu yerga qo'yadi, unda parol
 // bo'lishi mumkin) hech qachon logga chiqmaydi, shuning uchun xato obyektining o'zi emas, faqat tanlangan maydonlar yoziladi.
 // 4xx: faqat err.type, err.status, method, path. 5xx: shular + stack (body'siz).
+// MySQL xatosida err.message/sqlMessage/sql yozilmaydi: faqat code, errno, sqlState va stack kadrlari.
+// path 200 belgigacha kesiladi va boshqaruv belgilaridan tozalanadi.
 function logError(err, req, status) {
-    const method = (req && req.method) || '-';
-    const path = (req && req.path) || '-';
+    const method = cleanForLog((req && req.method) || '-', 16);
+    const path = cleanForLog((req && req.path) || '-', MAX_LOG_PATH);
     if (status < 500) {
-        console.error(`So'rov xatosi: ${method} ${path} status=${status} type=${err.type || '-'}`);
+        console.error(`So'rov xatosi: ${method} ${path} status=${status} type=${cleanForLog(err.type || '-', 60)}`);
+        return;
+    }
+    if (isSqlError(err)) {
+        const parts = [`code=${cleanForLog(err.code || '-', 60)}`, `errno=${cleanForLog(err.errno === undefined ? '-' : err.errno, 20)}`, `sqlState=${cleanForLog(err.sqlState || '-', 10)}`];
+        console.error(`Server xatosi (SQL): ${method} ${path} status=${status} ${parts.join(' ')}\n${stackFramesOnly(err.stack || '')}`);
         return;
     }
     const detail = err.stack || err.message || String(err);
-    console.error(`Server xatosi: ${method} ${path} status=${status}${err.code ? ` code=${err.code}` : ''}\n${detail}`);
+    console.error(`Server xatosi: ${method} ${path} status=${status}${err.code ? ` code=${cleanForLog(err.code, 60)}` : ''}\n${detail}`);
 }
 
 // Express'ning umumiy xato ishlovchisi: xatoni logga yozib, mijozga o'zbekcha { message } JSON qaytaradi.
