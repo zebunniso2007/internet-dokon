@@ -1,6 +1,6 @@
 # Internet do'kon tizimi — Backend (MySQL versiyasi)
 
-Node.js + Express + MySQL. Struktura va API yo'llar Oracle versiyasi bilan bir xil — faqat ma'lumotlar bazasi qatlami almashtirildi.
+Node.js + Express + MySQL (baza nomi: `internet_dokon`).
 
 ## Ishga tushirish
 
@@ -24,7 +24,7 @@ Node.js + Express + MySQL. Struktura va API yo'llar Oracle versiyasi bilan bir x
 
 ## Diqqat: frontend bilan farqi
 
-Oracle versiyasida ustun nomlari katta harflarda qaytgan edi (`p.NAME`, `p.PRICE`...). **MySQL'da ustun nomlari aynan schema'dagidek — kichik harfda** qaytadi (`p.name`, `p.price`...).
+**MySQL'da ustun nomlari aynan schema'dagidek — kichik harfda** qaytadi (`p.name`, `p.price`...).
 
 Shuning uchun frontend'dagi JS fayllarini ham shunga moslab yangiladim — pastdagi `internet-dokon-frontend-mysql.zip`'ni torting, u aynan shu backend bilan ishlaydi.
 
