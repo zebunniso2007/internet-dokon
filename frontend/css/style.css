@@ -906,3 +906,10 @@ form.help-form { max-width: none; margin: 0; padding: 8px 12px 12px; border-radi
 .admin-tabs.fade-l { --fade-l: 32px; }
 .admin-tabs.fade-r { --fade-r: 32px; }
 .admin-tab { scroll-snap-align: center; min-height: 44px; }
+
+/* Admin jadvallari: sarlavha qatori jadvalning to'liq kengligini egallasin.
+   Sabab: telefonda umumiy `table { display: block }` qoidasi jadvalni blokka aylantirib, ichki qatorlarni kontent kengligigacha toraytirardi.
+   Endi jadval o'z o'rami (.table-scroll) ichida oddiy jadval bo'lib qoladi, aylantirish esa o'ramda. */
+.table-scroll { max-width: 100%; -webkit-overflow-scrolling: touch; }
+.table-scroll > table { display: table; width: 100%; table-layout: auto; }
+.table-scroll > table th { white-space: nowrap; }
