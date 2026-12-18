@@ -16,7 +16,6 @@
 
     let toastRegion = null;
 
-    // Toast uchun konteyner. Sahifa oxirida yuklanadi, shuning uchun body bor.
     // Toast xabarlari joylashadigan konteynerni bir marta yaratadi va qaytaradi.
     // Kirish: yo'q. Chiqish: konteyner elementi (div).
     function getToastRegion() {
@@ -41,7 +40,6 @@
         return btn;
     }
 
-    // Tab va Shift+Tab fokusni modal ichida ushlab turadi, Esc esa bekor qiladi
     // Modal ochiq bo'lganda klaviaturani boshqaradi: Esc bekor qiladi, Tab fokusni modal ichida ushlab turadi.
     // Kirish: e (klaviatura hodisasi). Chiqish: yo'q.
     function onKeydown(e) {
