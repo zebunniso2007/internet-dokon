@@ -17,7 +17,7 @@ DEMO_CORS="http://localhost:8080,http://127.0.0.1:8080,http://localhost:5500,htt
 say()  { printf '==> %s\n' "$*"; }
 warn() { printf '!!  %s\n' "$*" >&2; }
 die()  { printf 'XATO: %s\n' "$*" >&2; exit 1; }
-refuse() { die "demo skript bu yerda ishlamaydi: $* Jonli server uchun deploy.sh bor. Hech narsa o'zgartirilmadi."; }
+refuse() { die "demo skript bu yerda ishlamaydi: $* Jonli server uchun deploy.sh bor. Baza va .env o'zgartirilmadi."; }
 
 usage() {
     cat <<'USAGE'
