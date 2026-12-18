@@ -13,7 +13,7 @@
 #            "~*^POST:/api/auth/(login|register|forgot-request)/?$" $binary_remote_addr;
 #            "~*^PUT:/api/auth/password/?$"                         $binary_remote_addr;
 #        }
-#        limit_req_zone $sakuramori_auth_key zone=sakuramori_auth:10m rate=10r/m;
+#        limit_req_zone $sakuramori_auth_key zone=sakuramori_auth:10m rate=20r/m;   # 20 (10 emas): mobil CGNAT, bir IP ortida ko'p odam
 #      Bu nomlar boshqa joyda (masalan /etc/nginx/conf.d/sakuramori-limit.conf) bo'lsa, o'sha eski faylni olib tashlang.
 #   3) Blokdagi eski `location /api/ {...}`, `location /api/auth/ {...}`, `location = /api/uploads {...}` va
 #      `location /uploads/ {...}` larni shular bilan ALMASHTIRING (bir xil yo'l ikki marta bo'lsa nginx -t xato beradi).
