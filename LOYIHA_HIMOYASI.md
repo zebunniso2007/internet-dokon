@@ -331,7 +331,7 @@ COMMIT
 ```
 - `FOR UPDATE`: o'qilgan qatorlarni tranzaksiya tugaguncha boshqalar o'zgartira olmaydi. Ikki xaridor bir vaqtda oxirgi mahsulotni olmoqchi bo'lsa, ikkinchisi birinchisi tugashini kutadi va keyin "omborda yetarli emas" javobini oladi.
 - Qo'shimcha himoya: `UPDATE ... WHERE stock_qty >= ?` ombor manfiy bo'lib ketishiga yo'l qo'ymaydi.
-- Bu xatti-harakat testlarda tekshirilgan (`backend/tests/inventory.test.js`, `backend/tests/orders.test.js`).
+- Bu xatti-harakat testda tekshirilgan: `backend/tests/inventory.test.js`, "parallel buyurtmalar: stock=1, ikki mijoz bir vaqtda - aynan biri 201, ombor 0".
 
 ### 6.7. Rasm yuklash
 1. Sotuvchi formada rasm tanlaydi. Frontend uni `POST /api/uploads` ga yuboradi (`uploadImage`, `frontend/js/api.js`).
@@ -426,3 +426,54 @@ nginx (shablonda): umumiy `/api/` uchun IP'ga soniyasiga 20 so'rov; login, ro'yx
 | HSTS qisqa | `max-age=300` (5 daqiqa), hali oshirilmagan | `deploy/nginx/headers.conf.snippet` |
 | Frontend uchun avtomatik test yo'q | 287 ta test faqat backend uchun; frontend qo'lda sinaladi | `backend/tests/` |
 | Onlayn to'lov yo'q | Faqat naqd; "Karta" tugmasi o'chirilgan | `frontend/js/cart.js`, `schema.sql` |
+
+---
+
+## 8. 15 ta qiyin savol va qisqa javoblar
+
+Javoblar og'zaki aytishga mo'ljallangan: avval bir jumlada asosiy fikr, keyin "qayerda" degan savolga fayl nomi.
+
+**1. Nega React yoki Vue emas, oddiy JavaScript?**
+Loyiha o'quv loyihasi: men brauzer asoslarini (DOM, `fetch`, hodisalar) framework'siz tushunmoqchi edim. Build qadami yo'q, fayllar qanday yozilgan bo'lsa shunday ishlaydi. Har sahifaga bitta JS fayl, umumiy qism `frontend/js/api.js` da. Kamchiligi: kod ko'paysa React qulayroq bo'lardi; bu kelajak uchun yaxshilash varianti.
+
+**2. Parollar qanday saqlanadi? Admin parolimni ko'ra oladimi?**
+Yo'q. Bazada parolning o'zi emas, faqat bcrypt xeshi (`password_hash`) saqlanadi; xeshdan parolni qaytarib bo'lmaydi. Vaqtinchalik parol ham bazaga xesh ko'rinishida yoziladi va adminga faqat bir marta ko'rsatiladi. Qayerda: `backend/src/controllers/authController.js` (`register`, `changePassword`), `backend/src/controllers/adminController.js` (`issueTempPassword`).
+
+**3. SQL injection'dan qanday himoyalangansiz?**
+Hamma SQL so'rovlar parametrli: matnda `?`, qiymatlar alohida beriladi, shuning uchun foydalanuvchi matni hech qachon SQL buyrug'i bo'lib qolmaydi. Saralash faqat oq ro'yxatdan (`SORTS`), sahifa raqamlari butun songa aylantiriladi. Qayerda: `backend/src/config/db.js` (`execute`), `backend/src/controllers/productController.js` (`getAll`).
+
+**4. Ikki xaridor bir vaqtda oxirgi mahsulotni sotib olsa nima bo'ladi?**
+Faqat bittasi oladi. Buyurtma tranzaksiyada bajariladi va mahsulot qatori `FOR UPDATE` bilan qulflanadi: ikkinchisi kutadi, keyin "omborda yetarli emas" xabarini oladi, ombor manfiy bo'lmaydi. Qayerda: `backend/src/controllers/orderController.js` (`createOrder`), test: `backend/tests/inventory.test.js` ("parallel buyurtmalar").
+
+**5. Brauzerda narxni o'zgartirib, arzonga sotib olsa bo'ladimi?**
+Yo'q. Buyurtma summasi mijoz yuborgan narxdan emas, bazadagi `products.price` dan hisoblanadi. Mijoz faqat telefon, manzil va izoh yuboradi. Qayerda: `createOrder` (`backend/src/controllers/orderController.js`), test: `backend/tests/inventory.test.js` ("narx mijozdan emas, bazadan olinadi").
+
+**6. JWT nima? Token o'g'irlansa nima bo'ladi?**
+JWT — server imzolagan kirish "chiptasi", unda foydalanuvchi id, rol va parol izi bor; imzo `JWT_SECRET` bilan, shuning uchun uni soxtalashtirib bo'lmaydi. Token muddati cheklangan (standart 7 kun, eng ko'pi 30 kunlik sessiya). O'g'irlansa: foydalanuvchi parolini almashtirsa, barcha eski tokenlar darhol ishlamay qoladi. Halol cheklov: token `localStorage` da turadi, shuning uchun XSS'ga qarshi `escapeHtml` qat'iy ishlatiladi. Qayerda: `backend/src/middleware/auth.js` (`requireAuth`, `passwordVersion`), `frontend/js/api.js`.
+
+**7. Sotuvchi boshqa sotuvchining mahsulotini o'zgartira yoki o'chira oladimi?**
+Yo'q. Tahrirlash va o'chirishdan oldin `seller_id` tekshiriladi: egasi bo'lmasa `403` "Bu mahsulot sizga tegishli emas". Faqat admin hamma mahsulotni boshqaradi. Rol ham tokendan emas, har safar bazadan olinadi. Qayerda: `backend/src/controllers/productController.js` (`update`, `remove`), testlar: `backend/tests/products.test.js` ("begona sotuvchi 403"), `backend/tests/security.test.js` ("token ichidagi rol emas, bazadagi rol ishlatiladi").
+
+**8. Rasm o'rniga zararli fayl yuklasa nima bo'ladi?**
+Fayl turi nomiga qarab emas, birinchi baytlariga (magic bytes) qarab aniqlanadi: faqat JPEG, PNG, WebP o'tadi, `.png` deb nomlangan matn yoki SVG rad etiladi. Nom tasodifiy beriladi, hajm 3 MB gacha, nginx rasmlarni qattiq CSP va `nosniff` bilan beradi. Halol cheklov: rasm qayta kodlanmaydi. Qayerda: `backend/src/config/uploads.js` (`detectImageType`), `backend/src/controllers/uploadController.js`, `deploy/nginx/uploads-location.conf.snippet`, test: `backend/tests/uploads.test.js`.
+
+**9. Foydalanuvchi parolini unutsa-chi? Email yuborilmaydimi?**
+Email yuborish tizimi yo'q. Foydalanuvchi "Parolni unutdim" orqali so'rov qoldiradi, admin uni telefon orqali tasdiqlab, 24 soatlik vaqtinchalik parol beradi; kirgach yangi parol qo'yishga majbur. Javob har doim bir xil bo'lgani uchun begona odam email ro'yxatdan o'tganini bila olmaydi. Qayerda: `forgotRequest` (`backend/src/controllers/authController.js`), `issueTempPassword` (`backend/src/controllers/adminController.js`), `frontend/login.html`, `frontend/change-password.html`.
+
+**10. "Yordam" chati sun'iy intellektmi?**
+Yo'q. Bu 7 ta tayyor savol va oldindan yozilgan javoblar ro'yxati. Foydalanuvchi savolni tanlaydi yoki yozadi, kod uni ro'yxatdagi savol bilan aynan solishtiradi; topilmasa "Tushunmadim" deydi. Matn serverga ham yuborilmaydi. AI yordamchi faqat kelajak rejasi. Qayerda: `frontend/js/help.js` (`FAQ`, `findAnswer`).
+
+**11. Onlayn to'lov (Click, Payme, karta) bormi?**
+Yo'q. Hozir faqat yetkazib berilganda naqd pul: backend har buyurtmaga `payment_method = 'cash'` yozadi, bazada ustun `ENUM('cash')`. Savat sahifasidagi "Karta" tugmasi o'chirilgan, yonida "tez orada" yozuvi bor. `paid` holatini admin naqd pul olgach qo'lda qo'yadi. Onlayn to'lov va AI — kelajak rejalari. Qayerda: `createOrder` (`backend/src/controllers/orderController.js`), `backend/sql/schema.sql`, `frontend/js/cart.js`.
+
+**12. Sayt serverda qanday ishlaydi? Server o'chib-yonsa-chi?**
+Backend `internet-dokon` nomli systemd xizmati sifatida ishlaydi: server qayta yuklansa o'zi yonadi, yiqilsa 5 soniyadan keyin qayta ishga tushadi. Oldida nginx turadi: sahifa va rasmlarni o'zi beradi, `/api/` ni backend'ga uzatadi. Backend faqat `127.0.0.1` da tinglaydi, tashqaridan to'g'ridan-to'g'ri ochiq emas. O'rnatish va yangilash bitta buyruq: `./deploy.sh`. Sayt manzili: `[TO'LDIRING]`. Qayerda: `deploy.sh`, `deploy/nginx/sakuramori.uz.conf`, `backend/src/config/host.js`, `DEPLOY.md`.
+
+**13. Testlar bormi? Ular haqiqiy bazani buzib qo'ymaydimi?**
+287 ta avtomatik test bor (25 fayl), Node.js ichki `node:test` bilan, qo'shimcha paketsiz. Testlar faqat nomi `_test` bilan tugaydigan alohida bazada ishlaydi; aks holda yoki `NODE_ENV=production` bo'lsa darhol to'xtaydi. Har test o'z ma'lumotini `wave_test_` prefiksi bilan yaratadi va oxirida o'chiradi. GitHub'da har pull request va `main` ga push'da testlar avtomatik ishlaydi. Qayerda: `backend/tests/helpers/index.js`, `backend/tests/guard.test.js`, `.github/workflows/test.yml`.
+
+**14. Loyihani o'zingiz yozdingizmi? AI ishlatdingizmi?**
+(Halol javob tavsiyasi.) Ha, AI yordamchidan foydalandim (vibe-kodlash). Lekin qoidalarni men belgiladim (`CLAUDE.md`): parametrli SQL, `escapeHtml`, har o'zgarishga test, faqat alohida test bazasi, maxfiy fayllarni commit qilmaslik. Har bir qismni tushuntira olaman: masalan buyurtma tranzaksiyasi `createOrder` da qanday ishlashini ko'rsataman. O'zgarishlar tarixi Git'da (`git log`) va `docs/HISTORY.md` da.
+
+**15. Loyihaning eng zaif joyi nima? Nimani yaxshilagan bo'lardingiz?**
+Halol ro'yxat: email tasdiqlanmaydi; parol tiklash admin orqali qo'lda; onlayn to'lov yo'q; backend xizmati hali alohida tizim foydalanuvchisida ishlamaydi (shablon tayyor, `deploy/systemd/10-sandbox.conf`, reja `docs/OPS.md` 18.2); HTML sahifalarda CSP hali yoqilmagan; rate limit xotirada, server qayta yonsa nolga tushadi; frontend uchun avtomatik test yo'q. Keyingi qadamlar: email tasdiqlash, onlayn to'lov integratsiyasi, alohida `dokon` foydalanuvchisi va sandbox, CSP, AI yordamchi.
