@@ -24,19 +24,74 @@ document.getElementById('category-form').addEventListener('submit', async (e) =>
 
 setupImageUpload({ file: 'p_image_file', url: 'p_image', preview: 'p_image_preview' });
 
+// Mahsulot formasidagi kategoriya ro'yxatini (#p_category) berilgan kategoriyalar bilan to'ldiradi.
+// Kirish: list (kategoriyalar massivi). Tanlangan qiymat saqlanadi. Chiqish: yo'q.
+function fillProductCategorySelect(list) {
+    const select = document.getElementById('p_category');
+    const selected = select.value;
+    select.length = 1; // faqat "Kategoriyani tanlang" varianti qoladi
+    list.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name; // textContent: foydalanuvchi matni xavfsiz
+        select.appendChild(opt);
+    });
+    select.value = [...select.options].some(o => o.value === selected) ? selected : '';
+}
+
+// Sahifa ochilganda kategoriyalarni olib mahsulot formasiga qo'yadi (kategoriyalar tabi ochilishini kutmaydi).
+async function loadProductCategoryOptions() {
+    try {
+        fillProductCategorySelect(await apiFetch('/categories'));
+    } catch (e) { console.error(e); }
+}
+
+// Mahsulot formasini backend qoidalariga (validateProduct) mos mijoz tomonida tekshiradi.
+// Chiqish: xato bo'lsa { id, text } (id - xato maydoni), aks holda null.
+function validateAdminProductForm() {
+    const name = document.getElementById('p_name').value.trim();
+    const description = document.getElementById('p_description').value.trim();
+    const priceRaw = document.getElementById('p_price').value.trim();
+    const price = Number(priceRaw);
+    const stockRaw = document.getElementById('p_stock').value.trim();
+    const category = document.getElementById('p_category').value;
+    const image = document.getElementById('p_image').value.trim();
+    if (name.length < 3) return { id: 'p_name', text: "Mahsulot nomi kamida 3 belgidan iborat bo'lishi kerak" };
+    if (description.length < 10) return { id: 'p_description', text: "Tavsif kamida 10 belgidan iborat bo'lishi kerak" };
+    if (!priceRaw || !Number.isFinite(price)) return { id: 'p_price', text: 'Narxni kiriting' };
+    if (!Number.isInteger(price)) return { id: 'p_price', text: "Narx butun son bo'lishi kerak (tiyin kiritilmaydi)" };
+    if (price < 1000) return { id: 'p_price', text: "Narx kamida 1000 so'm bo'lishi kerak" };
+    if (stockRaw && (!Number.isInteger(Number(stockRaw)) || Number(stockRaw) < 0)) {
+        return { id: 'p_stock', text: "Ombordagi soni 0 yoki undan katta butun son bo'lishi kerak" };
+    }
+    if (!category) return { id: 'p_category', text: 'Kategoriyani tanlang' };
+    if (!image) return { id: 'p_image', text: 'Mahsulot rasmi majburiy (rasm yuklang yoki https:// havola kiriting)' };
+    if (!/^(https?:\/\/|\/uploads\/)/i.test(image)) {
+        return { id: 'p_image', text: "Rasm manzili http:// yoki https:// bilan boshlanishi yoki yuklangan rasm bo'lishi kerak" };
+    }
+    return null;
+}
+
 document.getElementById('product-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = document.getElementById('p-msg');
+    const problem = validateAdminProductForm();
+    if (problem) {
+        msg.style.color = 'red';
+        msg.textContent = problem.text;
+        document.getElementById(problem.id).focus();
+        return;
+    }
     try {
         await apiFetch('/products', {
             method: 'POST',
             body: {
-                name: document.getElementById('p_name').value,
-                description: document.getElementById('p_description').value,
+                name: document.getElementById('p_name').value.trim(),
+                description: document.getElementById('p_description').value.trim(),
                 price: Number(document.getElementById('p_price').value),
                 stock_qty: Number(document.getElementById('p_stock').value) || 0,
                 category_id: Number(document.getElementById('p_category').value) || null,
-                image_url: document.getElementById('p_image').value
+                image_url: document.getElementById('p_image').value.trim()
             }
         });
         msg.style.color = 'green';
@@ -155,7 +210,7 @@ async function decideSeller(id, action) {
 // ---- Sotuvchilar (T3) ----
 const statusLabels = { approved: 'Tasdiqlangan', rejected: 'Rad etilgan', pending: 'Kutilmoqda', none: '-' };
 
-// Tasdiqlangan sotuvchilar ro'yxatini API dan olib chizadi.
+// Sotuvchilar ro'yxatini (rad etilganlar ham, /auth/sellers hammasini qaytaradi) API dan olib chizadi.
 // Kirish: yo'q (/auth/sellers). Chiqish: yo'q; ro'yxat yangilanadi.
 async function loadSellers() {
     const box = document.getElementById('sellers-box');
@@ -373,6 +428,7 @@ async function loadCategories() {
     const box = document.getElementById('categories-box');
     try {
         const list = await apiFetch('/categories');
+        fillProductCategorySelect(list); // mahsulot formasi ham yangilansin
         if (list.length === 0) {
             box.innerHTML = "<p>Kategoriyalar yo'q.</p>";
             return;
@@ -468,6 +524,7 @@ const tabLoaders = {
     products: loadAdminProducts,
     orders: loadAllOrders
 };
+loadProductCategoryOptions();
 const tabButtons = Array.from(document.querySelectorAll('.admin-tab'));
 
 // Admin panelidagi tabni tanlaydi: panelni ko'rsatadi, aria holatini yangilaydi va shu tabning ma'lumotini yuklaydi.
