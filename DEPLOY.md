@@ -118,6 +118,32 @@ Ro'yxatdan o'ting, so'ng bazada:
 sudo mysql internet_dokon -e "UPDATE users SET role='admin' WHERE email='sizning@email'"
 ```
 
+## Admin parolini unutsa
+Ilova ichida admin parolini tiklash yo'li YO'Q (ataylab): "Parolni unutdim" so'rovi admin akkaunti uchun e'tiborsiz qoldiriladi va admin boshqa admin uchun vaqtinchalik parol ham bera olmaydi. Faqat serverda, bazaga SQL bilan tiklanadi.
+
+1. Serverda `backend/` papkasiga kiring va yangi parolni yashirin kiriting (ekranda ko'rinmaydi, tarixga tushmaydi; kamida 8 belgi):
+```
+cd ~/internet-dokon/backend
+read -s -r NEWPASS; export NEWPASS
+```
+2. Parol xeshini yarating (loyiha ham `bcryptjs` va 10 raund ishlatadi). Parol buyruq qatoriga yozilmaydi, muhit o'zgaruvchisidan olinadi:
+```
+HASH=$(node -e "console.log(require('bcryptjs').hashSync(process.env.NEWPASS, 10))")
+unset NEWPASS
+```
+3. Bazada admin parolini almashtiring. `[ADMIN_EMAIL]` o'rniga admin emailini yozing:
+```
+sudo mysql internet_dokon -e "UPDATE users SET password_hash = '$HASH', must_change_password = 1, temp_password_expires_at = NOW() + INTERVAL 1 HOUR WHERE email = '[ADMIN_EMAIL]' AND role = 'admin'"
+unset HASH
+```
+4. Natija `1 row` o'zgargani bo'lishi kerak. Tekshirish: `sudo mysql internet_dokon -e "SELECT id, email, role, must_change_password FROM users WHERE role='admin'"`. Hech narsa o'zgarmasa, email noto'g'ri yoki u admin emas.
+5. Saytga yangi (vaqtinchalik) parol bilan kiring va darhol parolni o'zingiz xohlagan yangisiga almashtiring.
+
+Eslatmalar:
+- `must_change_password = 1` bo'lsa `temp_password_expires_at` ALBATTA to'ldirilishi kerak (yuqorida 1 soat). Bo'sh qolsa yoki muddat o'tsa, kirish rad etiladi ("Email yoki parol noto'g'ri"). Muddat o'tib ketsa, 2-3 qadamni qaytaring.
+- Eski sessiyalar (tokenlar) parol almashgach avtomatik bekor bo'ladi.
+- Haqiqiy parol yoki xeshni faylga, chatga va git'ga yozmang. Backend'ni qayta ishga tushirish shart emas.
+
 ## Tekshirish
 - `https://sakuramori.uz` sahifasi ochiladi, ro'yxatdan o'tish va buyurtma ishlaydi.
 - Brauzer konsolida CORS xatosi yo'q.
