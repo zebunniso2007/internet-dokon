@@ -107,6 +107,8 @@ async function getById(req, res, next) {
 }
 
 // --- Mahsulot validatsiyasi (create va update uchun) ---
+const MIN_NAME_LENGTH = 3;
+const MIN_DESCRIPTION_LENGTH = 10;
 const MAX_NAME_LENGTH = 200;
 const MAX_PRICE = 99999999.99; // DECIMAL(10,2)
 const MAX_STOCK = 2147483647; // INT
@@ -128,8 +130,8 @@ function toNumber(v) {
 function validateProduct(body, current = {}) {
     const { name, description, price, stock_qty, category_id, image_url } = body || {};
 
-    if (typeof name !== 'string' || !name.trim()) {
-        return { error: 'Mahsulot nomi bo\'sh bo\'lmasligi kerak' };
+    if (typeof name !== 'string' || name.trim().length < MIN_NAME_LENGTH) {
+        return { error: `Mahsulot nomi kamida ${MIN_NAME_LENGTH} belgidan iborat bo'lishi kerak` };
     }
     if (name.trim().length > MAX_NAME_LENGTH) {
         return { error: `Mahsulot nomi ${MAX_NAME_LENGTH} belgidan oshmasligi kerak` };
@@ -166,16 +168,24 @@ function validateProduct(body, current = {}) {
             image = image_url.trim();
         }
     }
+    // Rasm majburiy: yangi mahsulotda ham, tahrirlashda ham (eski qiymat bo'lmasa ham)
+    if (!image) {
+        return { error: 'Mahsulot rasmi majburiy (rasm yuklang yoki https:// havola kiriting)' };
+    }
 
     let desc = current.description ?? null;
     if (description !== undefined) {
         if (description !== null && typeof description !== 'string') {
             return { error: 'Tavsif matn bo\'lishi kerak' };
         }
-        if (description && description.length > MAX_DESCRIPTION_LENGTH) {
+        if (description && description.trim().length > MAX_DESCRIPTION_LENGTH) {
             return { error: `Tavsif ${MAX_DESCRIPTION_LENGTH} belgidan oshmasligi kerak` };
         }
-        desc = description || null;
+        desc = description ? description.trim() : null;
+    }
+    // Tavsif majburiy: kamida 10 belgi (tahrirlashda berilmasa eski qiymat tekshiriladi)
+    if (!desc || desc.trim().length < MIN_DESCRIPTION_LENGTH) {
+        return { error: `Tavsif kamida ${MIN_DESCRIPTION_LENGTH} belgidan iborat bo'lishi kerak` };
     }
 
     let category = current.category_id ?? null;
@@ -188,6 +198,10 @@ function validateProduct(body, current = {}) {
             }
             category = n;
         }
+    }
+    // Kategoriya majburiy
+    if (!category) {
+        return { error: 'Kategoriyani tanlang' };
     }
 
     return {
@@ -232,7 +246,7 @@ async function create(req, res, next) {
 }
 
 // PUT /api/products/:id (faqat o'z mahsuloti yoki admin)
-// name va price majburiy; berilmagan (undefined) ixtiyoriy maydonlar o'zgarmaydi
+// Nom, tavsif, narx, kategoriya va rasm majburiy; berilmagan (undefined) maydonlar eski qiymatini saqlaydi
 async function update(req, res, next) {
     try {
         const existing = await execute(
