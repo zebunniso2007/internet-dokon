@@ -744,17 +744,28 @@ curl -s -o /dev/null -w '%{http_code}\n' https://sakuramori.uz/     # 200
 ```bash
 sudo useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin dokon
 id dokon
-# Kod: egasi [FOYDALANUVCHI] (git pull va deploy shu foydalanuvchi bilan), dokon faqat guruh orqali O'QIYDI
-sudo install -d -o [FOYDALANUVCHI] -g dokon -m 750 /opt/internet-dokon
-git clone <repo-manzili> /opt/internet-dokon        # yoki: rsync -a --exclude node_modules ~/internet-dokon/ /opt/internet-dokon/
-chmod -R g+rX,o-rwx /opt/internet-dokon
-cp -p ~/internet-dokon/backend/.env /opt/internet-dokon/backend/.env    # egasi [FOYDALANUVCHI], 600 qoladi
+# Kod: egasi [FOYDALANUVCHI] (git pull va deploy shu foydalanuvchi bilan), dokon faqat guruh orqali O'QIYDI.
+# 2750: setgid (2) tufayli ichida yaratiladigan HAR yangi fayl va papka avtomatik `dokon` guruhida bo'ladi
+# (git clone, git pull, npm ci ham). Shusiz yangi fayllar sizning guruhingizda qoladi va dokon ularni o'qiy olmaydi.
+sudo install -d -o [FOYDALANUVCHI] -g dokon -m 2750 /opt/internet-dokon
+umask 027                                             # yangi fayllar: egasi rw, guruh r, boshqalar hech narsa
+git clone <repo-manzili> /opt/internet-dokon          # bo'sh papkaga klon
+#   (yoki: rsync -a --no-group --exclude node_modules --exclude backend/.env ~/internet-dokon/ /opt/internet-dokon/)
+sudo chgrp -hR dokon /opt/internet-dokon              # ehtiyot uchun: guruh hamma joyda dokon (-h: symlink ortidan bormaydi)
+chmod -R g+rX,o-rwx /opt/internet-dokon               # guruh o'qiydi va papkalarga kiradi, boshqalar hech narsa
+install -m 600 ~/internet-dokon/backend/.env /opt/internet-dokon/backend/.env   # egasi [FOYDALANUVCHI], 600 (pastga qarang)
+sudo -u dokon find /opt/internet-dokon/backend ! -readable -print | head   # faqat backend/.env chiqishi kerak
 # Rasmlar papkasi: egasi dokon, guruh www-data, setgid (DEPLOY.md "Mahsulot rasmlari", A usul)
 sudo install -d -o root  -g root     -m 711  /var/lib/dokon          # ota papka faqat root'niki (deploy.sh ham shunday qiladi)
 sudo install -d -o dokon -g www-data -m 2750 /var/lib/dokon/uploads
 sudo chown -R dokon:www-data /var/lib/dokon/uploads
 ```
-`.env` haqida: systemd `EnvironmentFile` ni **root** sifatida o'qib, qiymatlarni jarayonga beradi, shuning uchun `.env` egasi `[FOYDALANUVCHI]` (600) bo'lib qolishi mumkin va `dokon` faylni o'zi o'qiy olmaydi (yaxshi). `deploy.sh` ham uni o'qishi kerak (migratsiya, backup). Backend'dagi `dotenv` fayl o'qilmasa xato bermaydi (dotenv 16), lekin buni serverda tekshiring: xizmat ishga tushib, `/api/categories` 200 qaytarsin.
+**Har `git pull`/deploydan keyin servis o'qiy olmay qolish xavfi:** setgid papka yangi fayllarga `dokon` guruhini beradi, lekin ruxsatni umask belgilaydi. Shell'ingizda `umask 077` bo'lsa yoki kimdir fayllarni setgid'siz papkaga ko'chirsa, yangi fayllar (masalan `npm ci` dan keyingi `node_modules`) `dokon` uchun yopiq bo'ladi va xizmat `EACCES` / `Cannot find module` bilan yiqiladi (`journalctl -u internet-dokon`). Shuning uchun:
+- deploy'ni `umask 027` bilan yurgizing: `cd /opt/internet-dokon && (umask 027 && ./deploy.sh)`;
+- pull'dan keyin tekshiring: `find /opt/internet-dokon ! -group dokon -print -quit` hech narsa chiqarmasin; chiqsa: `sudo chgrp -hR dokon /opt/internet-dokon && chmod -R g+rX,o-rwx /opt/internet-dokon && chmod 600 /opt/internet-dokon/backend/.env`;
+- `sudo -u dokon find /opt/internet-dokon/backend ! -readable -print | head` faqat `backend/.env` ni ko'rsatsin.
+
+`.env` haqida (yagona to'g'ri variant): `backend/.env` egasi **`[FOYDALANUVCHI]` (deploy foydalanuvchisi), ruxsati `600`**, `dokon` uni o'qiy OLMAYDI. systemd `EnvironmentFile` ni **root** sifatida o'qib, qiymatlarni jarayonga beradi, shuning uchun `dokon` faylni o'zi o'qishi shart emas (yaxshi: buzilgan backend parolni fayldan o'qiy olmaydi, faqat o'z muhitidagini biladi). `deploy.sh` (migratsiya) va `backup-db.sh` (cron) deploy foydalanuvchisi nomidan ishlaydi va faylni o'qiydi; `deploy.sh` har deployda ruxsatni 600 ga qaytaradi. `.env` ni `dokon` ga bermang va guruhga ochmang (`chmod -R g+rX` dan keyin yana `chmod 600`). Backend'dagi `dotenv` fayl o'qilmasa xato bermaydi (dotenv 16), lekin buni serverda tekshiring: xizmat ishga tushib, `/api/categories` 200 qaytarsin.
 Node: `command -v node` `/usr/bin/node` bo'lsin (NodeSource paketi). nvm bilan o'rnatilgan bo'lsa, sandbox'da (`ProtectHome=true`) ko'rinmaydi.
 Keyin systemd sandbox drop-in'ni o'rnating: 11-bo'lim (`deploy/systemd/10-sandbox.conf`).
 **Orqaga qaytarish:** drop-in'ni o'chirish (11-bo'lim), xizmat yana eski yo'l va foydalanuvchi bilan ishlaydi; rasmlar papkasini `sudo chown -R [FOYDALANUVCHI]:www-data /var/lib/dokon/uploads`.
