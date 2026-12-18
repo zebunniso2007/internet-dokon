@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs');
 const multer = require('multer');
-const { MAX_UPLOAD_BYTES, ensureUploadDir, detectImageType } = require('../config/uploads');
+const { MAX_UPLOAD_BYTES, getUploadDir, ensureUploadDir, detectImageType } = require('../config/uploads');
 
 // Xotirada saqlash: diskka faqat tekshiruvdan o'tgan baytlar yoziladi
 const upload = multer({
@@ -47,9 +47,17 @@ async function uploadImage(req, res, next) {
         }
         // Mijoz bergan fayl nomi HECH QAYERDA ishlatilmaydi
         const name = `${crypto.randomBytes(16).toString('hex')}.${type.ext}`;
-        const dir = await ensureUploadDir();
-        // 'wx': mavjud faylni ustidan yozmaydi
-        await fs.promises.writeFile(path.join(dir, name), req.file.buffer, { flag: 'wx', mode: 0o640 });
+        let dir;
+        try {
+            dir = await ensureUploadDir();
+            // 'wx': mavjud faylni ustidan yozmaydi
+            await fs.promises.writeFile(path.join(dir, name), req.file.buffer, { flag: 'wx', mode: 0o640 });
+        } catch (err) {
+            // Papkaga yozib bo'lmadi (masalan EACCES, ENOENT): sabab faqat serverda logga chiqadi,
+            // mijozga umumiy xabar boradi (errorHandler 500 da ichki tafsilotni yashiradi)
+            console.error(`Rasm saqlanmadi: papka=${dir || getUploadDir()}, xato kodi=${err.code || "noma'lum"}`);
+            throw err;
+        }
         res.status(201).json({ url: `/uploads/${name}` });
     } catch (err) {
         next(err);

@@ -244,3 +244,30 @@ test('limit: foydalanuvchi bo\'yicha soatiga cheklov (429)', async () => {
         assert.equal((await upload(u.token, PNG)).status, 429);
     } finally { uploadLimit.settings.max = old; }
 });
+
+test('papkaga yozib bo\'lmasa: logda yo\'l va xato kodi, mijozga umumiy xabar', async () => {
+    // UPLOAD_DIR oddiy faylga ishora qiladi: papka yaratib bo'lmaydi (xato kodi chiqadi)
+    const badDir = path.join(TMP_DIR, 'bu-papka-emas');
+    fs.writeFileSync(badDir, 'fayl');
+    const oldDir = process.env.UPLOAD_DIR;
+    process.env.UPLOAD_DIR = badDir;
+    const logs = [];
+    const origError = console.error;
+    console.error = (...args) => logs.push(args.map(String).join(' '));
+    try {
+        const u = await ctx.makeUser({ role: 'seller' });
+        const r = await upload(u.token, PNG);
+        assert.equal(r.status, 500);
+        // mijozga ichki tafsilot (yo'l, kod) chiqmaydi
+        assert.equal(r.body.message, 'Serverda kutilmagan xatolik yuz berdi');
+        assert.ok(!JSON.stringify(r.body).includes(badDir));
+        // logda aniq sabab: papka yo'li va xato kodi
+        const line = logs.find((l) => l.startsWith('Rasm saqlanmadi'));
+        assert.ok(line, 'sabab logga chiqishi kerak');
+        assert.ok(line.includes(badDir), line);
+        assert.match(line, /xato kodi=E[A-Z]+/);
+    } finally {
+        console.error = origError;
+        process.env.UPLOAD_DIR = oldDir;
+    }
+});
