@@ -20,15 +20,22 @@ case "$AGE_RECIPIENT" in age1*) ;; *) echo "XATO: AGE_RECIPIENT 'age1' bilan bos
 command -v age >/dev/null 2>&1 || { echo "XATO: age o'rnatilmagan (sudo apt install age)" >&2; exit 1; }
 command -v rsync >/dev/null 2>&1 || { echo "XATO: rsync o'rnatilmagan (sudo apt install rsync)" >&2; exit 1; }
 
-LATEST="$(find "$BACKUP_DIR" -maxdepth 1 -name '*.sql.gz' -type f -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -1 | cut -d' ' -f2-)"
+# Eng so'nggi nusxa: ochiq (.sql.gz) yoki backup-db.sh allaqachon shifrlagan (.sql.gz.age)
+LATEST="$(find "$BACKUP_DIR" -maxdepth 1 \( -name '*.sql.gz' -o -name '*.sql.gz.age' \) -type f -printf '%T@ %p\n' 2>/dev/null | sort -nr | head -1 | cut -d' ' -f2-)"
 [ -n "$LATEST" ] || { echo "XATO: $BACKUP_DIR da backup topilmadi" >&2; exit 1; }
 [ -s "$LATEST" ] || { echo "XATO: backup fayli bo'sh: $LATEST" >&2; exit 1; }
-gzip -t "$LATEST" || { echo "XATO: backup buzilgan (gzip -t): $LATEST" >&2; exit 1; }
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-OUT="$TMP/$(basename "$LATEST").age"
-age -r "$AGE_RECIPIENT" -o "$OUT" "$LATEST"
+case "$LATEST" in
+    *.age)
+        # Allaqachon shifrlangan: qayta shifrlamaymiz (gzip -t ni maxfiy kalitsiz qilib bo'lmaydi)
+        OUT="$LATEST" ;;
+    *)
+        gzip -t "$LATEST" || { echo "XATO: backup buzilgan (gzip -t): $LATEST" >&2; exit 1; }
+        OUT="$TMP/$(basename "$LATEST").age"
+        age -r "$AGE_RECIPIENT" -o "$OUT" "$LATEST" ;;
+esac
 
 SSH_CMD=(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes)
 [ -z "${SSH_KEY:-}" ] || SSH_CMD+=(-i "$SSH_KEY")

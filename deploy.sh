@@ -85,6 +85,14 @@ for arg in "$@"; do
 done
 [ "$RESTORE_DB" = 0 ] || [ "$ROLLBACK" = 1 ] || { echo "XATO: --restore-db faqat --rollback bilan ishlatiladi." >&2; exit 1; }
 
+# root bilan ishga tushirish TAQIQLANGAN (istisno yo'q): backend xizmati, git fayllari, .env va zaxiralar root
+# egaligiga o'tib qoladi. Oddiy foydalanuvchi bilan ishga tushiring; kerakli joyda skript sudo ni o'zi chaqiradi.
+# git pull dan OLDIN tekshiriladi, aks holda repo fayllari root nomidan yozilib qolardi.
+if [ "$(id -u)" -eq 0 ]; then
+    echo "XATO: deploy.sh ni root (yoki sudo) bilan ishga tushirmang. Oddiy foydalanuvchi bilan: ./deploy.sh" >&2
+    exit 1
+fi
+
 # --- 0. git pull (faqat fast-forward). Skript o'zi o'zgarishi mumkin, shuning uchun yangilangach o'zini qayta ishga tushiradi ---
 if [ "$ROLLBACK" = 0 ] && [ "$NO_PULL" = 0 ] && [ -z "${DEPLOY_PULLED:-}" ] && [ -d "$ROOT/.git" ]; then
     printf '==> git pull (--ff-only)\n'
@@ -204,9 +212,6 @@ if [ "$LOCAL_TEST" = 0 ] && [ "$(id -u)" -ne 0 ]; then
     need sudo "systemd xizmati uchun root huquqi kerak."
     SUDO="sudo"
 fi
-if [ "$LOCAL_TEST" = 0 ] && [ "$(id -u)" -eq 0 ]; then
-    warn "root bilan ishlayapsiz: backend xizmati ham root huquqi bilan ishlaydi. Tavsiya: oddiy foydalanuvchi bilan ishga tushiring (sudo ni skript o'zi ishlatadi)."
-fi
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
 [ "$NODE_MAJOR" -ge "$REQUIRED_NODE_MAJOR" ] || die "Node $REQUIRED_NODE_MAJOR+ kerak (hozir: $(node -v))."
 
@@ -310,12 +315,15 @@ if [ "$LOCAL_TEST" = 0 ]; then
     env_ensure UPLOAD_DIR /var/lib/dokon/uploads
     UPLOAD_DIR_PATH="$(env_get UPLOAD_DIR)"; UPLOAD_DIR_PATH="${UPLOAD_DIR_PATH:-/var/lib/dokon/uploads}"
     if [[ "$UPLOAD_DIR_PATH" == /?* && "$UPLOAD_DIR_PATH" != *..* ]]; then
-        # chown faqat papkaning o'ziga (rekursiv emas), chmod 750: egasi va guruh o'qiydi
+        # chown faqat papkaning o'ziga (rekursiv emas), chmod 750: egasi va guruh o'qiydi.
+        # Guruh FAQAT papka yangi yaratilganda o'rnatiladi: mavjud papkada guruh www-data (setgid usuli, DEPLOY.md)
+        # bo'lishi mumkin, uni har deployda qayta yozsak nginx rasmlarni o'qiy olmay qoladi. chmod 750 setgid bitini saqlaydi.
+        UP_OWNER="$(id -un)"; $SUDO test -d "$UPLOAD_DIR_PATH" || UP_OWNER="$(id -un):$(id -gn)"
         { $SUDO mkdir -p "$UPLOAD_DIR_PATH" \
-            && $SUDO chown "$(id -un)":"$(id -gn)" "$UPLOAD_DIR_PATH" \
+            && $SUDO chown "$UP_OWNER" "$UPLOAD_DIR_PATH" \
             && $SUDO chmod 750 "$UPLOAD_DIR_PATH"; } \
             || warn "Rasmlar papkasini tayyorlab bo'lmadi: $UPLOAD_DIR_PATH (DEPLOY.md dagi buyruqlarni qo'lda bajaring)"
-        say "Rasmlar papkasi: $UPLOAD_DIR_PATH (nginx o'qishi uchun DEPLOY.md dagi ACL buyrug'ini bir marta bajaring)"
+        say "Rasmlar papkasi: $UPLOAD_DIR_PATH (nginx o'qishi uchun DEPLOY.md dagi ACL yoki setgid buyrug'ini bir marta bajaring)"
     else
         warn "UPLOAD_DIR mutlaq yo'l bo'lishi kerak (hozir: $UPLOAD_DIR_PATH). Papka yaratilmadi."
     fi
@@ -355,7 +363,7 @@ do_rollback() {
 
     say "Rollback oldidan joriy holat zaxiralanmoqda (rollbackning o'zini ham qaytarish mumkin bo'lsin)"
     mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
-    BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || die "Zaxira olinmadi: rollback to'xtatildi."
+    BACKUP_PLAINTEXT=1 BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || die "Zaxira olinmadi: rollback to'xtatildi."
 
     # Avval kodni almashtiramiz: bu qadam xato bersa servis va baza o'zgarmay qoladi
     git -C "$ROOT" checkout --quiet "$target" || die "git checkout muvaffaqiyatsiz: hech narsa o'zgarmadi."
@@ -372,7 +380,7 @@ do_rollback() {
             say "orders.phone/address ga standart '-' qo'yildi"
         fi
     fi
-    (cd "$BACKEND" && npm ci --omit=dev) || { warn "npm ci xato berdi; servis ishga tushirilmoqda urinib ko'riladi"; }
+    (cd "$BACKEND" && npm ci --omit=dev --ignore-scripts) || { warn "npm ci xato berdi; servis ishga tushirilmoqda urinib ko'riladi"; }
     sctl start "$APP_NAME"
     if health_wait; then say "Backend javob beryapti (rollback tugadi)"; else
         sctl status "$APP_NAME" --no-pager -n 20 || true
@@ -389,7 +397,9 @@ if [ "$ROLLBACK" = 1 ]; then do_rollback; exit 0; fi
 
 # --- 3. Paketlar ---
 say "npm paketlarini o'rnatish"
-(cd "$BACKEND" && npm ci --omit=dev)
+# --ignore-scripts: paketlarning preinstall/postinstall skriptlari ishga tushmaydi (zararli paket server'da kod
+# bajara olmasin). Hozirgi production paketlarida install skripti yo'q (faqat dev'dagi fsevents, u o'rnatilmaydi).
+(cd "$BACKEND" && npm ci --omit=dev --ignore-scripts)
 
 # --- 4. Baza ---
 say "Baza holatini tekshirish"
@@ -420,7 +430,8 @@ else
         # Migratsiyadan OLDIN zaxira: olinmasa deploy to'xtaydi (set -e emas, aniq tekshiruv)
         say "Deploy oldidan zaxira olinmoqda"
         mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
-        BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || die "Zaxira olinmadi: deploy to'xtatildi (baza o'zgartirilmadi)."
+        # BACKUP_PLAINTEXT=1: --rollback --restore-db bu faylni serverda (maxfiy age kalitisiz) tiklashi kerak
+        BACKUP_PLAINTEXT=1 BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || die "Zaxira olinmadi: deploy to'xtatildi (baza o'zgartirilmadi)."
         PRE_BACKUP="$(ls -t "$BACKUP_DIR"/"$DB_NAME"-*.sql.gz 2>/dev/null | head -1)"
         [ -n "$PRE_BACKUP" ] && [ -s "$PRE_BACKUP" ] || die "Zaxira fayli topilmadi: deploy to'xtatildi."
         say "Zaxira: $PRE_BACKUP"
@@ -549,8 +560,20 @@ say "Birinchi backup tekshiruvi"
 BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || warn "Backup xatolik berdi. Qo'lda ko'ring: $BACKUP_SCRIPT"
 
 # --- 9. Nginx ---
+# Shablonga sed bilan qo'yiladigan qiymatlarni tekshirish: noto'g'ri belgi (| ; { } bo'sh joy, yangi qator) nginx
+# konfiguratsiyasiga yangi direktiva qo'shib yuborishi yoki sed ifodasini buzishi mumkin.
+validate_nginx_vars() {
+    [[ "$APP_DOMAIN" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] \
+        || die "APP_DOMAIN noto'g'ri: '$APP_DOMAIN' (faqat kichik harf, raqam, nuqta va chiziqcha; masalan sakuramori.uz)"
+    [[ "$FRONTEND_DIR" =~ ^/[A-Za-z0-9._/-]+$ ]] && [[ "$FRONTEND_DIR" != *..* ]] \
+        || die "FRONTEND_DIR noto'g'ri: '$FRONTEND_DIR' (mutlaq yo'l; faqat harf, raqam, . _ / -; '..' bo'lmasin)"
+    [[ "$APP_PORT" =~ ^[1-9][0-9]{0,4}$ ]] && [ "$APP_PORT" -le 65535 ] \
+        || die "PORT noto'g'ri: '$APP_PORT' (1 dan 65535 gacha butun son)"
+}
+
 install_nginx() {
     local rendered
+    validate_nginx_vars
     rendered="$(mktemp)"
     sed -e "s|sakuramori\.uz|$APP_DOMAIN|g" \
         -e "s|__FRONTEND_DIR__|$FRONTEND_DIR|g" \
@@ -573,6 +596,17 @@ install_nginx() {
         warn "$target allaqachon bor va farq qiladi. Qo'shib yubormadim: qo'lda tekshiring."
         return 1
     fi
+    # Shablon include qiladigan snippet'lar (sarlavhalar va proxy sozlamalari). Mavjud farqli faylni bosib yozmaydi.
+    local snip_src snip_dst
+    $SUDO mkdir -p /etc/nginx/snippets
+    for snip_src in headers proxy; do
+        snip_dst="/etc/nginx/snippets/sakuramori-$snip_src.conf"
+        if [ -f "$snip_dst" ] && ! cmp -s "$ROOT/deploy/nginx/$snip_src.conf.snippet" "$snip_dst"; then
+            warn "$snip_dst allaqachon bor va farq qiladi. Bosib yozmadim: diff bilan solishtirib, qo'lda yangilang."
+            return 1
+        fi
+        [ -f "$snip_dst" ] || $SUDO install -m 644 "$ROOT/deploy/nginx/$snip_src.conf.snippet" "$snip_dst"
+    done
     $SUDO install -m 644 "$rendered" "$target"
     $SUDO ln -sfn "$target" "$link"
     if $SUDO nginx -t >/dev/null 2>&1; then
@@ -603,6 +637,7 @@ Qo'lda qolgan qadamlar:
 1) DNS: $APP_DOMAIN A yozuvi shu serverning IP'siga yo'naltirilgan bo'lsin.
    Tekshirish: getent hosts $APP_DOMAIN
 2) nginx ulanmagan bo'lsa: deploy.sh --nginx (yoki shablonni /etc/nginx/sites-available/$APP_DOMAIN ga nusxalab,
+   deploy/nginx/{headers,proxy}.conf.snippet ni /etc/nginx/snippets/sakuramori-{headers,proxy}.conf ga o'rnatib,
    sites-enabled ga symlink qiling, so'ng: sudo nginx -t && sudo systemctl reload nginx)
 3) HTTPS: sudo apt install certbot python3-certbot-nginx && sudo certbot --nginx -d $APP_DOMAIN
 4) Frontend o'qiladigan bo'lsin: namei -m $ROOT/frontend/index.html

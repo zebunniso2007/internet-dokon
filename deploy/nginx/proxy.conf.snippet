@@ -1,0 +1,26 @@
+# proxy.conf.snippet: backend (Express) ga uzatish sozlamalari. Har /api location'ida proxy_pass dan keyin include qilinadi.
+# O'rnatiladigan joy: /etc/nginx/snippets/sakuramori-proxy.conf
+#   (deploy.sh --nginx o'zi o'rnatadi; qo'lda: sudo install -m 644 deploy/nginx/proxy.conf.snippet /etc/nginx/snippets/sakuramori-proxy.conf)
+# Eslatma: proxy_set_header ham add_header kabi: location ichida bittasi bo'lsa yuqoridagilar meros olinmaydi,
+# shuning uchun bu fayl server{} emas, har location ichida include qilinadi.
+
+proxy_http_version 1.1;
+# Keep-alive uchun: mijozning "Connection" sarlavhasi backend'ga o'tmasin
+proxy_set_header Connection "";
+proxy_set_header Host $host;
+proxy_set_header X-Forwarded-Proto $scheme;
+
+# X-Forwarded-For: $proxy_add_x_forwarded_for EMAS, $remote_addr. Qaror va sabab:
+# - Backend TRUST_PROXY=1 bilan ishlaydi: Express XFF ro'yxatining eng o'ngidagi (1 ta proksi qo'shgan) manzilni oladi.
+# - nginx mijozga eng yaqin (birinchi va yagona) proksi. $proxy_add_x_forwarded_for mijoz yuborgan soxta XFF ni
+#   saqlab, oxiriga haqiqiy IP qo'shadi; TRUST_PROXY=1 da bu hozir to'g'ri ishlaydi, lekin kimdir TRUST_PROXY ni
+#   2 yoki "true" qilsa, mijoz o'z IP'sini soxtalashtirib, limitlarni (login, ro'yxatdan o'tish) chetlab o'tadi.
+# - $remote_addr bilan backend faqat nginx ko'rgan haqiqiy TCP manzilni oladi: soxta qiymat umuman o'tmaydi.
+# - Agar kelajakda nginx oldiga CDN/boshqa proksi qo'yilsa: avval nginx'da realip modulini (set_real_ip_from +
+#   real_ip_header) sozlang, shunda $remote_addr yana haqiqiy mijoz IP'si bo'ladi.
+proxy_set_header X-Forwarded-For $remote_addr;
+
+# Vaqt chegaralari: backend 5 soniyada ulanmasa 502, 30 soniyada javob bermasa 504 (osilib qolgan ulanishlar to'planmasin)
+proxy_connect_timeout 5s;
+proxy_send_timeout 30s;
+proxy_read_timeout 30s;

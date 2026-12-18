@@ -24,7 +24,7 @@ Skript so'raydi: MySQL manzili, porti, foydalanuvchi, paroli, baza nomi, domen (
 
 Skript qiladi:
 1. `backend/.env` ni yaratadi (ruxsat 600, `JWT_SECRET` tasodifiy, `HOST=127.0.0.1`, `NODE_ENV=production`, `TRUST_PROXY=1`).
-2. `npm ci --omit=dev` ishga tushiradi.
+2. `npm ci --omit=dev --ignore-scripts` ishga tushiradi (paketlarning o'rnatish skriptlari bajarilmaydi).
 3. Baza bo'sh bo'lsa `schema.sql` va `seed.sql` ni yuklaydi.
 4. `internet-dokon` systemd xizmatini yaratadi, yoqadi va ishga tushiradi (`Restart=on-failure`).
 5. Backend javob berishini tekshiradi.
@@ -37,8 +37,8 @@ cd ~/internet-dokon && git pull && ./deploy.sh && ./scripts/publish-frontend.sh
 ```
 - Oldingi buyruq (`sudo rsync -a --delete frontend/ /var/www/sakuramori/`) o'rniga `scripts/publish-frontend.sh` ishlatiladi. U `frontend/` ni vaqtinchalik nusxaga ko'chiradi, **nusxada** barcha `?v=` ni yangi qiymatga almashtiradi (kesh yangilanadi) va `/var/www/sakuramori` ga rsync qiladi.
 - Repo papkasi o'zgarmaydi, shuning uchun serverda keyingi `git pull` hech qachon "local changes" xatosi bermaydi. (`bump-version.sh` ni serverdagi git papkada to'g'ridan-to'g'ri ISHLATMANG.)
-- Boshqa nishon: `./scripts/publish-frontend.sh /boshqa/papka`. Avval ko'rish: `./scripts/publish-frontend.sh -n` (quruq sinov, hech narsa yozilmaydi).
-- Nishon `/`, bo'sh yoki repo papkasining o'zi bo'lsa skript rad etadi. `/uploads/` (rasm yuklash) `--delete` dan himoyalangan.
+- Avval ko'rish: `./scripts/publish-frontend.sh -n` (quruq sinov, hech narsa yozilmaydi).
+- Nishon qat'iy cheklangan (`--delete` ortiqcha fayllarni o'chiradi): `/var/www/sakuramori` tasdiqsiz; `/var/www/` ostidagi **boshqa** papkalar (boshqa saytlar) har doim rad etiladi; `/var/www` dan tashqari joy (masalan sinov) faqat aniq tasdiq bilan: `ALLOW_TARGET=/tmp/sinov ./scripts/publish-frontend.sh /tmp/sinov`. Nishon `/`, bo'sh, tizim papkasi yoki repo papkasining o'zi bo'lsa ham rad etiladi. `/uploads/` (rasm yuklash) `--delete` dan himoyalangan.
 - `.env` dagi mavjud qatorlarga **tegilmaydi**. Yetishmayotgan kalitlar oxiriga qo'shiladi (masalan `HOST`).
 - Baza ma'lumotlari saqlanadi: sxema faqat baza bo'sh bo'lsa yuklanadi. Yangi `migration_YYYYMMDD_*.sql` fayllar faqat bir marta qo'llanadi.
 - Xizmat qayta ishga tushiriladi. Cron qayta qo'shilmaydi.
@@ -75,17 +75,35 @@ sudo chown "$USER":"$USER" /var/lib/dokon/uploads
 sudo chmod 750 /var/lib/dokon/uploads
 grep -q '^UPLOAD_DIR=' ~/internet-dokon/backend/.env || echo 'UPLOAD_DIR=/var/lib/dokon/uploads' >> ~/internet-dokon/backend/.env
 ```
-2. nginx o'qiy olishi uchun. **Eng xavfsiz variant: ACL** (nginx foydalanuvchisiga faqat shu papkani o'qish huquqi; boshqa fayllar ochilmaydi, `www-data` ni guruhga qo'shish shart emas):
+2. nginx o'qiy olishi uchun. Ikki xavfsiz usuldan **bittasini** tanlang. Ikkalasida ham nginx (`www-data`) faqat shu papkani o'qiydi, boshqa fayllaringizga kira olmaydi. Nginx foydalanuvchisi `www-data` emas bo'lsa: `ps -o user= -C nginx | sort -u`.
+
+   **A) setgid guruh (tavsiya, `acl` paketi kerak emas).** Papka guruhi `www-data`, setgid biti (`2` raqami) tufayli ichida yaratilgan har yangi fayl ham avtomatik `www-data` guruhida bo'ladi. Backend fayllarni `640` bilan yozadi: egasi o'qiydi/yozadi, `www-data` faqat o'qiydi, boshqalar hech narsa.
+```
+# Hozir (backend sizning foydalanuvchingiz nomidan ishlaydi):
+sudo install -d -o "$USER" -g www-data -m 750  /var/lib/dokon
+sudo install -d -o "$USER" -g www-data -m 2750 /var/lib/dokon/uploads
+# Papkada eski rasmlar bo'lsa, ularni ham guruhga o'tkazing:
+sudo find /var/lib/dokon/uploads -type f -exec chgrp www-data {} + -exec chmod 640 {} +
+# Keyinchalik `dokon` tizim foydalanuvchisiga o'tganda (OPS.md "Xavfsizlik: keyingi qadamlar"): -o "$USER" o'rniga -o dokon
+#   sudo install -d -o dokon -g www-data -m 750  /var/lib/dokon
+#   sudo install -d -o dokon -g www-data -m 2750 /var/lib/dokon/uploads
+#   sudo chown -R dokon:www-data /var/lib/dokon/uploads
+```
+   Tekshirish: `stat -c '%A %U:%G' /var/lib/dokon/uploads` > `drwxr-s--- <egasi>:www-data` (`s` = setgid). `deploy.sh` mavjud papkaning guruhini o'zgartirmaydi (faqat egasini), shuning uchun bu sozlama deploylardan keyin ham saqlanadi.
+
+   **B) ACL** (`acl` paketi):
 ```
 sudo apt install -y acl
 sudo chmod 750 /var/lib/dokon   # boshqa foydalanuvchilar papkani ko'ra olmasin; bu papkada boshqa narsa saqlamang
+sudo setfacl -m u:"$USER":x /var/lib/dokon     # backend (sizning foydalanuvchingiz) ichiga kira olsin
 sudo setfacl -m u:www-data:x /var/lib/dokon
 sudo setfacl -m u:www-data:rx /var/lib/dokon/uploads
 sudo setfacl -d -m u:www-data:rx /var/lib/dokon/uploads
 ```
-(`/var/lib/dokon` ga faqat `x`: ichidagi nomni bilsa kiradi, ro'yxatni ko'ra olmaydi. `-d` yangi fayllar uchun avtomatik o'qish huquqi.) Nginx foydalanuvchisi `www-data` emas bo'lsa: `ps -o user= -C nginx | sort -u`.
-   Muqobil (ACL siz): `sudo usermod -aG "$USER" www-data` va `sudo systemctl restart nginx`. Bu `www-data` ga shu foydalanuvchi guruhidagi hamma narsani o'qish huquqini beradi, shuning uchun ACL afzal. `chmod o+x/o+r` qilmang: papka hamma uchun ochiladi.
-3. nginx bloklari: `deploy/nginx/uploads-location.conf.snippet` ichidagi ikki blokni `sakuramori.uz` ning `server { ... }` ichiga qo'shing (yangi o'rnatishda `deploy/nginx/sakuramori.uz.conf` shabloni ularni allaqachon o'z ichiga oladi):
+   (`/var/lib/dokon` ga faqat `x`: ichidagi nomni bilsa kiradi, ro'yxatni ko'ra olmaydi. `-d` yangi fayllar uchun avtomatik o'qish huquqi.)
+
+   **Qilmang:** `www-data` ni o'z foydalanuvchingiz guruhiga qo'shish (`usermod -aG <user> www-data`): nginx sizning guruhingiz o'qiy oladigan HAMMA narsani (uy papka, `.env` nusxalari, zaxiralar) o'qiy boshlaydi. `chmod o+x/o+r` ham qilmang: papka hamma uchun ochiladi.
+3. nginx bloklari: `deploy/nginx/uploads-location.conf.snippet` ichidagi bloklarni (`/uploads/`, `/api/uploads`, `/api/auth/`, `/api/`) `sakuramori.uz` ning `server { ... }` ichiga qo'shing; snippet tepasidagi izohda yozilgan zonalarni (`limit_req_zone`, `limit_conn_zone`, `map`) esa sayt faylining **eng tepasiga**, `server {` dan oldin (bu http{} darajasi) qo'shing. Oldin `headers.conf.snippet` va `proxy.conf.snippet` ni `/etc/nginx/snippets/sakuramori-{headers,proxy}.conf` ga o'rnating (OPS.md 7.1 va 7.7). Yangi o'rnatishda `deploy/nginx/sakuramori.uz.conf` shabloni bularning hammasini allaqachon o'z ichiga oladi:
 ```
 sudo cp /etc/nginx/sites-available/sakuramori.uz /etc/nginx/sites-available/sakuramori.uz.bak-$(date +%Y%m%d)   # zaxira
 sudo nano /etc/nginx/sites-available/sakuramori.uz        # snippet'ni qo'shing
@@ -98,7 +116,7 @@ sudo systemctl reload nginx
 ```
 curl -s -XPOST https://sakuramori.uz/api/uploads -H "Authorization: Bearer <TOKEN>" -F image=@rasm.png
 # -> {"url":"/uploads/<32 hex>.png"}; keyin brauzerda https://sakuramori.uz/uploads/<fayl> ochilishi kerak
-curl -sI https://sakuramori.uz/uploads/<fayl> | grep -i -E 'nosniff|content-security'
+curl -sI https://sakuramori.uz/uploads/<fayl> | grep -i -E 'nosniff|content-security|cross-origin'   # CSP: default-src 'none'; sandbox
 ```
    Rasm yuklansa-yu, ochilmasa: odatda ruxsat muammosi (2-qadam). `sudo -u www-data stat /var/lib/dokon/uploads/<fayl>` bilan tekshiring.
 
@@ -109,8 +127,25 @@ curl -sI https://sakuramori.uz/uploads/<fayl> | grep -i -E 'nosniff|content-secu
 ```
 Rasmlarni tiklash: `tar -xzf ~/backups/internet-dokon/uploads-<sana>.tar.gz -C /var/lib/dokon/uploads`.
 
+### Backup shifrlash (age, ochiq kalit bilan)
+Baza nusxasida foydalanuvchilar ma'lumoti (email, telefon, manzil, parol xeshlari) bor. `scripts/backup-db.sh` uni `age` bilan **ochiq kalitga** shifrlay oladi: serverda faqat ochiq kalit turadi, maxfiy kalit faqat sizning kompyuteringizda. Server buzilsa yoki backup fayli tasodifan tarqalsa ham, uni o'qib bo'lmaydi.
+1. Kompyuteringizda (serverda EMAS): `age-keygen -o ~/age-kalit.txt`. Chiqqan `Public key: age1...` qatorini nusxalang. `~/age-kalit.txt` ni parol menejeri/flesh-xotiraga zaxiralang: yo'qolsa, shifrlangan nusxalarni hech kim ocha olmaydi.
+2. Serverda:
+```
+sudo apt install -y age
+echo 'age1...' > ~/backups/internet-dokon/age-recipient     # faqat OCHIQ kalit
+chmod 600 ~/backups/internet-dokon/age-recipient
+./scripts/backup-db.sh        # chiqishda "age bilan shifrlangan" va fayl nomi *.sql.gz.age bo'lishi kerak
+```
+   Kalit faylda turadi, chunki cron qatorini `deploy.sh` boshqaradi (qo'lda o'zgartirilgan qatorni qayta yozadi). Muhit o'zgaruvchisi `AGE_RECIPIENT=age1...` ham ishlaydi va fayldan ustun.
+3. Ochish (kompyuteringizda): `age -d -i ~/age-kalit.txt internet_dokon-<sana>.sql.gz.age | gunzip | head`.
+- Kalit yoki `age` dasturi bo'lmasa: avvalgidek ochiq `.sql.gz` yoziladi va logda `OGOHLANTIRISH ... SHIFRLANMADI` chiqadi.
+- **Istisno:** `deploy.sh` migratsiya oldidan oladigan zaxira (`BACKUP_PLAINTEXT=1`) ataylab shifrlanmaydi: `./deploy.sh --rollback --restore-db` uni serverda, maxfiy kalitsiz tiklashi kerak. Bu fayllar ham 14 kundan keyin o'chadi.
+- Shifrlangan kunlik nusxani serverda tiklab **bo'lmaydi** (kalit serverda yo'q). Tiklash kerak bo'lsa: kompyuteringizda yechib, ochiq `.sql.gz` ni serverga `scp` qiling, tiklagach o'chiring.
+- `scripts/backup-offsite.sh` allaqachon shifrlangan `.age` faylni qayta shifrlamasdan yuboradi. Rasmlar arxivi (`uploads-*.tar.gz`) shifrlanmaydi (rasmlar saytda baribir ochiq).
+
 ### Rasm yuklashni o'chirib qo'yish (tezkor orqaga qaytarish)
-nginx dan `location = /api/uploads` va `location /uploads/` bloklarini olib tashlang (`sudo nginx -t && sudo systemctl reload nginx`). Mavjud mahsulotlar va baza o'zgarmaydi, qo'lda URL kiritish ishlayveradi. Papkani o'chirmang (rasmlar yo'qoladi).
+nginx dan `location = /api/uploads` va `location ^~ /uploads/` bloklarini olib tashlang (`sudo nginx -t && sudo systemctl reload nginx`). Mavjud mahsulotlar va baza o'zgarmaydi, qo'lda URL kiritish ishlayveradi. Papkani o'chirmang (rasmlar yo'qoladi).
 
 ## Birinchi admin
 Ro'yxatdan o'ting, so'ng bazada:
