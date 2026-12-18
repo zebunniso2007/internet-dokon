@@ -162,7 +162,7 @@ Sotuvchining o'z mahsulotlari (admin uchun hammasi): `[ { id, name, description,
 
 ### POST /api/products
 Tana: `{ "name": "Olma", "description": "Yangi uzilgan", "price": 12000, "stock_qty": 50, "category_id": 1, "image_url": "/uploads/<32 hex>.jpg" }`.
-Qoidalar: `name` majburiy (200 belgigacha); `price` 0.01 dan 99999999.99 gacha; `stock_qty` 0 yoki butun son; `description` 1000 belgigacha; `image_url` `http(s)://...` yoki o'zimiz yuklagan `/uploads/<32 hex>.<jpg|png|webp>` (500 belgigacha).
+Qoidalar: `name` majburiy (200 belgigacha); `price` 0.01 dan 99999999.99 gacha; `stock_qty` 0 yoki butun son; `description` 1000 belgigacha; `image_url` faqat `https://...` (`http://` rad etiladi) yoki o'zimiz yuklagan `/uploads/<32 hex>.<jpg|png|webp>` (500 belgigacha).
 Javob 201 `{ "message": "Mahsulot qo'shildi" }`. Xatolar: 400 (tekshiruv xabari yoki `Kategoriya topilmadi`), 403.
 
 ### PUT /api/products/:id

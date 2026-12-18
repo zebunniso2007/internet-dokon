@@ -4,6 +4,8 @@ let currentPage = 1;
 let loadSeq = 0; // eski so'rov javobi yangisini bosib ketmasligi uchun
 let searchTimer = null;
 
+// Bitta mahsulot kartasining HTML matnini yasaydi (rasm, nom, narx; ombor 0 bo'lsa 'Tugagan' belgisi bilan).
+// Kirish: p (mahsulot obyekti). Chiqish: kartaning HTML matni (matn).
 function cardHtml(p) {
     // Ombor 0 bo'lsa kartada "Tugagan" belgisi
     const soldOut = (Number(p.stock_qty) || 0) <= 0;
@@ -56,6 +58,8 @@ function renderGrid(products, append = false) {
     if (window.Brand && window.Brand.reveal) window.Brand.reveal(grid);
 }
 
+// Kategoriyalarni API dan oladi va filtr tanlovi hamda kategoriya doiralariga qo'shadi.
+// Kirish: yo'q (API /categories). Chiqish: yo'q, DOM yangilanadi.
 async function loadCategories() {
     const select = document.getElementById('category-filter');
     const container = document.getElementById('category-filter-container');
@@ -167,8 +171,14 @@ function renderSellerCta() {
     const box = document.getElementById('seller-cta');
     const desc = document.getElementById('seller-cta-desc');
     const action = document.getElementById('seller-cta-action');
-    if (!box) return;
     const user = getUser();
+    // Tepadagi "Sotuvchi bo'lishni xohlaysizmi?" qatori faqat mehmon va oddiy xaridorga (ariza yubormagan) ko'rinadi.
+    // Admin, sotuvchi va ariza kutayotgan/rad etilganlarga kerak emas.
+    const banner = document.querySelector('.top-announcement');
+    if (banner) {
+        banner.hidden = !!user && !(user.role === 'customer' && (!user.seller_status || user.seller_status === 'none'));
+    }
+    if (!box) return;
     box.hidden = false;
 
     if (!user) {

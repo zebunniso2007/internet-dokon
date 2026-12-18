@@ -4,6 +4,8 @@ if (!user || (user.role !== 'seller' && user.role !== 'admin')) {
     throw new Error('Not seller');
 }
 
+// Mahsulot formasidagi kategoriya ro'yxatini API dan to'ldiradi.
+// Kirish: yo'q (/categories). Chiqish: yo'q; #s_category ga variantlar qo'shiladi.
 async function loadCategories() {
     const select = document.getElementById('s_category');
     try {
@@ -21,6 +23,8 @@ async function loadCategories() {
 let editingId = null;
 let myProducts = [];
 
+// Mahsulot formasini yangi qo'shish yoki tahrirlash rejimiga o'tkazadi va maydonlarni to'ldiradi.
+// Kirish: product (mahsulot obyekti) yoki null (yangi mahsulot). Chiqish: yo'q.
 function setEditMode(product) {
     document.getElementById('s-msg').textContent = '';
     if (!product) {
@@ -57,20 +61,50 @@ function setEditMode(product) {
 setupImageUpload({ file: 's_image_file', url: 's_image', preview: 's_image_preview' });
 document.getElementById('s-cancel').addEventListener('click', () => setEditMode(null));
 
+// Forma qoidalari (backend validateProduct bilan bir xil).
+// Birinchi topilgan xatoni { id, text } ko'rinishida qaytaradi, xato bo'lmasa null.
+function validateSellerForm() {
+    const name = document.getElementById('s_name').value.trim();
+    const description = document.getElementById('s_description').value.trim();
+    const priceRaw = document.getElementById('s_price').value.trim();
+    const price = Number(priceRaw);
+    const category = document.getElementById('s_category').value;
+    const image = document.getElementById('s_image').value.trim();
+    if (name.length < 3) return { id: 's_name', text: 'Mahsulot nomi kamida 3 belgidan iborat bo\'lishi kerak' };
+    if (description.length < 10) return { id: 's_description', text: 'Tavsif kamida 10 belgidan iborat bo\'lishi kerak' };
+    if (!priceRaw || !Number.isFinite(price)) return { id: 's_price', text: 'Narxni kiriting' };
+    if (!Number.isInteger(price)) return { id: 's_price', text: 'Narx butun son bo\'lishi kerak (tiyin kiritilmaydi)' };
+    if (price < 1000) return { id: 's_price', text: 'Narx kamida 1000 so\'m bo\'lishi kerak' };
+    if (!category) return { id: 's_category', text: 'Kategoriyani tanlang' };
+    // Rasm majburiyligi faqat yangi mahsulotga tegadi; tahrirlashda bo'sh qoldirilsa eski rasm saqlanadi (backend)
+    if (!image && editingId === null) return { id: 's_image', text: 'Mahsulot rasmi majburiy (rasm yuklang yoki https:// havola kiriting)' };
+    if (image && !/^https:\/\//i.test(image) && !/^\/uploads\/[0-9a-f]{32}\.(jpg|png|webp)$/.test(image) && !/^\/assets\/demo\/[a-z0-9][a-z0-9-]*\.(jpg|png|webp)$/.test(image)) {
+        return { id: 's_image', text: 'Rasm manzili https:// bilan boshlanishi yoki yuklangan rasm bo\'lishi kerak' };
+    }
+    return null;
+}
+
 document.getElementById('seller-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = document.getElementById('s-msg');
+    const problem = validateSellerForm();
+    if (problem) {
+        msg.style.color = 'red';
+        msg.textContent = problem.text;
+        document.getElementById(problem.id).focus();
+        return;
+    }
     const wasEditing = editingId !== null;
     try {
         await apiFetch(wasEditing ? `/products/${editingId}` : '/products', {
             method: wasEditing ? 'PUT' : 'POST',
             body: {
-                name: document.getElementById('s_name').value,
-                description: document.getElementById('s_description').value,
+                name: document.getElementById('s_name').value.trim(),
+                description: document.getElementById('s_description').value.trim(),
                 price: Number(document.getElementById('s_price').value),
                 stock_qty: Number(document.getElementById('s_stock').value) || 0,
                 category_id: Number(document.getElementById('s_category').value) || null,
-                image_url: document.getElementById('s_image').value
+                image_url: document.getElementById('s_image').value.trim()
             }
         });
         setEditMode(null); // formani tozalaydi, yangi-mahsulot rejimiga qaytaradi
@@ -83,6 +117,8 @@ document.getElementById('seller-form').addEventListener('submit', async (e) => {
     }
 });
 
+// Sotuvchining o'z mahsulotlarini API dan olib jadvalda chizadi.
+// Kirish: yo'q (/products/mine). Chiqish: yo'q; myProducts va jadval yangilanadi.
 async function loadMyProducts() {
     const box = document.getElementById('my-products-box');
     try {
@@ -121,6 +157,8 @@ document.getElementById('my-products-box').addEventListener('click', (e) => {
     if (product) setEditMode(product);
 });
 
+// Mahsulotni o'chiradi (avval tasdiq so'raydi); tahrirlanayotgan bo'lsa formani tozalaydi.
+// Kirish: id (mahsulot raqami). Chiqish: yo'q; xatoda ogohlantirish chiqadi.
 async function deleteProduct(id) {
     if (!(await UI.confirm("Haqiqatan ham shu mahsulotni o'chirmoqchimisiz?", { title: "Mahsulotni o'chirish", danger: true }))) return;
     try {

@@ -13,10 +13,14 @@ const cpNew = document.getElementById('cp-new');
 const cpRepeat = document.getElementById('cp-repeat');
 const cpSubmit = document.getElementById('cp-submit');
 
+// Berilgan id dagi xato matni elementini yangilaydi (matn bo'lmasa tozalaydi).
+// Kirish: id (element id), text (ixtiyoriy). Chiqish: yo'q.
 function setErr(id, text) {
     document.getElementById(id).textContent = text || '';
 }
 
+// Parol maydonlarini tekshiradi: eski parol, yangi parol uzunligi va bayt hajmi, takror va eskisidan farqi.
+// Kirish: yo'q (formadagi qiymatlar). Chiqish: hammasi to'g'ri bo'lsa true, aks holda false.
 function validate() {
     let ok = true;
     setErr('cp-old-err'); setErr('cp-new-err'); setErr('cp-repeat-err'); setErr('cp-error');

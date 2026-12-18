@@ -1,5 +1,7 @@
 const box = document.getElementById('cart-box');
 
+// Savat sahifasini yuklaydi: mahsulotlar jadvali, ombor ogohlantirishi va buyurtma formasini chizadi.
+// Kirish: yo'q (token va API dan savat). Chiqish: yo'q, #cart-box to'ldiriladi.
 async function loadCart() {
     if (!getToken()) {
         box.innerHTML = `<p>Savatni ko'rish uchun <a href="login.html">tizimga kiring</a>.</p>`;
@@ -70,6 +72,8 @@ async function loadCart() {
     }
 }
 
+// Savatdan bitta mahsulotni o'chiradi, so'ng savat sonini va sahifani yangilaydi.
+// Kirish: id (savat elementi raqami). Chiqish: yo'q.
 async function removeItem(id) {
     await apiFetch(`/cart/${id}`, { method: 'DELETE' });
     updateCartCount();
@@ -79,6 +83,8 @@ async function removeItem(id) {
 // ===== Buyurtma berish formasi (WP-2f) =====
 const CONTACT_KEY = 'dokon_contact'; // oxirgi telefon va manzil (maxfiy ma'lumot emas)
 
+// Oldin saqlangan telefon va manzilni localStorage'dan o'qiydi.
+// Kirish: yo'q. Chiqish: { phone, address } obyekti (matnlar bo'sh bo'lishi mumkin).
 function readSavedContact() {
     try {
         const c = JSON.parse(localStorage.getItem(CONTACT_KEY) || '{}');
@@ -97,11 +103,15 @@ function isValidPhone(raw) {
     return /^(\+998|998)?\d{9}$/.test(t);
 }
 
+// Buyurtma formasidagi xato matnini berilgan elementga yozadi (matn bo'lmasa tozalaydi).
+// Kirish: id (element id), text (xabar, ixtiyoriy). Chiqish: yo'q.
 function setCoErr(id, text) {
     const el = document.getElementById(id);
     if (el) el.textContent = text || '';
 }
 
+// Telefon, manzil va izohni tekshiradi, xatolarni formada ko'rsatadi.
+// Kirish: yo'q (formadagi maydonlar). Chiqish: to'g'ri bo'lsa { phone, address, comment }, aks holda null.
 function validateCheckout() {
     const phone = document.getElementById('co-phone').value;
     const address = document.getElementById('co-address').value.trim();
@@ -121,6 +131,8 @@ function validateCheckout() {
     return ok ? { phone: phone.trim(), address, comment } : null;
 }
 
+// Buyurtma formasini tayyorlaydi: saqlangan kontaktni to'ldiradi va submit hodisasini ulaydi.
+// Kirish: yo'q. Chiqish: yo'q.
 function initCheckoutForm() {
     const form = document.getElementById('checkout-form');
     if (!form) return;
@@ -132,6 +144,8 @@ function initCheckoutForm() {
 
 let checkoutBusy = false;
 
+// Buyurtmani serverga naqd to'lov bilan yuboradi; muvaffaqiyatda orders sahifasiga o'tkazadi, xatoda xabar beradi.
+// Kirish: yo'q (validateCheckout natijasi). Chiqish: yo'q; checkoutBusy bayrog'i ikki marta yuborilishni oldini oladi.
 async function checkout() {
     if (checkoutBusy) return;
     const data = validateCheckout();

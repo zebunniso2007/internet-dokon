@@ -796,6 +796,13 @@ main[tabindex="-1"]:focus { outline: none; }
     .nav-icon { flex-direction: row; gap: 6px; padding: 6px 10px; }
     .nav-label { font-size: 14px; }
 }
+/* Savat soni belgisi "Savat" yozuviga tegmasin: belgi o'ziga joy oladi va o'ngga suriladi */
+#cart-count { top: 0; right: -4px; }
+@media (min-width: 768px) {
+    /* Yozuv yonida: belgi uchun o'ng tomondan bo'sh joy qoldiriladi */
+    a.nav-icon[href="cart.html"] { padding-right: 30px; }
+    #cart-count { top: 50%; right: 4px; margin-top: -10px; }
+}
 
 /* ===== R2: fayl tanlash tugmasi ===== */
 .file-input-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); opacity: 0; }
@@ -861,3 +868,116 @@ form.help-form { max-width: none; margin: 0; padding: 8px 12px 12px; border-radi
 #login-form .forgot-link-row { margin-top: 8px; }
 .pay-option input[type="radio"] { width: 20px; min-height: 0; margin: 0; padding: 0; }
 .help-chips { max-height: 170px; }
+
+/* ===== Navbar: "Bosh sahifa" tugmasi (api.js addHomeLink) ===== */
+/* Telefonda yashirin: pastki panelda "Asosiy" bor. Kompyuterda (>=768px) ko'rinadi. */
+.nav-home { display: none; }
+@media (min-width: 768px) {
+    .nav-home { display: flex; }
+    .nav-home.active { color: var(--brand); background: var(--tint); }
+}
+
+/* ===== Navbar: kirgan foydalanuvchida tugmalar sig'ishi (768–1399px) ===== */
+/* Kirgan foydalanuvchida 6-7 tugma bor (Bosh sahifa, Savat, Buyurtmalar, Admin, Sotuvchi, Profil, Chiqish).
+   Kenglik 1400px dan kichik bo'lsa yozuvlar yashirinadi, faqat ikonkalar qoladi
+   (har ikonkada title va aria-label bor). Mehmonda tugma kam, yozuvlari saqlanadi. */
+@media (min-width: 768px) {
+    .logo { flex: none; }
+    .nav-right { flex: none; }
+    .nav-search { min-width: 160px; }
+}
+@media (min-width: 768px) and (max-width: 1399px) {
+    .nav-right:has(a[aria-label="Chiqish"]) .nav-label { display: none; }
+    .nav-right:has(a[aria-label="Chiqish"]) .nav-icon,
+    .nav-right:has(a[aria-label="Chiqish"]) a.nav-icon[href="cart.html"] { flex-direction: column; gap: 0; min-width: 44px; padding: 3px 6px; }
+    .nav-right:has(a[aria-label="Chiqish"]) #cart-count { top: 0; right: -4px; margin-top: 0; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+    nav { padding-left: 20px; padding-right: 20px; gap: 8px 12px; }
+}
+
+/* ===== Admin paneli (telefon) ===== */
+/* Tablar qatori: gorizontal aylanadi, skroll chizig'i yashirin, chetlarida aylantirish mumkinligini bildiruvchi xira (fade).
+   .fade-l / .fade-r klasslarini admin.js (updateTabFades) kerak bo'lganda qo'shadi. */
+.admin-tabs { scroll-snap-type: x proximity; scroll-padding: 0 28px; scrollbar-width: none; overscroll-behavior-x: contain; --fade-l: 0px; --fade-r: 0px;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%); }
+.admin-tabs::-webkit-scrollbar { display: none; }
+.admin-tabs.fade-l { --fade-l: 32px; }
+.admin-tabs.fade-r { --fade-r: 32px; }
+.admin-tab { scroll-snap-align: center; min-height: 44px; }
+
+/* Admin jadvallari: sarlavha qatori jadvalning to'liq kengligini egallasin.
+   Sabab: telefonda umumiy `table { display: block }` qoidasi jadvalni blokka aylantirib, ichki qatorlarni kontent kengligigacha toraytirardi.
+   Endi jadval o'z o'rami (.table-scroll) ichida oddiy jadval bo'lib qoladi, aylantirish esa o'ramda. */
+.table-scroll { max-width: 100%; -webkit-overflow-scrolling: touch; }
+.table-scroll > table { display: table; width: 100%; table-layout: auto; }
+.table-scroll > table th { white-space: nowrap; }
+
+/* Telefon va planshet (<=899px): admin jadvali kartochkaga aylanadi.
+   Sabab: gorizontal aylantirishda tugmalar ekrandan tashqarida qolardi; kartochkada hammasi ekran ichida, tugmalar to'liq kenglikda.
+   Katakchalar sarlavhasini admin.js (addTableLabels) data-label orqali beradi. */
+@media (max-width: 899px) {
+    .table-scroll { overflow-x: visible; }
+    .table-scroll > table, .table-scroll > table tbody, .table-scroll > table tr, .table-scroll > table td { display: block; }
+    .table-scroll > table { margin-top: 8px; border: 0; background: transparent; border-radius: 0; overflow: visible; }
+    /* ustun sarlavhalari kartochkada kerak emas (ekran o'qigichlar uchun qoladi) */
+    .table-scroll > table tr:has(> th) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    .table-scroll > table tr:has(> td) { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
+    .table-scroll > table td { padding: 6px 0; border: 0; overflow-wrap: anywhere; }
+    .table-scroll > table td[data-label]::before { content: attr(data-label); display: block; font-size: 14px; font-weight: 700; color: var(--muted); }
+    .table-scroll > table td:first-child { font-size: 16px; font-weight: 700; }
+    .table-scroll > table td:last-child:has(button) { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; }
+    .table-scroll > table td button { flex: 1 1 130px; min-height: 44px; margin: 0; white-space: normal; }
+    .table-scroll > table td small { font-size: 14px; }
+    .table-scroll > table td select, .table-scroll > table td input { width: 100%; min-height: 44px; }
+}
+
+/* ===== Telefon: menyu, Yordam, banner ===== */
+/* Menyu takrorlanmasin: telefonda (<768px) asosiy navigatsiya pastki panel (Asosiy, Savat, Buyurtmalar, Profil).
+   Tepa navbarda faqat logo, qidiruv va rolga xos Admin/Sotuvchi tugmalari qoladi.
+   Chiqish, Ariza yuborish va Buyurtmalar telefonda Profil sahifasi va pastki paneldan ochiladi.
+   Kompyuter (>=768px) navbari o'zgarmaydi. */
+.bottom-cart-count {
+    position: absolute;
+    top: -2px;
+    left: calc(50% + 6px);
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 10px;
+    background: var(--gold);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 20px;
+    text-align: center;
+}
+.bottom-cart-count[hidden] { display: none; }
+.profile-seller-btn { display: block; width: 100%; margin-top: 12px; }
+.profile-logout { max-width: 420px; margin: 8px auto 24px; padding: 0 20px; }
+.profile-logout[hidden] { display: none; }
+.profile-logout .btn-ghost { width: 100%; }
+@media (max-width: 767px) {
+    nav .nav-icon.nav-extra,
+    nav .nav-right a.nav-icon[href="cart.html"],
+    nav .nav-right:not(:has(.nav-role)) { display: none; }
+    nav .nav-role .nav-label { font-size: 14px; }
+    .bottom-nav-item { min-width: 0; }
+}
+
+/* Yordam va Fasl tugmalari telefonda kichik doira (pastki panel ustida, yonma-yon), kontentni yopmasin:
+   pastga aylantirganda yashirinadi (season.js), sahifa oxirida footer ostida joy qoldiriladi. */
+@media (max-width: 767px) {
+    .season-selector { right: 10px; bottom: calc(100px + env(safe-area-inset-bottom)); }
+    .help-launcher {
+        right: 62px; bottom: calc(100px + env(safe-area-inset-bottom));
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 44px; height: 44px; padding: 0; font-size: 0;
+    }
+    .help-launcher::before { content: '?'; font-size: 22px; font-weight: 800; line-height: 1; }
+    .season-selector, .help-launcher { transition: opacity .2s, transform .2s, visibility .2s; }
+    html.fab-away .season-selector, html.fab-away .help-launcher { opacity: 0; visibility: hidden; transform: translateY(16px); pointer-events: none; }
+    .help-panel { bottom: calc(76px + env(safe-area-inset-bottom)); max-height: min(68vh, 540px); max-height: min(68dvh, 540px); }
+    .site-footer { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
+}

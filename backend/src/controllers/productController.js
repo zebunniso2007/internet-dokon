@@ -1,5 +1,6 @@
 const { execute, withTransaction } = require('../config/db');
 const { isLocalImageUrl, deleteLocalImage } = require('../config/uploads');
+const { MAX_LIST_ROWS } = require('../config/limits');
 
 // Saralash: ORDER BY ga faqat oq ro'yxatdagi literal qo'yiladi (foydalanuvchi qiymati emas)
 const SORTS = {
@@ -20,11 +21,13 @@ function toPositiveInt(value, fallback) {
     return Number.isInteger(n) && n >= 1 ? n : fallback;
 }
 
+// Sahifalashsiz so'rovda qaytariladigan mahsulotlarning eng ko'p soni (eski sahifalar uchun)
+const LEGACY_MAX_ROWS = 500;
+
 // GET /api/products?category_id=1&q=olma&sort=arzon&page=1&limit=12
 // page va limit YO'Q bo'lsa - to'liq massiv (eski sahifalar uchun);
 // page yoki limit bo'lsa - { items, total, page, limit, has_more }
-const LEGACY_MAX_ROWS = 500;
-
+// Kirish: req.query (category_id, q, sort, page, limit). Chiqish: mahsulotlar massivi yoki { items, total, page, limit, has_more } obyekti.
 async function getAll(req, res, next) {
     try {
         const { category_id, q } = req.query;
@@ -77,13 +80,14 @@ async function getAll(req, res, next) {
 // GET /api/products/mine - faqat o'zining (yoki admin bo'lsa - hammasi) mahsulotlari
 async function getMine(req, res, next) {
     try {
-        let sql = 'SELECT id, name, description, price, stock_qty, category_id, image_url, seller_id FROM products';
+        // Eng yangi MAX_LIST_ROWS tasi olinadi, javob avvalgidek id bo'yicha o'sish tartibida qoladi
+        let inner = 'SELECT id, name, description, price, stock_qty, category_id, image_url, seller_id FROM products';
         const params = [];
         if (req.user.role !== 'admin') {
-            sql += ' WHERE seller_id = ?';
+            inner += ' WHERE seller_id = ?';
             params.push(req.user.id);
         }
-        const rows = await execute(sql, params);
+        const rows = await execute(`SELECT * FROM (${inner} ORDER BY id DESC LIMIT ${MAX_LIST_ROWS}) AS t ORDER BY id`, params);
         res.json(rows);
     } catch (err) {
         next(err);
@@ -107,13 +111,26 @@ async function getById(req, res, next) {
 }
 
 // --- Mahsulot validatsiyasi (create va update uchun) ---
+const MIN_NAME_LENGTH = 3;
+const MIN_DESCRIPTION_LENGTH = 10;
 const MAX_NAME_LENGTH = 200;
-const MAX_PRICE = 99999999.99; // DECIMAL(10,2)
+const MIN_PRICE = 1000; // eng arzon narx: 1000 so'm
+const MAX_PRICE = 99999999.99; // DECIMAL(10,2) chegarasi (narx butun son bo'lgani uchun amalda 99 999 999)
 const MAX_STOCK = 2147483647; // INT
 const MAX_IMAGE_URL_LENGTH = 500;
 const MAX_DESCRIPTION_LENGTH = 1000;
 const ER_NO_REFERENCED_ROW = 1452; // category_id mavjud emas (FK)
 
+// Loyiha ichidagi demo rasmlar: faqat /assets/demo/<kichik-lotin-nom>.(jpg|png|webp). Boshqa /assets/ yo'llariga ruxsat yo'q;
+// "/", "..", katta harf va ichki papka (a/b.jpg) rad etiladi.
+const DEMO_IMAGE_RE = /^\/assets\/demo\/[a-z0-9][a-z0-9-]*\.(jpg|png|webp)$/;
+
+// Kirish: istalgan qiymat. Chiqish: demo rasm yo'li (DEMO_IMAGE_RE) bo'lsa true, aks holda false.
+function isDemoImageUrl(url) {
+    return typeof url === 'string' && DEMO_IMAGE_RE.test(url);
+}
+
+// Kirish: istalgan qiymat. Chiqish: undefined, null yoki bo'sh satr bo'lmasa true, aks holda false.
 const isGiven = (v) => v !== undefined && v !== null && v !== '';
 
 // Faqat son yoki bo'sh bo'lmagan matnni songa aylantiradi, boshqasi NaN
@@ -124,19 +141,24 @@ function toNumber(v) {
 }
 
 // Xato bo'lsa { error }, aks holda { value } qaytaradi.
-// current - update da berilmagan ixtiyoriy maydonlar uchun eski qiymatlar
-function validateProduct(body, current = {}) {
+// current - update da berilmagan ixtiyoriy maydonlar uchun eski qiymatlar.
+// requireImage - rasm majburiymi: yangi mahsulotda (POST) true, tahrirlashda (PUT) false
+function validateProduct(body, current = {}, { requireImage = true } = {}) {
     const { name, description, price, stock_qty, category_id, image_url } = body || {};
 
-    if (typeof name !== 'string' || !name.trim()) {
-        return { error: 'Mahsulot nomi bo\'sh bo\'lmasligi kerak' };
+    if (typeof name !== 'string' || name.trim().length < MIN_NAME_LENGTH) {
+        return { error: `Mahsulot nomi kamida ${MIN_NAME_LENGTH} belgidan iborat bo'lishi kerak` };
     }
     if (name.trim().length > MAX_NAME_LENGTH) {
         return { error: `Mahsulot nomi ${MAX_NAME_LENGTH} belgidan oshmasligi kerak` };
     }
     const priceNum = toNumber(price);
-    if (!Number.isFinite(priceNum) || priceNum < 0.01) {
-        return { error: 'Narx kamida 0.01 bo\'lishi kerak' };
+    // Narx butun son (tiyinsiz) va kamida 1000 so'm
+    if (!Number.isInteger(priceNum)) {
+        return { error: 'Narx butun son bo\'lishi kerak (tiyin kiritilmaydi)' };
+    }
+    if (priceNum < MIN_PRICE) {
+        return { error: `Narx kamida ${MIN_PRICE} so'm bo'lishi kerak` };
     }
     if (priceNum > MAX_PRICE) {
         return { error: 'Narx juda katta' };
@@ -151,20 +173,25 @@ function validateProduct(body, current = {}) {
         stock = n;
     }
 
+    // Rasm berilmasa (yoki bo'sh bo'lsa) eski qiymat saqlanadi; yangi mahsulotda eski qiymat yo'q
     let image = current.image_url ?? null;
-    if (image_url !== undefined) {
-        image = null;
-        if (isGiven(image_url)) {
-            // Ruxsat: http(s):// manzil YOKI o'zimiz yuklagan aniq shakldagi /uploads/<32 hex>.<jpg|png|webp>
-            if (typeof image_url !== 'string'
-                || !(/^https?:\/\//i.test(image_url.trim()) || isLocalImageUrl(image_url.trim()))) {
-                return { error: 'Rasm manzili http:// yoki https:// bilan boshlanishi yoki yuklangan rasm bo\'lishi kerak' };
-            }
-            if (image_url.trim().length > MAX_IMAGE_URL_LENGTH) {
-                return { error: `Rasm manzili ${MAX_IMAGE_URL_LENGTH} belgidan oshmasligi kerak` };
-            }
-            image = image_url.trim();
+    // Faqat bo'sh joydan iborat matn ham "berilmagan" hisoblanadi
+    const imageGiven = typeof image_url === 'string' ? image_url.trim() !== '' : isGiven(image_url);
+    if (imageGiven) {
+        // Ruxsat: faqat https:// manzil (http:// rad etiladi) YOKI o'zimiz yuklagan aniq shakldagi /uploads/<32 hex>.<jpg|png|webp>
+        // YOKI loyiha ichidagi demo rasm /assets/demo/<nom>.<jpg|png|webp>
+        if (typeof image_url !== 'string'
+            || !(/^https:\/\//i.test(image_url.trim()) || isLocalImageUrl(image_url.trim()) || isDemoImageUrl(image_url.trim()))) {
+            return { error: 'Rasm manzili https:// bilan boshlanishi yoki yuklangan rasm bo\'lishi kerak' };
         }
+        if (image_url.trim().length > MAX_IMAGE_URL_LENGTH) {
+            return { error: `Rasm manzili ${MAX_IMAGE_URL_LENGTH} belgidan oshmasligi kerak` };
+        }
+        image = image_url.trim();
+    }
+    // Rasm majburiyligi FAQAT yangi mahsulotga tegishli (tahrirlashda eski rasm saqlanadi)
+    if (requireImage && !image) {
+        return { error: 'Mahsulot rasmi majburiy (rasm yuklang yoki https:// havola kiriting)' };
     }
 
     let desc = current.description ?? null;
@@ -172,10 +199,14 @@ function validateProduct(body, current = {}) {
         if (description !== null && typeof description !== 'string') {
             return { error: 'Tavsif matn bo\'lishi kerak' };
         }
-        if (description && description.length > MAX_DESCRIPTION_LENGTH) {
+        if (description && description.trim().length > MAX_DESCRIPTION_LENGTH) {
             return { error: `Tavsif ${MAX_DESCRIPTION_LENGTH} belgidan oshmasligi kerak` };
         }
-        desc = description || null;
+        desc = description ? description.trim() : null;
+    }
+    // Tavsif majburiy: kamida 10 belgi (tahrirlashda berilmasa eski qiymat tekshiriladi)
+    if (!desc || desc.trim().length < MIN_DESCRIPTION_LENGTH) {
+        return { error: `Tavsif kamida ${MIN_DESCRIPTION_LENGTH} belgidan iborat bo'lishi kerak` };
     }
 
     let category = current.category_id ?? null;
@@ -188,6 +219,10 @@ function validateProduct(body, current = {}) {
             }
             category = n;
         }
+    }
+    // Kategoriya majburiy
+    if (!category) {
+        return { error: 'Kategoriyani tanlang' };
     }
 
     return {
@@ -232,7 +267,7 @@ async function create(req, res, next) {
 }
 
 // PUT /api/products/:id (faqat o'z mahsuloti yoki admin)
-// name va price majburiy; berilmagan (undefined) ixtiyoriy maydonlar o'zgarmaydi
+// Nom, tavsif, narx va kategoriya majburiy; berilmagan maydonlar (rasm bo'sh bo'lsa ham) eski qiymatini saqlaydi
 async function update(req, res, next) {
     try {
         const existing = await execute(
@@ -245,7 +280,7 @@ async function update(req, res, next) {
         if (req.user.role !== 'admin' && existing[0].seller_id !== req.user.id) {
             return res.status(403).json({ message: 'Bu mahsulot sizga tegishli emas' });
         }
-        const { error, value: p } = validateProduct(req.body, existing[0]);
+        const { error, value: p } = validateProduct(req.body, existing[0], { requireImage: false });
         if (error) {
             return res.status(400).json({ message: error });
         }
@@ -315,4 +350,4 @@ async function remove(req, res, next) {
     }
 }
 
-module.exports = { getAll, getMine, getById, create, update, remove };
+module.exports = { getAll, getMine, getById, create, update, remove, validateProduct, isDemoImageUrl };

@@ -1,22 +1,36 @@
 # hardening.conf.snippet: MAVJUD (certbot bilan HTTPS qilingan) sayt blokiga ulanadigan xavfsiz qo'shimchalar.
-# Nima bor: server_tokens off, xavfsizlik sarlavhalari, gzip, HTML uchun "har safar tekshir" keshi.
-# Ulash (OPS.md "nginx: xavfsizlik sarlavhalari va gzip" bo'limi):
+# Nima bor: server_tokens off, symlink himoyasi, xavfsizlik sarlavhalari (headers snippet orqali), gzip,
+# yashirin/ichki fayllarga 404, HTML uchun "har safar tekshir" keshi.
+# Ulash (OPS.md 7.1):
+#   sudo install -m 644 deploy/nginx/headers.conf.snippet   /etc/nginx/snippets/sakuramori-headers.conf
 #   sudo install -m 644 deploy/nginx/hardening.conf.snippet /etc/nginx/snippets/sakuramori-hardening.conf
-#   so'ng HTTPS server { } blokining ichiga (location'lardan oldin):   include snippets/sakuramori-hardening.conf;
+#   so'ng HTTPS server { } blokining ichiga (root/index dan keyin, location'lardan oldin):
+#       include snippets/sakuramori-hardening.conf;
 #
-# Eslatma: X-Content-Type-Options bu yerda YO'Q: shablonda server blokida allaqachon bor (takrorlansa sarlavha ikki marta chiqadi).
-# Eslatma: bu fayl deploy/nginx/sakuramori.uz.conf dagi qo'shimchalar bilan bir xil; ikkalasini birga yangilang.
+# Blokda allaqachon bor bo'lsa, o'sha eski qatorlarni O'CHIRING (aks holda sarlavha ikki marta chiqadi yoki nginx -t xato beradi):
+#   add_header X-Content-Type-Options / Referrer-Policy / X-Frame-Options / Permissions-Policy / Strict-Transport-Security,
+#   server_tokens, gzip*, `location ~* \.html$`.
+# Eslatma: bu fayl deploy/nginx/sakuramori.uz.conf dagi server darajasidagi qism bilan bir xil; ikkalasini birga yangilang.
 
 server_tokens off;
-add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-add_header X-Frame-Options "DENY" always;
-add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()" always;
+disable_symlinks on from=$document_root;
+
+include snippets/sakuramori-headers.conf;
 
 gzip on;
 gzip_vary on;
 gzip_comp_level 5;
 gzip_min_length 256;
 gzip_types text/css application/javascript text/javascript application/json image/svg+xml text/plain;
+
+# Yashirin fayllar (.git, .env ...): 404. Istisno: /.well-known/ (certbot)
+location ~ /\.(?!well-known(?:/|$)) {
+    return 404;
+}
+# Ichki fayllar (hujjat, SQL, skript, zaxira, sozlama): 404
+location ~* \.(?:md|sql|sh|env|bak|log|conf|ya?ml|lock|ini|orig|swp|dist)$ {
+    return 404;
+}
 
 # HTML: har safar tekshirilsin (yangi ?v= darhol ko'rinadi). `expires -1` = Cache-Control: no-cache
 location ~* \.html$ {

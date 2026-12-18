@@ -7,13 +7,17 @@ const crypto = require('node:crypto');
 const TMP_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'dokon-upl-test-'));
 const UPLOAD_DIR = path.join(TMP_DIR, 'uploads');
 process.env.UPLOAD_DIR = UPLOAD_DIR;
+// Test mashinasida bo'sh joy kam bo'lsa ham testlar yiqilmasin: bo'sh joy tekshiruvi o'chiriladi (507 testi uni o'zi yoqadi)
+process.env.UPLOAD_MIN_FREE_MB = '0';
+// Foydalanuvchi sutkalik kvotasi (standart 20) bu fayldagi ko'p yuklashlarga halaqit bermasin; kvota testlari settings.max ni o'zlari qo'yadi
+process.env.UPLOAD_USER_DAILY_MAX = '1000';
 
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { createContext, PREFIX, rnd } = require('./helpers');
+const { createContext, PREFIX, PRODUCT_DEFAULTS, rnd } = require('./helpers');
 
 const ctx = createContext();
-let seller, other, customer, admin, base;
+let seller, other, customer, admin, cat, base;
 
 // Eng kichik haqiqiy rasmlar (magic bytes to'g'ri)
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
@@ -29,6 +33,7 @@ before(async () => {
     other = await ctx.makeUser({ role: 'seller' });
     customer = await ctx.makeUser();
     admin = await ctx.makeUser({ role: 'admin' });
+    cat = await ctx.makeCategory();
 });
 after(async () => {
     try { await ctx.stop(); } finally { fs.rmSync(TMP_DIR, { recursive: true, force: true }); }
@@ -48,6 +53,8 @@ async function upload(token, buf, { filename = 'rasm.png', type = 'image/png', f
 const filesInDir = () => (fs.existsSync(UPLOAD_DIR) ? fs.readdirSync(UPLOAD_DIR) : []);
 const fileOf = (url) => path.join(UPLOAD_DIR, path.basename(url));
 const pname = () => `${PREFIX}mahsulot_${rnd()}`;
+// To'liq (majburiy qoidalarga mos) mahsulot tanasi; faqat kerakli maydon almashtiriladi
+const pbody = (extra = {}) => ({ ...PRODUCT_DEFAULTS, name: pname(), category_id: cat.id, ...extra });
 
 test('tokensiz 401, mijoz 403', async () => {
     assert.equal((await upload(null, PNG)).status, 401);
@@ -127,7 +134,7 @@ test('to\'g\'ri PNG, JPEG, WebP qabul qilinadi; kengaytma aniqlangan turdan; maz
 test('mahsulot: /uploads/<hex>.png qabul, noto\'g\'ri shakllar rad', async () => {
     const hex = crypto.randomBytes(16).toString('hex');
     const ok = await ctx.api('POST', '/api/products', {
-        token: seller.token, body: { name: pname(), price: 5, image_url: `/uploads/${hex}.png` }
+        token: seller.token, body: pbody({ image_url: `/uploads/${hex}.png` })
     });
     assert.equal(ok.status, 201);
     const bad = [
@@ -137,19 +144,19 @@ test('mahsulot: /uploads/<hex>.png qabul, noto\'g\'ri shakllar rad', async () =>
         `//evil.test/${hex}.png`
     ];
     for (const u of bad) {
-        const r = await ctx.api('POST', '/api/products', { token: seller.token, body: { name: pname(), price: 5, image_url: u } });
+        const r = await ctx.api('POST', '/api/products', { token: seller.token, body: pbody({ image_url: u }) });
         assert.equal(r.status, 400, JSON.stringify(u));
     }
     // eski qoida: http(s) ishlaydi
     const http = await ctx.api('POST', '/api/products', {
-        token: seller.token, body: { name: pname(), price: 5, image_url: 'https://example.test/a.png' }
+        token: seller.token, body: pbody({ image_url: 'https://example.test/a.png' })
     });
     assert.equal(http.status, 201);
 });
 
 async function productWithImage(user, url) {
     const name = pname();
-    const r = await ctx.api('POST', '/api/products', { token: user.token, body: { name, price: 5, image_url: url } });
+    const r = await ctx.api('POST', '/api/products', { token: user.token, body: pbody({ name, image_url: url }) });
     assert.equal(r.status, 201);
     const mine = await ctx.api('GET', '/api/products/mine', { token: user.token });
     return mine.body.find((p) => p.name === name);
@@ -159,20 +166,23 @@ test('rasm almashtirilganda eski fayl o\'chadi, yangisi qoladi', async () => {
     const a = (await upload(seller.token, PNG)).body.url;
     const b = (await upload(seller.token, JPEG)).body.url;
     const p = await productWithImage(seller, a);
-    const u = await ctx.api('PUT', `/api/products/${p.id}`, { token: seller.token, body: { name: p.name, price: 5, image_url: b } });
+    const u = await ctx.api('PUT', `/api/products/${p.id}`, { token: seller.token, body: pbody({ name: p.name, image_url: b }) });
     assert.equal(u.status, 200);
     assert.ok(!fs.existsSync(fileOf(a)));
     assert.ok(fs.existsSync(fileOf(b)));
     // image_url berilmasa (o'zgarmaydi) - fayl saqlanadi
-    const u2 = await ctx.api('PUT', `/api/products/${p.id}`, { token: seller.token, body: { name: p.name, price: 6 } });
+    const u2 = await ctx.api('PUT', `/api/products/${p.id}`, { token: seller.token, body: { name: p.name, price: 1600 } });
     assert.equal(u2.status, 200);
     assert.ok(fs.existsSync(fileOf(b)));
     // bir xil url qayta yuborilsa - saqlanadi
-    await ctx.api('PUT', `/api/products/${p.id}`, { token: seller.token, body: { name: p.name, price: 6, image_url: b } });
+    await ctx.api('PUT', `/api/products/${p.id}`, { token: seller.token, body: pbody({ name: p.name, price: 1600, image_url: b }) });
     assert.ok(fs.existsSync(fileOf(b)));
-    // rasm bo'sh qilinsa - o'chadi
-    await ctx.api('PUT', `/api/products/${p.id}`, { token: seller.token, body: { name: p.name, price: 6, image_url: '' } });
-    assert.ok(!fs.existsSync(fileOf(b)));
+    // tahrirlashda rasm bo'sh yuborilsa eski rasm saqlanadi (200), fayl ham o'chmaydi
+    const empty = await ctx.api('PUT', `/api/products/${p.id}`, { token: seller.token, body: pbody({ name: p.name, image_url: '' }) });
+    assert.equal(empty.status, 200);
+    assert.ok(fs.existsSync(fileOf(b)));
+    const after = await ctx.api('GET', `/api/products/${p.id}`);
+    assert.equal(after.body.image_url, b);
 });
 
 test('mahsulot o\'chirilganda fayl o\'chadi; tashqi (http) url fayl o\'chirmaydi', async () => {
@@ -239,4 +249,114 @@ test('limit: foydalanuvchi bo\'yicha soatiga cheklov (429)', async () => {
         assert.equal((await upload(u.token, PNG)).status, 201);
         assert.equal((await upload(u.token, PNG)).status, 429);
     } finally { uploadLimit.settings.max = old; }
+});
+
+test('papkaga yozib bo\'lmasa: logda yo\'l va xato kodi, mijozga umumiy xabar', async () => {
+    // UPLOAD_DIR oddiy faylga ishora qiladi: papka yaratib bo'lmaydi (xato kodi chiqadi)
+    const badDir = path.join(TMP_DIR, 'bu-papka-emas');
+    fs.writeFileSync(badDir, 'fayl');
+    const oldDir = process.env.UPLOAD_DIR;
+    process.env.UPLOAD_DIR = badDir;
+    const logs = [];
+    const origError = console.error;
+    console.error = (...args) => logs.push(args.map(String).join(' '));
+    try {
+        const u = await ctx.makeUser({ role: 'seller' });
+        const r = await upload(u.token, PNG);
+        assert.equal(r.status, 500);
+        // mijozga ichki tafsilot (yo'l, kod) chiqmaydi
+        assert.equal(r.body.message, 'Serverda kutilmagan xatolik yuz berdi');
+        assert.ok(!JSON.stringify(r.body).includes(badDir));
+        // logda aniq sabab: papka yo'li va xato kodi
+        const line = logs.find((l) => l.startsWith('Rasm saqlanmadi'));
+        assert.ok(line, 'sabab logga chiqishi kerak');
+        assert.ok(line.includes(badDir), line);
+        assert.match(line, /xato kodi=E[A-Z]+/);
+    } finally {
+        console.error = origError;
+        process.env.UPLOAD_DIR = oldDir;
+    }
+});
+
+test('bo\'sh joy kam bo\'lsa 507 va o\'zbekcha xabar, fayl yozilmaydi', async () => {
+    const u = await ctx.makeUser({ role: 'seller' });
+    const before = filesInDir().length;
+    const old = process.env.UPLOAD_MIN_FREE_MB;
+    process.env.UPLOAD_MIN_FREE_MB = '999999999999'; // hech qaysi disk bunchalik bo'sh emas
+    const origError = console.error;
+    console.error = () => {};
+    try {
+        const r = await upload(u.token, PNG);
+        assert.equal(r.status, 507);
+        assert.match(r.body.message, /bo'sh joy yetarli emas/);
+        assert.equal(filesInDir().length, before, 'fayl yozilmasligi kerak');
+    } finally {
+        console.error = origError;
+        process.env.UPLOAD_MIN_FREE_MB = old;
+    }
+    // tekshiruv o'chirilganda (0) yuklash yana ishlaydi
+    assert.equal((await upload(u.token, PNG)).status, 201);
+});
+
+test('umumiy sutkalik limit: boshqa-boshqa foydalanuvchilar ham 429 oladi', async () => {
+    const { uploadGlobalQuota, resetAllRateLimits } = require('../src/middleware/rateLimit');
+    const u1 = await ctx.makeUser({ role: 'seller' });
+    const u2 = await ctx.makeUser({ role: 'seller' });
+    const old = uploadGlobalQuota.settings.max;
+    resetAllRateLimits();
+    uploadGlobalQuota.settings.max = 2;
+    const origError = console.error;
+    console.error = () => {}; // to'lganda ogohlantirish chiqadi
+    try {
+        assert.equal((await upload(u1.token, PNG)).status, 201);
+        assert.equal((await upload(u2.token, PNG)).status, 201);
+        const r = await upload(u1.token, PNG);
+        assert.equal(r.status, 429);
+        assert.match(r.body.message, /limit/);
+        assert.equal((await upload(u2.token, PNG)).status, 429);
+    } finally {
+        console.error = origError;
+        uploadGlobalQuota.settings.max = old;
+        resetAllRateLimits();
+    }
+});
+
+test('umumiy kvota faqat MUVAFFAQIYATLI fayllarni sanaydi: noto\'g\'ri/bo\'sh/rad etilgan so\'rovlar kvotani yemaydi', async () => {
+    const { uploadGlobalQuota, resetAllRateLimits } = require('../src/middleware/rateLimit');
+    const u = await ctx.makeUser({ role: 'seller' });
+    const old = uploadGlobalQuota.settings.max;
+    resetAllRateLimits();
+    uploadGlobalQuota.settings.max = 2;
+    try {
+        assert.equal((await upload(u.token, null)).status, 400); // fayl yo'q
+        assert.equal((await upload(u.token, GIF, { filename: 'a.gif', type: 'image/gif' })).status, 400); // rasm emas
+        assert.equal((await upload(u.token, SVG, { filename: 'a.svg', type: 'image/svg+xml' })).status, 400);
+        assert.equal((await upload(u.token, PNG, { field: 'file' })).status, 400); // noto'g'ri maydon
+        // Kvota hali to'liq: ikkita haqiqiy yuklash o'tadi, uchinchisi 429
+        assert.equal((await upload(u.token, PNG)).status, 201);
+        assert.equal((await upload(u.token, PNG)).status, 201);
+    } finally {
+        uploadGlobalQuota.settings.max = old;
+        resetAllRateLimits();
+    }
+});
+
+test('foydalanuvchi sutkalik kvotasi: bitta sotuvchi to\'lsa ham boshqasi yuklay oladi', async () => {
+    const { uploadUserDailyQuota, resetAllRateLimits } = require('../src/middleware/rateLimit');
+    const hog = await ctx.makeUser({ role: 'seller' });
+    const fair = await ctx.makeUser({ role: 'seller' });
+    const old = uploadUserDailyQuota.settings.max;
+    resetAllRateLimits();
+    uploadUserDailyQuota.settings.max = 2;
+    try {
+        assert.equal((await upload(hog.token, PNG)).status, 201);
+        assert.equal((await upload(hog.token, PNG)).status, 201);
+        const r = await upload(hog.token, PNG);
+        assert.equal(r.status, 429);
+        assert.match(r.body.message, /limitingiz/);
+        assert.equal((await upload(fair.token, PNG)).status, 201);
+    } finally {
+        uploadUserDailyQuota.settings.max = old;
+        resetAllRateLimits();
+    }
 });

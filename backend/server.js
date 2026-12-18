@@ -1,11 +1,16 @@
 require('dotenv').config();
 const app = require('./src/app');
 const { initDB, closeDB } = require('./src/config/db');
+const { resolveHost, hostWarning } = require('./src/config/host');
 
 const PORT = process.env.PORT || 5000;
 const MIN_JWT_SECRET_LENGTH = 32;
-// Production'da faqat shu server ichidan (nginx/Caddy orqali) ulanish mumkin; development'da hamma interfeysda
-const HOST = process.env.HOST || (process.env.NODE_ENV === 'production' ? '127.0.0.1' : '0.0.0.0');
+// Standart har doim 127.0.0.1 (production'da nginx/Caddy orqali). Development'da LAN kerak bo'lsa: HOST=0.0.0.0
+const HOST = resolveHost();
+
+// production'da HOST=0.0.0.0 (yoki ::) bo'lsa ogohlantiramiz (rad etmaymiz: nginx boshqa mashinada bo'lishi mumkin)
+const hostWarn = hostWarning();
+if (hostWarn) console.warn(hostWarn);
 
 // Kalitning QIYMATI hech qachon chop etilmaydi, faqat ogohlantirish
 if ((process.env.JWT_SECRET || '').length < MIN_JWT_SECRET_LENGTH) {

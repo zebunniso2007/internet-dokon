@@ -67,6 +67,20 @@ UPDATE users SET role = 'admin' WHERE email = 'sizning@emailingiz.com';
 
 Keyin saytdan qayta kiring, "Admin" bo'limi ko'rinadi.
 
+## Demo ma'lumot
+
+**`backend/sql/seed_demo.sql` faylini JONLI (production) serverda ishga tushirmang. Faqat lokal/sinov bazasi uchun.**
+
+Sayt bo'sh ko'rinmasligi uchun 18 ta tayyor mahsulot (Elektronika, Kiyim, Oziq-ovqat) bor. `schema.sql` dan keyin ishga tushiring:
+
+```bash
+mysql -u root -p < backend/sql/seed_demo.sql
+```
+
+- Takroran ishga tushirsa xato bermaydi va mahsulotlarni ikki marta qo'shmaydi.
+- Mahsulotlar `demo_seller` akkauntiga bog'lanadi: unga parol bilan kirib bo'lmaydi.
+- Rasmlar loyiha ichida: `frontend/assets/demo/` (frontend'ni `frontend/` papkasidan oching, shunda `/assets/demo/...` ishlaydi). Qayta yasash: `python3 -I scripts/make-demo-images.py` (faqat Pillow kerak, u loyiha bog'liqligi emas).
+
 ## Rollar
 
 | Rol | Imkoniyatlari |

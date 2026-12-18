@@ -1,22 +1,72 @@
-# Rasm yuklash uchun nginx bloklari (sakuramori.uz server { } ichiga qo'shiladi).
-# Mavjud sayt konfiguratsiyasiga qo'lda qo'shiladi; tartibi DEPLOY.md da. O'zgartirgach: sudo nginx -t && sudo systemctl reload nginx
-# DIQQAT: "location /api/ { ... }" bloki OLDIDAN yoki ixtiyoriy joyda tursa bo'ladi: "= /api/uploads" aniq moslik ustun turadi.
+# Rasm yuklash va API uchun nginx bloklari: MAVJUD (certbot o'zgartirgan) sakuramori.uz server { } ichiga qo'lda qo'shiladi.
+# Yangi o'rnatishda kerak emas: deploy/nginx/sakuramori.uz.conf shabloni bularni allaqachon o'z ichiga oladi.
+# Tartib: DEPLOY.md "Mahsulot rasmlari" va OPS.md 7.7. O'zgartirgach: sudo nginx -t && sudo systemctl reload nginx
+#
+# Shartlar:
+#   1) snippets/sakuramori-headers.conf va snippets/sakuramori-proxy.conf o'rnatilgan (OPS.md 7.1, 7.7).
+#   2) http{} darajasida zonalar bor: sayt faylining ENG TEPASIGA (server { } dan oldin, tashqarida) shu qatorlarni qo'shing
+#      (sites-enabled fayli http{} ichiga ulanadi, shuning uchun u yer http darajasi):
+#        limit_req_zone $binary_remote_addr zone=sakuramori_api:10m rate=20r/s;
+#        limit_conn_zone $binary_remote_addr zone=sakuramori_conn:10m;
+#        map "$request_method:$uri" $sakuramori_auth_key {
+#            default                                               "";
+#            "~*^POST:/api/auth/(login|register|forgot-request)/?$" $binary_remote_addr;
+#            "~*^PUT:/api/auth/password/?$"                         $binary_remote_addr;
+#        }
+#        limit_req_zone $sakuramori_auth_key zone=sakuramori_auth:10m rate=20r/m;   # 20 (10 emas): mobil CGNAT, bir IP ortida ko'p odam
+#      Bu nomlar boshqa joyda (masalan /etc/nginx/conf.d/sakuramori-limit.conf) bo'lsa, o'sha eski faylni olib tashlang.
+#   3) Blokdagi eski `location /api/ {...}`, `location /api/auth/ {...}`, `location = /api/uploads {...}` va
+#      `location /uploads/ {...}` larni shular bilan ALMASHTIRING (bir xil yo'l ikki marta bo'lsa nginx -t xato beradi).
+#   4) proxy_pass porti .env dagi PORT bilan bir xil bo'lsin (standart 5000).
 
-# 1) Yuklash so'rovi: faqat shu yo'lga 4 MB gacha tana (server bo'yicha limit kichikligicha qoladi)
-location = /api/uploads {
-    client_max_body_size 4m;
-    proxy_pass http://127.0.0.1:5000;   # .env dagi PORT bilan bir xil bo'lsin
-    proxy_http_version 1.1;
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
+# 1) Yuklangan rasmlar: faqat <32 hex>.jpg|png|webp, faqat 3 MIME turi, qattiq CSP. ^~ : regex location'lar chetlab o'tolmaydi.
+#    Regex oxiri \z ($ emas): $ oxirgi yangi qatorni ham qabul qiladi (/uploads/<hex>.png%0A).
+location ^~ /uploads/ {
+    if ($uri !~ "^/uploads/[0-9a-f]{32}\.(jpg|png|webp)\z") {
+        return 404;
+    }
+    alias /var/lib/dokon/uploads/;
+    types {
+        image/jpeg jpg;
+        image/png  png;
+        image/webp webp;
+    }
+    default_type application/octet-stream;
+    # o'z add_header'i bor: umumiy sarlavhalar meros olinmaydi, shuning uchun qayta ulanadi
+    include snippets/sakuramori-headers.conf;
+    add_header Content-Security-Policy "default-src 'none'; sandbox" always;
+    add_header Cross-Origin-Resource-Policy "same-site" always;
+    expires 30d;
 }
 
-# 2) Yuklangan rasmlarni nginx to'g'ridan-to'g'ri beradi (.env dagi UPLOAD_DIR bilan bir xil papka)
-location /uploads/ {
-    alias /var/lib/dokon/uploads/;
-    add_header X-Content-Type-Options nosniff always;
-    add_header Content-Security-Policy "default-src 'none'" always;
-    expires 30d;
-    try_files $uri =404;
+# 2) Yuklash so'rovi: faqat shu yo'lga 4 MB gacha tana (server bo'yicha limit kichikligicha qoladi)
+location = /api/uploads {
+    client_max_body_size 4m;
+    limit_req zone=sakuramori_api burst=40 nodelay;
+    limit_req_status 429;
+    limit_conn sakuramori_conn 5;
+    limit_conn_status 429;
+    proxy_pass http://127.0.0.1:5000;   # .env dagi PORT bilan bir xil bo'lsin
+    include snippets/sakuramori-proxy.conf;
+}
+
+# 3) Login, ro'yxatdan o'tish, parol: qattiq zona (faqat map tanlagan so'rovlar hisoblanadi) + umumiy API zonasi
+location ^~ /api/auth/ {
+    limit_req zone=sakuramori_auth burst=10 nodelay;
+    limit_req zone=sakuramori_api burst=40 nodelay;
+    limit_req_status 429;
+    limit_conn sakuramori_conn 20;
+    limit_conn_status 429;
+    proxy_pass http://127.0.0.1:5000;
+    include snippets/sakuramori-proxy.conf;
+}
+
+# 4) Qolgan API
+location ^~ /api/ {
+    limit_req zone=sakuramori_api burst=40 nodelay;
+    limit_req_status 429;
+    limit_conn sakuramori_conn 20;
+    limit_conn_status 429;
+    proxy_pass http://127.0.0.1:5000;
+    include snippets/sakuramori-proxy.conf;
 }

@@ -86,11 +86,106 @@ const forgotEmailLimit = createRateLimit({
     message: "Juda ko'p so'rov yuborildi. Keyinroq qayta urinib ko'ring"
 });
 
-// Rasm yuklash: foydalanuvchi bo'yicha soatiga 60 ta (requireAuth dan KEYIN)
+// Rasm yuklash: foydalanuvchi bo'yicha soatiga 30 ta URINISH (requireAuth dan KEYIN; noto'g'ri so'rovlar ham hisoblanadi)
+const UPLOAD_USER_HOURLY_MAX = 30;
 const uploadLimit = createRateLimit({
-    name: 'upload', envPrefix: 'UPLOAD_RATE', max: 60, windowMs: 60 * 60 * 1000,
+    name: 'upload', envPrefix: 'UPLOAD_RATE', max: UPLOAD_USER_HOURLY_MAX, windowMs: 60 * 60 * 1000,
     keyFn: (req) => `u${req.user.id}`,
     message: "Juda ko'p rasm yuklash urinishi. Keyinroq qayta urinib ko'ring"
 });
 
-module.exports = { createRateLimit, resetAllRateLimits, registerLimit, passwordLimit, tempPasswordLimit, uploadLimit, forgotIpLimit, forgotEmailLimit };
+// Kvota (sutkalik hisob): createRateLimit dan farqi, hisob so'rov kelganda EMAS, ish MUVAFFAQIYATLI tugagach oshiriladi.
+//   check  : middleware. Hisob >= max bo'lsa 429, aks holda o'tkazadi (hisobni OSHIRMAYDI).
+//   record : amalni muvaffaqiyatli bajargandan keyin chaqiriladi (hisobni 1 ga oshiradi).
+// Shunda noto'g'ri/bo'sh so'rovlar yoki saqlanmagan fayllar kvotani yemaydi.
+// To'lganda `onFull(key)` oyna davomida BIR marta chaqiriladi (log spamsiz).
+// Izoh: tekshiruv va yozish orasida bir vaqtda kelgan so'rovlar max dan biroz oshib ketishi mumkin (o'quv loyihasi uchun yetarli).
+function createQuota({ name, envPrefix, max, windowMs, keyFn, message, onFull }) {
+    const settings = {
+        max: envInt(`${envPrefix}_MAX`, max),
+        windowMs: envInt(`${envPrefix}_WINDOW_MS`, windowMs)
+    };
+    const entries = new Map(); // kalit -> { count, firstAt, warned }
+
+    // Oynasi tugagan yozuvni o'chirib, joriy yozuvni (yoki undefined) qaytaradi
+    const current = (key, now) => {
+        const e = entries.get(key);
+        if (e && now - e.firstAt >= settings.windowMs) {
+            entries.delete(key);
+            return undefined;
+        }
+        return e;
+    };
+    const warnOnce = (e, key) => {
+        if (e.warned) return;
+        e.warned = true;
+        if (typeof onFull === 'function') onFull(key, settings);
+    };
+
+    const check = (req, res, next) => {
+        const key = keyFn(req);
+        const now = Date.now();
+        const e = current(key, now);
+        if (e && e.count >= settings.max) {
+            warnOnce(e, key);
+            const retrySec = Math.max(1, Math.ceil((e.firstAt + settings.windowMs - now) / 1000));
+            res.set('Retry-After', String(retrySec));
+            return res.status(429).json({ message });
+        }
+        next();
+    };
+
+    const record = (req) => {
+        const key = keyFn(req);
+        const now = Date.now();
+        let e = current(key, now);
+        if (!e) {
+            if (entries.size >= MAX_ENTRIES) entries.delete(entries.keys().next().value);
+            e = { count: 0, firstAt: now, warned: false };
+            entries.set(key, e);
+        }
+        e.count += 1;
+        if (e.count >= settings.max) warnOnce(e, key);
+    };
+
+    const timer = setInterval(() => {
+        const now = Date.now();
+        for (const [k, e] of entries) if (now - e.firstAt >= settings.windowMs) entries.delete(k);
+    }, 60 * 1000);
+    timer.unref();
+
+    limiters.push(entries);
+    return { check, record, settings, name };
+}
+
+// Rasm yuklash: foydalanuvchi bo'yicha SUTKALIK kvota (faqat muvaffaqiyatli saqlangan fayllar).
+// Env: UPLOAD_USER_DAILY_MAX (standart 20), UPLOAD_USER_DAILY_WINDOW_MS (standart 24 soat).
+// Bitta sotuvchi umumiy kvotani to'ldirib, boshqalarni to'sib qo'ymasligi uchun umumiydan ancha kichik.
+const UPLOAD_USER_DAILY_MAX = 20;
+const uploadUserDailyQuota = createQuota({
+    name: 'upload-user-daily', envPrefix: 'UPLOAD_USER_DAILY', max: UPLOAD_USER_DAILY_MAX, windowMs: 24 * 60 * 60 * 1000,
+    keyFn: (req) => `u${req.user.id}`,
+    message: "Bugungi rasm yuklash limitingiz tugadi. Ertaga qayta urinib ko'ring"
+});
+
+// Rasm yuklash: BARCHA foydalanuvchilar bo'yicha umumiy sutkalik kvota (disk to'lib ketmasin), faqat muvaffaqiyatli fayllar.
+// Env: UPLOAD_GLOBAL_DAILY_MAX (standart 500), UPLOAD_GLOBAL_DAILY_WINDOW_MS (standart 24 soat).
+// To'lganda oyna davomida bir marta console.error bilan ogohlantiradi.
+const UPLOAD_GLOBAL_DAILY_MAX = 500;
+const uploadGlobalQuota = createQuota({
+    name: 'upload-global', envPrefix: 'UPLOAD_GLOBAL_DAILY', max: UPLOAD_GLOBAL_DAILY_MAX, windowMs: 24 * 60 * 60 * 1000,
+    keyFn: () => 'global',
+    message: "Bugungi rasm yuklash limiti tugadi. Ertaga qayta urinib ko'ring",
+    onFull: (key, s) => console.error(
+        `OGOHLANTIRISH: umumiy sutkalik rasm yuklash limiti to'ldi (${s.max} ta). Yangi yuklashlar oyna tugaguncha 429 oladi. ` +
+        "Bu odatiy foydalanish yoki suiiste'mol belgisi bo'lishi mumkin: UPLOAD_GLOBAL_DAILY_MAX va yuklangan rasmlarni tekshiring."
+    )
+});
+
+// Muvaffaqiyatli saqlangan faylni ikkala kvotaga yozadi (uploadController fayl yozilgandan KEYIN chaqiradi)
+function recordUpload(req) {
+    uploadUserDailyQuota.record(req);
+    uploadGlobalQuota.record(req);
+}
+
+module.exports = { createRateLimit, resetAllRateLimits, registerLimit, passwordLimit, tempPasswordLimit, uploadLimit, uploadUserDailyQuota, uploadGlobalQuota, recordUpload, createQuota, forgotIpLimit, forgotEmailLimit };

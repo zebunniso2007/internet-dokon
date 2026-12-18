@@ -17,7 +17,7 @@ Sana: 2026-12-16. VPS agenti uchun prompt: AGENT_VPS_PROMPT.md. Hammasi `integra
 | Frontend QA tuzatishlari (login xato matni, klaviatura, 360px overflow, kontrast) | `frontend/js/api.js`, `orders.js`, `seller.js`, `css/style.css` |
 | Admin uchun foydalanuvchi qidirish (`GET /api/auth/users?q=`) va admin sahifasida qidiruv formasi | `adminController.js`, `admin.html`, `admin.js` |
 | Buyurtma holati faqat oldinga, jo'natilganni bekor qilib bo'lmaydi | `orderController.js updateStatus` |
-| CI workflow nusxasi (token `workflow` huquqisiz yuborilmadi) | `deploy/ci/test.yml` |
+| CI workflow nusxasi (token `workflow` huquqisiz yuborilmadi) | `.github/workflows/test.yml` |
 | `deploy.sh`: `--help`, zaxira migratsiyadan oldin, `--rollback`, `--restore-db`, holat fayli | `deploy.sh`, `DEPLOY.md` |
 
 ## Tekshiruvlar
@@ -30,7 +30,7 @@ Sana: 2026-12-16. VPS agenti uchun prompt: AGENT_VPS_PROMPT.md. Hammasi `integra
 ## Ochiq (kichik)
 - Yuklangan rasmlarni tozalash va foydalanuvchi kvotasi yo'q.
 - `shop_name` zaxira nomlar ("Sakuramori", "Admin") va yashirin belgilarni tekshirmaydi.
-- CI: `deploy/ci/test.yml` ni `.github/workflows/test.yml` ga ko'chirish kerak (token `workflow` huquqi kerak).
+- CI: `.github/workflows/test.yml` (fayl ko'chirildi; GitHub'ga yuborish uchun token `workflow` huquqi kerak).
 - Telegram bot (WP-12) va admin panel dashboard (WP-16) qilinmagan.
 - Kichik UI: fasl tugmasi 360px da ba'zi matn ustiga tushadi; matn ichidagi havolalar 44px dan past; login/register/parol sahifalarida <h1> o'rniga <h2>.
 

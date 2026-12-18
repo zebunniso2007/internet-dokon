@@ -2,7 +2,8 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const fs = require('node:fs');
 const multer = require('multer');
-const { MAX_UPLOAD_BYTES, ensureUploadDir, detectImageType } = require('../config/uploads');
+const { recordUpload } = require('../middleware/rateLimit');
+const { MAX_UPLOAD_BYTES, getUploadDir, ensureUploadDir, detectImageType, checkFreeSpace } = require('../config/uploads');
 
 // Xotirada saqlash: diskka faqat tekshiruvdan o'tgan baytlar yoziladi
 const upload = multer({
@@ -10,6 +11,7 @@ const upload = multer({
     limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 5, parts: 6 }
 }).single('image');
 
+// Kirish: status (HTTP kodi) va message (mijozga ko'rinadigan matn). Chiqish: status xossali Error obyekti, next(err) ga uzatiladi.
 function httpError(status, message) {
     const err = new Error(message);
     err.status = status;
@@ -47,9 +49,25 @@ async function uploadImage(req, res, next) {
         }
         // Mijoz bergan fayl nomi HECH QAYERDA ishlatilmaydi
         const name = `${crypto.randomBytes(16).toString('hex')}.${type.ext}`;
-        const dir = await ensureUploadDir();
-        // 'wx': mavjud faylni ustidan yozmaydi
-        await fs.promises.writeFile(path.join(dir, name), req.file.buffer, { flag: 'wx', mode: 0o640 });
+        let dir;
+        try {
+            dir = await ensureUploadDir();
+            // Disk to'lib ketmasin: bo'sh joy kam bo'lsa yozmaymiz (507). statfs xatosi yuklashni to'smaydi.
+            const space = await checkFreeSpace(dir);
+            if (!space.ok) {
+                console.error(`Rasm saqlanmadi: bo'sh joy kam (${Math.floor(space.freeBytes / 1024 / 1024)} MB), papka=${dir}`);
+                return res.status(507).json({ message: "Serverda bo'sh joy yetarli emas, rasm yuklab bo'lmadi. Keyinroq urinib ko'ring" });
+            }
+            // 'wx': mavjud faylni ustidan yozmaydi
+            await fs.promises.writeFile(path.join(dir, name), req.file.buffer, { flag: 'wx', mode: 0o640 });
+        } catch (err) {
+            // Papkaga yozib bo'lmadi (masalan EACCES, ENOENT): sabab faqat serverda logga chiqadi,
+            // mijozga umumiy xabar boradi (errorHandler 500 da ichki tafsilotni yashiradi)
+            console.error(`Rasm saqlanmadi: papka=${dir || getUploadDir()}, xato kodi=${err.code || "noma'lum"}`);
+            throw err;
+        }
+        // Fayl diskka yozildi: endi sutkalik kvotalarga hisoblanadi
+        recordUpload(req);
         res.status(201).json({ url: `/uploads/${name}` });
     } catch (err) {
         next(err);

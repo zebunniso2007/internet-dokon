@@ -64,6 +64,7 @@
 
     <section class="admin-panel" id="panel-resets" role="tabpanel" aria-labelledby="tab-resets" hidden>
         <h2>Parol so'rovlari</h2>
+        <p class="field-hint" id="reset-requests-note"><strong>Eslatma:</strong> Vaqtinchalik parolni berishdan oldin foydalanuvchini telefon orqali tasdiqlang.</p>
         <div id="reset-requests-box"><p>Yuklanmoqda...</p></div>
     </section>
 
@@ -97,19 +98,21 @@
         <div id="products-admin-box"><p>Yuklanmoqda...</p></div>
 
         <h2 style="margin-top:40px;">Yangi mahsulot qo'shish</h2>
-        <form id="product-form" style="max-width:500px; margin-left:0;">
-            <label for="p_name">Nomi</label>
-            <input type="text" id="p_name" required>
-            <label for="p_description">Tavsif</label>
-            <textarea id="p_description" rows="2"></textarea>
-            <label for="p_price">Narxi (so'm)</label>
-            <input type="number" id="p_price" required>
+        <form id="product-form" style="max-width:500px; margin-left:0;" novalidate>
+            <label for="p_name">Nomi (kamida 3 belgi)</label>
+            <input type="text" id="p_name" required minlength="3" maxlength="200">
+            <label for="p_description">Tavsif (kamida 10 belgi)</label>
+            <textarea id="p_description" rows="2" required minlength="10" maxlength="1000"></textarea>
+            <label for="p_price">Narxi (so'm, kamida 1000, butun son)</label>
+            <input type="number" id="p_price" required min="1000" step="1">
             <label for="p_stock">Ombordagi soni</label>
             <input type="number" id="p_stock" value="0">
-            <label for="p_category">Kategoriya ID</label>
-            <input type="number" id="p_category" placeholder="kategoriyalar ro'yxatidan ID">
-            <label for="p_image">Rasm URL (ixtiyoriy)</label>
-            <input type="text" id="p_image">
+            <label for="p_category">Kategoriya</label>
+            <select id="p_category" required>
+                <option value="">Kategoriyani tanlang</option>
+            </select>
+            <label for="p_image">Rasm URL (rasm majburiy: havola kiriting yoki pastdan yuklang)</label>
+            <input type="text" id="p_image" required maxlength="500">
             <label for="p_image_file">Yoki rasm yuklang (JPEG, PNG, WebP; 3 MB gacha)</label>
             <input type="file" id="p_image_file" accept="image/jpeg,image/png,image/webp">
             <img id="p_image_preview" class="upload-preview" alt="Rasm oldindan ko'rinishi" hidden>

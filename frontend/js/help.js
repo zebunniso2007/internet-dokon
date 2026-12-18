@@ -30,7 +30,7 @@
         },
         {
             q: "Sotuvchi bo'lish uchun nima qilish kerak?",
-            a: "Ro'yxatdan o'ting va tizimga kiring, so'ng yuqoridagi «Sotuvchilik» tugmasi orqali ariza yuboring. Administrator tasdiqlagach mahsulot qo'sha olasiz."
+            a: "Ro'yxatdan o'ting va tizimga kiring, so'ng Profil sahifasidagi (kompyuterda yuqoridagi) «Sotuvchi bo'lish» tugmasi orqali ariza yuboring. Administrator tasdiqlagach mahsulot qo'sha olasiz."
         },
         {
             q: 'Aloqa',
@@ -42,6 +42,8 @@
     var UNKNOWN = 'Tushunmadim. Quyidagi savollardan birini tanlang';
 
     // Solishtirish uchun: bo'sh joylar, harf katta-kichikligi va apostrof turlari farqi hisobga olinmaydi
+    // Matnni solishtirish uchun tayyorlaydi: bo'shliqlar, apostrof turlari va katta-kichik harf farqini olib tashlaydi.
+    // Kirish: text (matn yoki null). Chiqish: normallashtirilgan kichik harfli matn.
     function normalize(text) {
         return String(text == null ? '' : text)
             .replace(/[‘’ʻʼʹ`´′]/g, "'")
@@ -50,6 +52,8 @@
             .toLowerCase();
     }
 
+    // Foydalanuvchi savoliga FAQ ro'yxatidagi mos javobni topadi.
+    // Kirish: text (savol matni). Chiqish: FAQ yozuvi yoki topilmasa null.
     function findAnswer(text) {
         var n = normalize(text);
         if (!n) return null;
@@ -59,6 +63,8 @@
         return null;
     }
 
+    // Berilgan teg bilan yangi DOM elementi yaratadi va unga klass hamda matn qo'yadi.
+    // Kirish: tag (teg nomi), className (ixtiyoriy), text (ixtiyoriy). Chiqish: yaratilgan element.
     function el(tag, className, text) {
         var node = document.createElement(tag);
         if (className) node.className = className;
@@ -66,12 +72,15 @@
         return node;
     }
 
+    // Yordam vidjetini (tugma, oyna va savol-javob) sahifaga qo'shadi; allaqachon bor bo'lsa to'xtaydi.
+    // Kirish: yo'q. Chiqish: yo'q; DOM ga elementlar qo'shiladi.
     function init() {
         if (document.getElementById('help-launcher')) return;
 
         var launcher = el('button', 'help-launcher', 'Yordam');
         launcher.type = 'button';
         launcher.id = 'help-launcher';
+        launcher.title = 'Yordam';
         launcher.setAttribute('aria-haspopup', 'dialog');
         launcher.setAttribute('aria-expanded', 'false');
         launcher.setAttribute('aria-controls', 'help-panel');

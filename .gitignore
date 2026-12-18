@@ -1,8 +1,8 @@
 node_modules/
 .env
-.env
-node_modules/
 *.zip
 .claude/
 CLAUDE_HANDOFF.md
 backend/uploads/
+.env.*
+!.env.example

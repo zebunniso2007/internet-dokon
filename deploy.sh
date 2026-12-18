@@ -65,6 +65,9 @@ Ishlatish: ./deploy.sh [parametrlar]
   -h, --help        Shu yordamni ko'rsatadi.
 
 Muhit: BACKUP_DIR (standart ~/backups/internet-dokon), FRONTEND_DIR, ROLLBACK_COMMIT.
+  FRONTEND_DIR faqat /var/www/sakuramori yoki repo/frontend; boshqasi faqat ALLOW_FRONTEND_DIR=<aynan shu yo'l> bilan
+                    (u holda frontend avtomatik nashr qilinmaydi).
+  ALLOW_UPLOAD_DIR=<yo'l>  .env dagi UPLOAD_DIR standart (/var/lib/dokon/uploads) bo'lmasa, aynan shu yo'lning tasdig'i.
 Rollbackdan keyin frontend ham eski bo'lishi kerak bo'lsa: ./scripts/publish-frontend.sh
 Oldinga qaytish: git checkout <asosiy branch> && ./deploy.sh
 USAGE
@@ -85,6 +88,14 @@ for arg in "$@"; do
 done
 [ "$RESTORE_DB" = 0 ] || [ "$ROLLBACK" = 1 ] || { echo "XATO: --restore-db faqat --rollback bilan ishlatiladi." >&2; exit 1; }
 
+# root bilan ishga tushirish TAQIQLANGAN (istisno yo'q): backend xizmati, git fayllari, .env va zaxiralar root
+# egaligiga o'tib qoladi. Oddiy foydalanuvchi bilan ishga tushiring; kerakli joyda skript sudo ni o'zi chaqiradi.
+# git pull dan OLDIN tekshiriladi, aks holda repo fayllari root nomidan yozilib qolardi.
+if [ "$(id -u)" -eq 0 ]; then
+    echo "XATO: deploy.sh ni root (yoki sudo) bilan ishga tushirmang. Oddiy foydalanuvchi bilan: ./deploy.sh" >&2
+    exit 1
+fi
+
 # --- 0. git pull (faqat fast-forward). Skript o'zi o'zgarishi mumkin, shuning uchun yangilangach o'zini qayta ishga tushiradi ---
 if [ "$ROLLBACK" = 0 ] && [ "$NO_PULL" = 0 ] && [ -z "${DEPLOY_PULLED:-}" ] && [ -d "$ROOT/.git" ]; then
     printf '==> git pull (--ff-only)\n'
@@ -100,6 +111,21 @@ say()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m  %s\n' "$*" >&2; }
 die()  { printf '\033[1;31mXATO:\033[0m %s\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "'$1' o'rnatilmagan. $2"; }
+
+# FRONTEND_DIR ruxsat ro'yxati: nginx root shu yerga qaratiladi va publish-frontend.sh u yerga --delete bilan yozadi.
+# Ruxsat: /var/www/sakuramori yoki repo ichidagi frontend. Boshqa yo'l faqat ALLOW_FRONTEND_DIR=<aynan shu yo'l> bilan.
+validate_frontend_dir() {
+    [[ "$FRONTEND_DIR" =~ ^/[A-Za-z0-9._/-]+$ ]] && [[ "$FRONTEND_DIR" != *..* ]] \
+        || die "FRONTEND_DIR noto'g'ri: '$FRONTEND_DIR' (mutlaq yo'l; faqat harf, raqam, . _ / -; '..' bo'lmasin)"
+    case "$FRONTEND_DIR" in
+        /var/www/sakuramori|"$ROOT/frontend") return 0 ;;
+    esac
+    [ "${ALLOW_FRONTEND_DIR:-}" = "$FRONTEND_DIR" ] \
+        || die "FRONTEND_DIR ruxsat etilmagan: $FRONTEND_DIR (ruxsat: /var/www/sakuramori yoki $ROOT/frontend). Aniq kerak bo'lsa: ALLOW_FRONTEND_DIR=$FRONTEND_DIR"
+    warn "FRONTEND_DIR standart emas (ALLOW_FRONTEND_DIR bilan tasdiqlangan): $FRONTEND_DIR"
+}
+FRONTEND_DIR="${FRONTEND_DIR%/}"
+validate_frontend_dir
 
 # ask VAR "savol" "standart" [secret]: VAR muhitda allaqachon berilgan bo'lsa so'ramaydi
 ask() {
@@ -204,9 +230,6 @@ if [ "$LOCAL_TEST" = 0 ] && [ "$(id -u)" -ne 0 ]; then
     need sudo "systemd xizmati uchun root huquqi kerak."
     SUDO="sudo"
 fi
-if [ "$LOCAL_TEST" = 0 ] && [ "$(id -u)" -eq 0 ]; then
-    warn "root bilan ishlayapsiz: backend xizmati ham root huquqi bilan ishlaydi. Tavsiya: oddiy foydalanuvchi bilan ishga tushiring (sudo ni skript o'zi ishlatadi)."
-fi
 NODE_MAJOR="$(node -p 'process.versions.node.split(".")[0]')"
 [ "$NODE_MAJOR" -ge "$REQUIRED_NODE_MAJOR" ] || die "Node $REQUIRED_NODE_MAJOR+ kerak (hozir: $(node -v))."
 
@@ -306,19 +329,119 @@ MYSQL=(mysql --defaults-extra-file="$MYCNF")
 mysql_q() { "${MYSQL[@]}" -N -e "$1"; }
 
 # --- 2b. Rasmlar papkasi (UPLOAD_DIR). Faqat server rejimida; mavjud fayllarga tegilmaydi ---
-if [ "$LOCAL_TEST" = 0 ]; then
-    env_ensure UPLOAD_DIR /var/lib/dokon/uploads
-    UPLOAD_DIR_PATH="$(env_get UPLOAD_DIR)"; UPLOAD_DIR_PATH="${UPLOAD_DIR_PATH:-/var/lib/dokon/uploads}"
-    if [[ "$UPLOAD_DIR_PATH" == /?* && "$UPLOAD_DIR_PATH" != *..* ]]; then
-        # chown faqat papkaning o'ziga (rekursiv emas), chmod 750: egasi va guruh o'qiydi
-        { $SUDO mkdir -p "$UPLOAD_DIR_PATH" \
-            && $SUDO chown "$(id -un)":"$(id -gn)" "$UPLOAD_DIR_PATH" \
-            && $SUDO chmod 750 "$UPLOAD_DIR_PATH"; } \
-            || warn "Rasmlar papkasini tayyorlab bo'lmadi: $UPLOAD_DIR_PATH (DEPLOY.md dagi buyruqlarni qo'lda bajaring)"
-        say "Rasmlar papkasi: $UPLOAD_DIR_PATH (nginx o'qishi uchun DEPLOY.md dagi ACL buyrug'ini bir marta bajaring)"
-    else
-        warn "UPLOAD_DIR mutlaq yo'l bo'lishi kerak (hozir: $UPLOAD_DIR_PATH). Papka yaratilmadi."
+# Bu yerda sudo bilan mkdir/chown/chmod qilinadi, shuning uchun yo'l QAT'IY tekshiriladi (UPLOAD_DIR=/etc kabi
+# xato yoki symlink orqali tizim papkasining egasi almashib ketmasin).
+# >>> upload-dir funksiyalari (alohida sinov shu ikki marker orasini o'qiydi; markerlarni o'zgartirmang)
+UP_DEFAULT="/var/lib/dokon/uploads"   # standart (va yagona tasdiqsiz ruxsat etilgan) yo'l
+UP_ROOT_OWNER="root"                  # ota papka egasi (muhitdan o'qilmaydi)
+
+# upload_dir_check YO'L: faqat matnni tekshiradi (diskka tegmaydi). Ruxsat bo'lsa 0, aks holda sababini stderr ga yozadi.
+upload_dir_check() {
+    local p="$1"
+    if ! [[ "$p" =~ ^/[A-Za-z0-9._/-]+$ ]]; then
+        echo "UPLOAD_DIR mutlaq yo'l bo'lishi va faqat harf, raqam, . _ / - dan iborat bo'lishi kerak: '$p'" >&2; return 1
     fi
+    case "$p" in
+        */|*//*|*/.*) echo "UPLOAD_DIR da '//', oxirida '/' yoki nuqta bilan boshlanadigan qism ('.', '..', '.ssh') bo'lmasin: $p" >&2; return 1 ;;
+    esac
+    [ "$p" = "$UP_DEFAULT" ] && return 0
+    # Standartdan boshqa yo'l: faqat aynan shu yo'lning aniq tasdig'i bilan
+    if [ "${ALLOW_UPLOAD_DIR:-}" != "$p" ]; then
+        echo "UPLOAD_DIR standart emas: $p (standart: $UP_DEFAULT)." >&2
+        echo "      Ishonchingiz komil bo'lsa, aynan shu yo'lni tasdiqlang: ALLOW_UPLOAD_DIR=$p ./deploy.sh" >&2
+        return 1
+    fi
+    # Tasdiq bilan ham: tizim papkalari va ularning ichi rad etiladi
+    local d
+    for d in /bin /boot /dev /etc /lib /lib32 /lib64 /libx32 /proc /root /run /sbin /snap /sys /usr /tmp \
+             /var/log /var/spool /var/cache /var/backups /var/mail /var/www /var/tmp; do
+        case "$p" in
+            "$d"|"$d"/*) echo "UPLOAD_DIR tizim papkasi yoki uning ichida bo'lishi mumkin emas: $p ($d)" >&2; return 1 ;;
+        esac
+    done
+    # Kamida 3 qism (masalan /srv/dokon/uploads): /, /var, /var/lib, /home, /opt, /srv, /home/<user>, /opt/<x> rad etiladi
+    if [ "$(printf '%s' "$p" | tr -cd '/' | wc -c)" -lt 3 ]; then
+        echo "UPLOAD_DIR juda yuqori daraja (kamida 3 qism kerak, masalan /srv/dokon/uploads): $p" >&2; return 1
+    fi
+    # /var/lib/<xizmat> (masalan /var/lib/mysql) boshqa xizmatlarniki: faqat /var/lib/<x>/<y> va chuqurroq
+    case "$p" in
+        /var/lib/*/*) ;;
+        /var/lib/*) echo "UPLOAD_DIR /var/lib/<xizmat> bo'lishi mumkin emas (boshqa xizmatlarniki): $p" >&2; return 1 ;;
+    esac
+    return 0
+}
+
+# upload_dir_no_symlinks YO'L: yo'lning birorta qismi (mavjud bo'lsa) symlink bo'lsa 1 qaytaradi
+upload_dir_no_symlinks() {
+    local p="$1" cur="" part
+    local -a parts
+    IFS=/ read -r -a parts <<< "${p#/}"
+    for part in "${parts[@]}"; do
+        cur="$cur/$part"
+        if $SUDO test -L "$cur"; then
+            echo "UPLOAD_DIR yo'lida symlink bor: $cur (xavfsizlik uchun to'xtatildi; haqiqiy papka bo'lsin)" >&2; return 1
+        fi
+    done
+    return 0
+}
+
+# upload_dir_prepare YO'L EGA GURUH: papkani xavfsiz tayyorlaydi. Guruh faqat papka YANGI yaratilganda qo'yiladi:
+# mavjud papkada guruh www-data (setgid usuli, DEPLOY.md) bo'lishi mumkin, uni qayta yozsak nginx rasmlarni o'qiy olmaydi.
+upload_dir_prepare() {
+    local p="$1" owner="$2" group="$3" parent st mode cur_owner created=0
+    upload_dir_check "$p" || return 1
+    upload_dir_no_symlinks "$p" || return 1
+    parent="$(dirname "$p")"
+    if [ "$p" = "$UP_DEFAULT" ]; then
+        # Ota papka (/var/lib/dokon) faqat root'niki, 711: boshqa hech kim ichida nom almashtira yoki symlink qo'ya
+        # olmaydi; backend va nginx ichiga kira oladi (x), lekin ro'yxatni ko'ra olmaydi.
+        $SUDO install -d -o "$UP_ROOT_OWNER" -g "$UP_ROOT_OWNER" -m 711 "$parent" || return 1
+    else
+        $SUDO mkdir -p "$parent" || return 1
+    fi
+    upload_dir_no_symlinks "$p" || return 1
+    # Ota papka root'niki va guruh/boshqalar yoza olmasligi shart (aks holda tekshiruvdan keyin papkani almashtirish mumkin)
+    st="$($SUDO stat -c '%U %a' "$parent")" || return 1
+    mode="${st#* }"
+    if [ "${st%% *}" != "$UP_ROOT_OWNER" ] || (( 8#$mode & 8#022 )); then
+        echo "Ota papka $parent egasi $UP_ROOT_OWNER emas yoki boshqalar yoza oladi ($st). Qo'lda tuzating (DEPLOY.md)." >&2
+        return 1
+    fi
+    if ! $SUDO test -e "$p"; then
+        $SUDO mkdir "$p" || return 1
+        created=1
+    elif [ "$p" != "$UP_DEFAULT" ]; then
+        # Standart bo'lmagan MAVJUD papka boshqa birovniki bo'lsa egasini o'zgartirmaymiz (masalan boshqa xizmat papkasi)
+        cur_owner="$($SUDO stat -c '%U' "$p")" || return 1
+        if [ "$cur_owner" != "$owner" ]; then
+            echo "$p allaqachon bor va egasi $cur_owner ($owner emas). Egasini o'zgartirmadim: qo'lda tekshiring." >&2
+            return 1
+        fi
+    fi
+    # stat symlink ortidan bormaydi: aynan haqiqiy papka bo'lishi shart. %f = fayl turi va ruxsat (hex), tilga
+    # bog'liq emas (%F esa server tiliga qarab "directory"/"каталог" chiqaradi). 0170000 = tur bitlari, 0040000 = papka.
+    st="$($SUDO stat -c '%f' "$p")" || return 1
+    if ! [[ "$st" =~ ^[0-9a-f]+$ ]] || (( (16#$st & 8#170000) != 8#040000 )); then
+        echo "$p haqiqiy papka emas (symlink, fayl yoki boshqa tur). To'xtatildi." >&2; return 1
+    fi
+    # chown -h: symlink bo'lsa ham ortidan bormaydi; faqat papkaning o'ziga (rekursiv emas).
+    # chmod 750: egasi va guruh; mavjud setgid bitini saqlaydi (GNU chmod papkada 4 xonali bo'lmagan sonda saqlaydi).
+    if [ "$created" = 1 ]; then
+        $SUDO chown -h "$owner:$group" "$p" || return 1
+    else
+        $SUDO chown -h "$owner" "$p" || return 1
+    fi
+    $SUDO chmod 750 "$p" || return 1
+    return 0
+}
+# <<< upload-dir funksiyalari
+
+if [ "$LOCAL_TEST" = 0 ]; then
+    env_ensure UPLOAD_DIR "$UP_DEFAULT"
+    UPLOAD_DIR_PATH="$(env_get UPLOAD_DIR)"; UPLOAD_DIR_PATH="${UPLOAD_DIR_PATH:-$UP_DEFAULT}"
+    upload_dir_prepare "$UPLOAD_DIR_PATH" "$(id -un)" "$(id -gn)" \
+        || die "Rasmlar papkasi tayyorlanmadi: $UPLOAD_DIR_PATH (yuqoridagi sababni o'qing; hech narsa o'zgartirilmadi yoki faqat papka yaratildi)."
+    say "Rasmlar papkasi: $UPLOAD_DIR_PATH (nginx o'qishi uchun DEPLOY.md dagi setgid yoki ACL buyrug'ini bir marta bajaring)"
 fi
 
 # --- ROLLBACK (--rollback): kodni oldingi deploy commit'iga qaytarish ---
@@ -355,7 +478,7 @@ do_rollback() {
 
     say "Rollback oldidan joriy holat zaxiralanmoqda (rollbackning o'zini ham qaytarish mumkin bo'lsin)"
     mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
-    BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || die "Zaxira olinmadi: rollback to'xtatildi."
+    BACKUP_PLAINTEXT=1 BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || die "Zaxira olinmadi: rollback to'xtatildi."
 
     # Avval kodni almashtiramiz: bu qadam xato bersa servis va baza o'zgarmay qoladi
     git -C "$ROOT" checkout --quiet "$target" || die "git checkout muvaffaqiyatsiz: hech narsa o'zgarmadi."
@@ -372,7 +495,7 @@ do_rollback() {
             say "orders.phone/address ga standart '-' qo'yildi"
         fi
     fi
-    (cd "$BACKEND" && npm ci --omit=dev) || { warn "npm ci xato berdi; servis ishga tushirilmoqda urinib ko'riladi"; }
+    (cd "$BACKEND" && npm ci --omit=dev --ignore-scripts) || { warn "npm ci xato berdi; servis ishga tushirilmoqda urinib ko'riladi"; }
     sctl start "$APP_NAME"
     if health_wait; then say "Backend javob beryapti (rollback tugadi)"; else
         sctl status "$APP_NAME" --no-pager -n 20 || true
@@ -389,7 +512,9 @@ if [ "$ROLLBACK" = 1 ]; then do_rollback; exit 0; fi
 
 # --- 3. Paketlar ---
 say "npm paketlarini o'rnatish"
-(cd "$BACKEND" && npm ci --omit=dev)
+# --ignore-scripts: paketlarning preinstall/postinstall skriptlari ishga tushmaydi (zararli paket server'da kod
+# bajara olmasin). Hozirgi production paketlarida install skripti yo'q (faqat dev'dagi fsevents, u o'rnatilmaydi).
+(cd "$BACKEND" && npm ci --omit=dev --ignore-scripts)
 
 # --- 4. Baza ---
 say "Baza holatini tekshirish"
@@ -420,7 +545,8 @@ else
         # Migratsiyadan OLDIN zaxira: olinmasa deploy to'xtaydi (set -e emas, aniq tekshiruv)
         say "Deploy oldidan zaxira olinmoqda"
         mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
-        BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || die "Zaxira olinmadi: deploy to'xtatildi (baza o'zgartirilmadi)."
+        # BACKUP_PLAINTEXT=1: --rollback --restore-db bu faylni serverda (maxfiy age kalitisiz) tiklashi kerak
+        BACKUP_PLAINTEXT=1 BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || die "Zaxira olinmadi: deploy to'xtatildi (baza o'zgartirilmadi)."
         PRE_BACKUP="$(ls -t "$BACKUP_DIR"/"$DB_NAME"-*.sql.gz 2>/dev/null | head -1)"
         [ -n "$PRE_BACKUP" ] && [ -s "$PRE_BACKUP" ] || die "Zaxira fayli topilmadi: deploy to'xtatildi."
         say "Zaxira: $PRE_BACKUP"
@@ -520,10 +646,14 @@ if [ "$ok" = 1 ]; then
         "$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)" "${PREV_DEPLOYED:-}" "${PRE_BACKUP:-}" "$(date '+%F %T')" > "$STATE_FILE"
     chmod 600 "$STATE_FILE"
     # Frontend: nginx repo/frontend dan emas, alohida papkadan (FRONTEND_DIR) xizmat qilsa, shu yerga nashr qilinadi
-    if [ "$NO_FRONTEND" = 0 ] && [ "$FRONTEND_DIR" != "$ROOT/frontend" ]; then
+    if [ "$NO_FRONTEND" = 0 ] && [ "$FRONTEND_DIR" != "$ROOT/frontend" ] && [ "$FRONTEND_DIR" != /var/www/sakuramori ]; then
+        # ALLOW_FRONTEND_DIR bilan tasdiqlangan boshqa papka: publish-frontend.sh u yerga --delete bilan yozmaydi (o'z ro'yxati bor)
+        warn "Frontend avtomatik nashr qilinmadi: $FRONTEND_DIR standart emas. Qo'lda nusxalang yoki FRONTEND_DIR=/var/www/sakuramori ishlating."
+    elif [ "$NO_FRONTEND" = 0 ] && [ "$FRONTEND_DIR" = /var/www/sakuramori ]; then
         say "Frontend nashr qilinmoqda: $FRONTEND_DIR"
-        PUB_SUDO=""; [ -w "$FRONTEND_DIR" ] || PUB_SUDO="$SUDO"
-        $PUB_SUDO env TARGET="$FRONTEND_DIR" "$ROOT/scripts/publish-frontend.sh" || die "Frontend nashri muvaffaqiyatsiz (backend yangilangan). Qayta urinish: TARGET=$FRONTEND_DIR ./scripts/publish-frontend.sh"
+        # Skript butunlay sudo bilan EMAS: u o'zi faqat kerakli buyruqlarni (mkdir, rsync) nishon yozilmasa sudo bilan
+        # ko'taradi. Nusxa, ?v= yangilash (bump-version.sh) va tekshiruvlar oddiy foydalanuvchi nomidan bajariladi.
+        TARGET="$FRONTEND_DIR" "$ROOT/scripts/publish-frontend.sh" || die "Frontend nashri muvaffaqiyatsiz (backend yangilangan). Qayta urinish: TARGET=$FRONTEND_DIR ./scripts/publish-frontend.sh"
     elif [ "$FRONTEND_DIR" = "$ROOT/frontend" ]; then
         say "Frontend: nginx repo/frontend dan xizmat qiladi, alohida nashr kerak emas"
     fi
@@ -549,8 +679,19 @@ say "Birinchi backup tekshiruvi"
 BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || warn "Backup xatolik berdi. Qo'lda ko'ring: $BACKUP_SCRIPT"
 
 # --- 9. Nginx ---
+# Shablonga sed bilan qo'yiladigan qiymatlarni tekshirish: noto'g'ri belgi (| ; { } bo'sh joy, yangi qator) nginx
+# konfiguratsiyasiga yangi direktiva qo'shib yuborishi yoki sed ifodasini buzishi mumkin.
+validate_nginx_vars() {
+    [[ "$APP_DOMAIN" =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]] \
+        || die "APP_DOMAIN noto'g'ri: '$APP_DOMAIN' (faqat kichik harf, raqam, nuqta va chiziqcha; masalan sakuramori.uz)"
+    validate_frontend_dir
+    [[ "$APP_PORT" =~ ^[1-9][0-9]{0,4}$ ]] && [ "$APP_PORT" -le 65535 ] \
+        || die "PORT noto'g'ri: '$APP_PORT' (1 dan 65535 gacha butun son)"
+}
+
 install_nginx() {
     local rendered
+    validate_nginx_vars
     rendered="$(mktemp)"
     sed -e "s|sakuramori\.uz|$APP_DOMAIN|g" \
         -e "s|__FRONTEND_DIR__|$FRONTEND_DIR|g" \
@@ -573,6 +714,17 @@ install_nginx() {
         warn "$target allaqachon bor va farq qiladi. Qo'shib yubormadim: qo'lda tekshiring."
         return 1
     fi
+    # Shablon include qiladigan snippet'lar (sarlavhalar va proxy sozlamalari). Mavjud farqli faylni bosib yozmaydi.
+    local snip_src snip_dst
+    $SUDO mkdir -p /etc/nginx/snippets
+    for snip_src in headers proxy; do
+        snip_dst="/etc/nginx/snippets/sakuramori-$snip_src.conf"
+        if [ -f "$snip_dst" ] && ! cmp -s "$ROOT/deploy/nginx/$snip_src.conf.snippet" "$snip_dst"; then
+            warn "$snip_dst allaqachon bor va farq qiladi. Bosib yozmadim: diff bilan solishtirib, qo'lda yangilang."
+            return 1
+        fi
+        [ -f "$snip_dst" ] || $SUDO install -m 644 "$ROOT/deploy/nginx/$snip_src.conf.snippet" "$snip_dst"
+    done
     $SUDO install -m 644 "$rendered" "$target"
     $SUDO ln -sfn "$target" "$link"
     if $SUDO nginx -t >/dev/null 2>&1; then
@@ -603,6 +755,7 @@ Qo'lda qolgan qadamlar:
 1) DNS: $APP_DOMAIN A yozuvi shu serverning IP'siga yo'naltirilgan bo'lsin.
    Tekshirish: getent hosts $APP_DOMAIN
 2) nginx ulanmagan bo'lsa: deploy.sh --nginx (yoki shablonni /etc/nginx/sites-available/$APP_DOMAIN ga nusxalab,
+   deploy/nginx/{headers,proxy}.conf.snippet ni /etc/nginx/snippets/sakuramori-{headers,proxy}.conf ga o'rnatib,
    sites-enabled ga symlink qiling, so'ng: sudo nginx -t && sudo systemctl reload nginx)
 3) HTTPS: sudo apt install certbot python3-certbot-nginx && sudo certbot --nginx -d $APP_DOMAIN
 4) Frontend o'qiladigan bo'lsin: namei -m $ROOT/frontend/index.html

@@ -24,19 +24,74 @@ document.getElementById('category-form').addEventListener('submit', async (e) =>
 
 setupImageUpload({ file: 'p_image_file', url: 'p_image', preview: 'p_image_preview' });
 
+// Mahsulot formasidagi kategoriya ro'yxatini (#p_category) berilgan kategoriyalar bilan to'ldiradi.
+// Kirish: list (kategoriyalar massivi). Tanlangan qiymat saqlanadi. Chiqish: yo'q.
+function fillProductCategorySelect(list) {
+    const select = document.getElementById('p_category');
+    const selected = select.value;
+    select.length = 1; // faqat "Kategoriyani tanlang" varianti qoladi
+    list.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name; // textContent: foydalanuvchi matni xavfsiz
+        select.appendChild(opt);
+    });
+    select.value = [...select.options].some(o => o.value === selected) ? selected : '';
+}
+
+// Sahifa ochilganda kategoriyalarni olib mahsulot formasiga qo'yadi (kategoriyalar tabi ochilishini kutmaydi).
+async function loadProductCategoryOptions() {
+    try {
+        fillProductCategorySelect(await apiFetch('/categories'));
+    } catch (e) { console.error(e); }
+}
+
+// Mahsulot formasini backend qoidalariga (validateProduct) mos mijoz tomonida tekshiradi.
+// Chiqish: xato bo'lsa { id, text } (id - xato maydoni), aks holda null.
+function validateAdminProductForm() {
+    const name = document.getElementById('p_name').value.trim();
+    const description = document.getElementById('p_description').value.trim();
+    const priceRaw = document.getElementById('p_price').value.trim();
+    const price = Number(priceRaw);
+    const stockRaw = document.getElementById('p_stock').value.trim();
+    const category = document.getElementById('p_category').value;
+    const image = document.getElementById('p_image').value.trim();
+    if (name.length < 3) return { id: 'p_name', text: "Mahsulot nomi kamida 3 belgidan iborat bo'lishi kerak" };
+    if (description.length < 10) return { id: 'p_description', text: "Tavsif kamida 10 belgidan iborat bo'lishi kerak" };
+    if (!priceRaw || !Number.isFinite(price)) return { id: 'p_price', text: 'Narxni kiriting' };
+    if (!Number.isInteger(price)) return { id: 'p_price', text: "Narx butun son bo'lishi kerak (tiyin kiritilmaydi)" };
+    if (price < 1000) return { id: 'p_price', text: "Narx kamida 1000 so'm bo'lishi kerak" };
+    if (stockRaw && (!Number.isInteger(Number(stockRaw)) || Number(stockRaw) < 0)) {
+        return { id: 'p_stock', text: "Ombordagi soni 0 yoki undan katta butun son bo'lishi kerak" };
+    }
+    if (!category) return { id: 'p_category', text: 'Kategoriyani tanlang' };
+    if (!image) return { id: 'p_image', text: 'Mahsulot rasmi majburiy (rasm yuklang yoki https:// havola kiriting)' };
+    if (!/^https:\/\//i.test(image) && !/^\/uploads\/[0-9a-f]{32}\.(jpg|png|webp)$/.test(image) && !/^\/assets\/demo\/[a-z0-9][a-z0-9-]*\.(jpg|png|webp)$/.test(image)) {
+        return { id: 'p_image', text: "Rasm manzili https:// bilan boshlanishi yoki yuklangan rasm bo'lishi kerak" };
+    }
+    return null;
+}
+
 document.getElementById('product-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const msg = document.getElementById('p-msg');
+    const problem = validateAdminProductForm();
+    if (problem) {
+        msg.style.color = 'red';
+        msg.textContent = problem.text;
+        document.getElementById(problem.id).focus();
+        return;
+    }
     try {
         await apiFetch('/products', {
             method: 'POST',
             body: {
-                name: document.getElementById('p_name').value,
-                description: document.getElementById('p_description').value,
+                name: document.getElementById('p_name').value.trim(),
+                description: document.getElementById('p_description').value.trim(),
                 price: Number(document.getElementById('p_price').value),
                 stock_qty: Number(document.getElementById('p_stock').value) || 0,
                 category_id: Number(document.getElementById('p_category').value) || null,
-                image_url: document.getElementById('p_image').value
+                image_url: document.getElementById('p_image').value.trim()
             }
         });
         msg.style.color = 'green';
@@ -59,6 +114,8 @@ function orderItemsHtml(items) {
     ).join('') + '</ul>';
 }
 
+// Barcha buyurtmalarni API dan olib admin jadvalida chizadi.
+// Kirish: yo'q (/orders). Chiqish: yo'q; buyurtmalar bloki yangilanadi.
 async function loadAllOrders() {
     const box = document.getElementById('orders-admin-box');
     try {
@@ -92,6 +149,8 @@ async function loadAllOrders() {
     }
 }
 
+// Buyurtma holatini o'zgartiradi (PUT /orders/:id/status); xatoda ogohlantirish chiqadi.
+// Kirish: orderId (buyurtma raqami), status (yangi holat). Chiqish: yo'q.
 async function changeStatus(orderId, status) {
     try {
         await apiFetch(`/orders/${orderId}/status`, { method: 'PUT', body: { status } });
@@ -134,6 +193,8 @@ async function loadSellerRequests() {
     }
 }
 
+// Sotuvchi arizasini tasdiqlaydi yoki rad etadi (avval tasdiq so'raydi).
+// Kirish: id (foydalanuvchi raqami), action ('approve' yoki 'reject'). Chiqish: yo'q; ro'yxat yangilanadi.
 async function decideSeller(id, action) {
     const text = action === 'approve' ? "Bu foydalanuvchini sotuvchi sifatida tasdiqlaysizmi?" : "Arizani rad etasizmi?";
     if (!(await UI.confirm(text, { danger: action === 'reject' }))) return;
@@ -149,6 +210,8 @@ async function decideSeller(id, action) {
 // ---- Sotuvchilar (T3) ----
 const statusLabels = { approved: 'Tasdiqlangan', rejected: 'Rad etilgan', pending: 'Kutilmoqda', none: '-' };
 
+// Sotuvchilar ro'yxatini (rad etilganlar ham, /auth/sellers hammasini qaytaradi) API dan olib chizadi.
+// Kirish: yo'q (/auth/sellers). Chiqish: yo'q; ro'yxat yangilanadi.
 async function loadSellers() {
     const box = document.getElementById('sellers-box');
     try {
@@ -180,6 +243,8 @@ async function loadSellers() {
     }
 }
 
+// Sotuvchilik huquqini bekor qiladi (mahsulotlari saqlanib qoladi), avval tasdiq so'raydi.
+// Kirish: id (foydalanuvchi raqami). Chiqish: yo'q; ro'yxat yangilanadi.
 async function revokeSeller(id) {
     if (!(await UI.confirm("Sotuvchilikni bekor qilasizmi? Mahsulotlari saqlanadi.", { danger: true }))) return;
     try {
@@ -190,6 +255,8 @@ async function revokeSeller(id) {
     }
 }
 
+// Sotuvchi arizasini qayta ko'rib chiqishga qaytaradi.
+// Kirish: id (foydalanuvchi raqami). Chiqish: yo'q; ro'yxat yangilanadi.
 async function reconsiderSeller(id) {
     try {
         await apiFetch(`/auth/sellers/${id}/reconsider`, { method: 'PUT' });
@@ -222,6 +289,8 @@ async function copyText(text) {
     }
 }
 
+// Yangi vaqtinchalik parolni bir marta ko'rsatadi va nusxalashni taklif qiladi (qayta ko'rsatilmaydi).
+// Kirish: password (matn). Chiqish: yo'q; nusxalanmasa ogohlantirish chiqadi.
 async function showTempPassword(password) {
     let copied = false;
     for (;;) {
@@ -239,6 +308,8 @@ async function showTempPassword(password) {
     }
 }
 
+// Foydalanuvchiga yangi vaqtinchalik parol beradi (avval tasdiq so'raydi) va uni ko'rsatadi.
+// Kirish: id (foydalanuvchi raqami), btn (tugma, vaqtincha o'chiriladi). Chiqish: yo'q.
 async function issueTempPassword(id, btn) {
     if (!(await UI.confirm("Bu foydalanuvchining eski paroli o'chiriladi va yangi vaqtinchalik parol beriladi. Davom etasizmi?", { title: 'Vaqtinchalik parol', danger: true }))) return;
     if (btn) btn.disabled = true;
@@ -290,6 +361,8 @@ async function loadResetRequests() {
     }
 }
 
+// Parol tiklash so'rovini bajarilgan deb belgilaydi va ro'yxatni yangilaydi.
+// Kirish: id (so'rov raqami), btn (tugma). Chiqish: yo'q.
 async function closeResetRequest(id, btn) {
     if (btn) btn.disabled = true;
     try {
@@ -334,6 +407,8 @@ async function loadAdminProducts() {
     }
 }
 
+// Mahsulotni admin paneldan o'chiradi (avval tasdiq so'raydi) va ro'yxatni yangilaydi.
+// Kirish: id (mahsulot raqami). Chiqish: yo'q.
 async function deleteAdminProduct(id) {
     if (!(await UI.confirm("Mahsulotni o'chirasizmi?", { danger: true }))) return;
     const msg = document.getElementById('products-msg');
@@ -353,6 +428,7 @@ async function loadCategories() {
     const box = document.getElementById('categories-box');
     try {
         const list = await apiFetch('/categories');
+        fillProductCategorySelect(list); // mahsulot formasi ham yangilansin
         if (list.length === 0) {
             box.innerHTML = "<p>Kategoriyalar yo'q.</p>";
             return;
@@ -376,6 +452,8 @@ async function loadCategories() {
     }
 }
 
+// Kategoriya qatorini tahrirlash rejimiga o'tkazadi: nom o'rniga matn maydoni va tugmalar chiqadi.
+// Kirish: id (kategoriya raqami). Chiqish: yo'q; qator DOM da yangilanadi.
 function startEditCategory(id) {
     const row = document.querySelector(`#categories-box tr[data-cat-id="${id}"]`);
     if (!row) return;
@@ -409,6 +487,8 @@ function startEditCategory(id) {
     input.select();
 }
 
+// Kategoriya nomini API orqali yangilaydi va natijani toast bilan xabar qiladi.
+// Kirish: id (kategoriya raqami), name (yangi nom). Chiqish: yo'q.
 async function saveCategory(id, name) {
     name = name.trim();
     if (!name) { UI.toast("Nom bo'sh bo'lmasligi kerak", { type: 'error' }); return; }
@@ -421,6 +501,8 @@ async function saveCategory(id, name) {
     }
 }
 
+// Kategoriyani o'chiradi (avval tasdiq so'raydi) va natijani toast bilan xabar qiladi.
+// Kirish: id (kategoriya raqami). Chiqish: yo'q.
 async function deleteCategory(id) {
     if (!(await UI.confirm("Kategoriyani o'chirasizmi?", { danger: true }))) return;
     try {
@@ -433,6 +515,27 @@ async function deleteCategory(id) {
     }
 }
 
+// ---- Telefonda jadval kartochka bo'lib chiqishi uchun katakchalarga sarlavha yozuvini qo'yadi ----
+// Kirish: root (qidiriladigan element). Chiqish: yo'q; har bir td ga data-label (mos th matni) qo'yiladi.
+function addTableLabels(root) {
+    root.querySelectorAll('.table-scroll > table').forEach(table => {
+        const headRow = Array.from(table.rows).find(r => r.querySelector('th'));
+        if (!headRow) return;
+        const labels = Array.from(headRow.cells).map(th => th.textContent.trim());
+        Array.from(table.rows).forEach(row => {
+            if (row === headRow) return;
+            Array.from(row.cells).forEach((td, i) => {
+                if (labels[i] && td.getAttribute('data-label') !== labels[i]) td.setAttribute('data-label', labels[i]);
+            });
+        });
+    });
+}
+// Jadvallar innerHTML bilan qayta chizilgani uchun o'zgarishni kuzatamiz (bitta joyda, har bir chizish funksiyasiga tegmasdan)
+const adminMain = document.getElementById('main-content');
+if (adminMain && 'MutationObserver' in window) {
+    new MutationObserver(() => addTableLabels(adminMain)).observe(adminMain, { childList: true, subtree: true });
+}
+
 // ---- Tablar (T3) ----
 const tabLoaders = {
     categories: loadCategories,
@@ -442,8 +545,11 @@ const tabLoaders = {
     products: loadAdminProducts,
     orders: loadAllOrders
 };
+loadProductCategoryOptions();
 const tabButtons = Array.from(document.querySelectorAll('.admin-tab'));
 
+// Admin panelidagi tabni tanlaydi: panelni ko'rsatadi, aria holatini yangilaydi va shu tabning ma'lumotini yuklaydi.
+// Kirish: name (tab nomi), focus (true bo'lsa tabga fokus beriladi). Chiqish: yo'q.
 function selectTab(name, focus) {
     tabButtons.forEach(btn => {
         const active = btn.dataset.tab === name;
@@ -452,11 +558,25 @@ function selectTab(name, focus) {
         btn.tabIndex = active ? 0 : -1;
         document.getElementById('panel-' + btn.dataset.tab).hidden = !active;
         if (active) {
-            btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            btn.scrollIntoView({ block: 'nearest', inline: 'center' });
             if (focus) btn.focus();
         }
     });
     if (tabLoaders[name]) tabLoaders[name]();
+}
+
+// Tablar qatorining chetlarida xira (fade) ko'rsatadi: qaysi tomonga aylantirish mumkin bo'lsa, o'sha tomonda.
+// Kirish: yo'q. Chiqish: yo'q; .admin-tabs ga fade-l / fade-r klasslari qo'yiladi yoki olinadi.
+const tabsBar = document.querySelector('.admin-tabs');
+function updateTabFades() {
+    if (!tabsBar) return;
+    const max = tabsBar.scrollWidth - tabsBar.clientWidth;
+    tabsBar.classList.toggle('fade-l', tabsBar.scrollLeft > 4);
+    tabsBar.classList.toggle('fade-r', max - tabsBar.scrollLeft > 4);
+}
+if (tabsBar) {
+    tabsBar.addEventListener('scroll', updateTabFades, { passive: true });
+    window.addEventListener('resize', updateTabFades);
 }
 
 tabButtons.forEach((btn, i) => {
@@ -475,6 +595,7 @@ tabButtons.forEach((btn, i) => {
 });
 
 selectTab('requests');
+updateTabFades();
 // ---- Foydalanuvchi qidirish: oddiy mijozlarga ham vaqtinchalik parol berish uchun ----
 document.getElementById('user-search-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();

@@ -1,6 +1,8 @@
 (function () {
     const NAMES = { bahor: 'Bahor', yoz: 'Yoz', kuz: 'Kuz', qish: 'Qish' };
 
+    // Faslni (bahor, yoz, kuz, qish) sahifaga qo'yadi, xohlasa localStorage ga saqlaydi va 'seasonchange' hodisasini yuboradi.
+    // Kirish: season (fasl kaliti), persist (true bo'lsa saqlaydi). Chiqish: yo'q.
     function setSeason(season, persist) {
         document.documentElement.setAttribute('data-season', season);
         if (persist) { try { localStorage.setItem('user-season', season); } catch (e) {} }
@@ -18,6 +20,8 @@
     var initial = NAMES[saved] ? saved : 'bahor';
     document.documentElement.setAttribute('data-season', initial);
 
+    // Fasl tanlash tugmalarini (nuqtalar va ochish tugmasi) yasaydi va sahifaga qo'shadi.
+    // Kirish: yo'q. Chiqish: yo'q; .season-selector elementi body ga qo'shiladi.
     function createSeasonSelector() {
         const box = document.createElement('div');
         box.className = 'season-selector';
@@ -50,6 +54,22 @@
         box.appendChild(toggle);
         document.body.appendChild(box);
         setSeason(document.documentElement.getAttribute('data-season'));
+        hideOnScrollDown(box);
+    }
+
+    // Telefonda: pastga aylantirganda Fasl va Yordam tugmalari kontentni yopmasin deb yashirinadi,
+    // yuqoriga aylantirilganda yoki sahifa oxirida qaytadi (CSS: html.fab-away, faqat <768px).
+    // Kirish: box (fasl tanlagich elementi). Chiqish: yo'q.
+    function hideOnScrollDown(box) {
+        var lastY = window.pageYOffset || 0;
+        window.addEventListener('scroll', function () {
+            var y = window.pageYOffset || 0;
+            if (Math.abs(y - lastY) < 6) return;
+            var nearBottom = y + window.innerHeight >= document.documentElement.scrollHeight - 80;
+            var away = y > lastY && y > 120 && !nearBottom && !box.classList.contains('open');
+            document.documentElement.classList.toggle('fab-away', away);
+            lastY = y;
+        }, { passive: true });
     }
 
     document.addEventListener('DOMContentLoaded', createSeasonSelector);

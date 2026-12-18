@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const { execute } = require('../config/db');
+const { MAX_LIST_ROWS, markTruncated } = require('../config/limits');
 
 const BCRYPT_ROUNDS = 10;
 // Parol belgilari: 0, O, o, 1, l, I chalkashtirmaslik uchun olib tashlangan
@@ -20,6 +21,8 @@ function generateTempPassword() {
 // yoki 1..8760 (bir yil) oralig'ida bo'lmasa, standart 24 soat ishlatiladi.
 const DEFAULT_TEMP_TTL_HOURS = 24;
 const MAX_TEMP_TTL_HOURS = 8760;
+// TEMP_PASSWORD_TTL_HOURS muhit o'zgaruvchisidan vaqtinchalik parol muddatini (soatda) o'qiydi.
+// Kirish: yo'q. Chiqish: 1..8760 oralig'idagi son yoki standart 24 soat.
 function tempPasswordTtlHours() {
     const raw = String(process.env.TEMP_PASSWORD_TTL_HOURS || '').trim();
     const n = /^\d+$/.test(raw) ? Number(raw) : 0;
@@ -143,8 +146,10 @@ async function listProductsAdmin(req, res, next) {
         const rows = await execute(
             `SELECT p.id, p.name, p.price, p.stock_qty, p.seller_id, COALESCE(NULLIF(u.shop_name, ''), 'Sakura') AS seller_name
              FROM products p LEFT JOIN users u ON u.id = p.seller_id
-             ORDER BY p.id DESC`
+             ORDER BY p.id DESC
+             LIMIT ${MAX_LIST_ROWS}`
         );
+        markTruncated(res, rows); // eng yangi 1000 ta; kesilgan bo'lsa X-Total-Truncated: 1
         res.json(rows);
     } catch (err) {
         next(err);
