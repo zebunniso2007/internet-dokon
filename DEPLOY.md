@@ -62,7 +62,7 @@ cd ~/internet-dokon && git pull && ./deploy.sh && ./scripts/publish-frontend.sh
    - Yoqish: `sudo ln -s ... /etc/nginx/sites-enabled/` va `sudo nginx -t && sudo systemctl reload nginx`
 3. HTTPS: `sudo apt install certbot python3-certbot-nginx` va `sudo certbot --nginx -d sakuramori.uz`
 4. Frontend katalogi nginx uchun o'qiladigan bo'lsin (`namei -m /var/www/sakuramori/index.html`). Aks holda 403 chiqadi. `publish-frontend.sh` fayllarni 644/755 ruxsat bilan yozadi.
-5. Frontend API manzili `/api` (bitta domen). `frontend/js/config.js` ga `deploy.sh` yozadi.
+5. Frontend API manzili `/api` (bitta domen). `frontend/js/config.js` buni o'zi tanlaydi; boshqa manzil kerak bo'lsa `API_BASE=... ./deploy.sh`.
    Sertifikatdan oldin HTTP orqali sinasangiz, `CORS_ORIGINS` ga `http://sakuramori.uz` ni ham qo'shing.
 
 ## Mahsulot rasmlari (yuklash) - bir martalik server sozlamasi

@@ -55,7 +55,20 @@ cd frontend
 python3 -m http.server 8080      # http://localhost:8080
 ```
 
-Yoki VS Code'da `frontend/index.html` ni **Live Server** bilan oching. Frontend backend manziliga `frontend/js/api.js` dagi `API_BASE` orqali murojaat qiladi. Diqqat: repodagi `frontend/js/config.js` da production qiymati (`/api`) turibdi. Lokal ishlaganda uni vaqtincha `window.DOKON_API_BASE = '';` qiling (shunda `http://<host>:5000/api` ishlatiladi) va bu o'zgarishni commit qilmang.
+Yoki VS Code'da `frontend/index.html` ni **Live Server** bilan oching. Frontend backend manziliga `frontend/js/api.js` dagi `API_BASE` orqali murojaat qiladi.
+
+### API manzili (`/api` li va `/api` siz ko'rinish)
+
+`frontend/js/config.js` manzilni o'zi tanlaydi, qo'lda o'zgartirish shart emas:
+
+| Qanday ochildi | Frontend backend'ga qayerga murojaat qiladi |
+|---|---|
+| Lokal statik server: `http.server` (8080) yoki Live Server (5500) | `http://<host>:5000/api` (`/api` siz sozlama, backend alohida 5000-portda) |
+| Server yoki lokal nginx (80/443 port) | `/api` (bitta manzil, nginx so'rovni backend'ga uzatadi) |
+
+- Boshqa portda statik server ishlatsangiz, `config.js` dagi portlar ro'yxatiga qo'shing.
+- Telefondan lokal tarmoq orqali sinash uchun backend'ni `HOST=0.0.0.0` bilan ishga tushiring (standart holatda faqat shu kompyuterdan ochiladi).
+- Backend alohida domenda bo'lsa: `config.js` ga to'liq manzil yozing yoki `API_BASE=https://api.dokon.uz/api ./deploy.sh`.
 
 ## Birinchi admin
 

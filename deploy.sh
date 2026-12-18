@@ -571,8 +571,8 @@ else
     done
 fi
 
-# --- 5. Frontend API manzili (faqat hali sozlanmagan bo'lsa) ---
-if grep -q "window.DOKON_API_BASE = ''" "$CONFIG_JS" 2>/dev/null; then
+# --- 5. Frontend API manzili (repodagi config.js o'zi tanlaydi; faqat API_BASE berilsa yoki eski bo'sh qiymat turgan bo'lsa yoziladi) ---
+if [ -n "${API_BASE:-}" ] || grep -q "window.DOKON_API_BASE = ''" "$CONFIG_JS" 2>/dev/null; then
     API_BASE_VALUE="${API_BASE:-/api}"
     say "frontend/js/config.js: API manzili = $API_BASE_VALUE"
     safe_api="${API_BASE_VALUE//\'/}"

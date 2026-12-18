@@ -17,7 +17,7 @@ Oddiy HTML + CSS + vanilla JavaScript (framework yo'q, backend'ingiz bilan `fetc
 ## Ishga tushirish
 
 1. Avval backend serverni ishga tushiring (`internet-dokon-backend`), u `http://localhost:5000` da ishlashi kerak.
-2. `js/api.js` faylidagi `API_BASE` manzilini backend portingizga moslang (agar o'zgartirgan bo'lsangiz).
+2. API manzilini `js/config.js` o'zi tanlaydi (8080/5500 portda `:5000/api`, serverda `/api`). Backend portini o'zgartirgan bo'lsangiz, `config.js` ga to'liq manzil yozing.
 3. Bu papkani ochish uchun eng sodda yo'l — VS Code'da **Live Server** kengaytmasi bilan `index.html`'ni oching (oddiy `file://` orqali ochsangiz, fetch so'rovlari ba'zan ishlamasligi mumkin).
 4. Avval `register.html` orqali o'zingizga akkaunt oching, so'ng MySQL'da SQL orqali o'zingizni admin qiling:
    ```sql
