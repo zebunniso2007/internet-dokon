@@ -167,6 +167,7 @@ Serverda backend `internet-dokon` nomli **systemd** xizmati sifatida ishlaydi (`
 |---|---|
 | [API.md](API.md) | Barcha endpointlar, autentifikatsiya, limitlar, curl namunalari |
 | [DEPLOY.md](DEPLOY.md) | Serverga chiqarish, backup, rollback |
+| [LOYIHA_HIMOYASI.md](LOYIHA_HIMOYASI.md) | Loyiha himoyasi: stek, baza, jarayonlar, xavfsizlik va 15 ta qiyin savol |
 | [AGENT_VPS_PROMPT.md](AGENT_VPS_PROMPT.md) | VPS'da ishlaydigan agent uchun yo'naltiruvchi prompt |
 | [docs/OPS.md](docs/OPS.md) | Server xavfsizligi va ishonchliligi |
 | [docs/AGENT_SETUP.md](docs/AGENT_SETUP.md) | Yangi kompyuterda muhitni sozlash, test bazasi |
