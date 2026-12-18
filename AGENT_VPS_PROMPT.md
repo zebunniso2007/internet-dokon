@@ -5,7 +5,7 @@ Sen VPS'ga kira oladigan agentsan. Bu hujjat buyruq emas, yo'nalish: nimaga qara
 ## Vaziyat
 - Sayt (Node 22 + Express + MySQL + vanilla JS) serverda allaqachon ishlayapti. Yangi versiya `integrate2` branchida (yoki `main` ga qo'shilgan bo'lsa shu yerda), serverda hozir eski commit `bc42e40` ishlayotgan bo'lishi mumkin.
 - Server boshqa loyihalar bilan bo'lishilgan: nginx (80/443) va 3000, 8000, 8790, 8888 portlari boshqa ilovalarniki. Ularga zarar yetmasligi hammasidan muhim.
-- Nima qilingani: `HISTORY.md`. Deploy: `DEPLOY.md`. Server xavfsizligi: `OPS.md`. Faqat shu uchtasini o'qi, qolganini grep qilib qidirish shart emas.
+- Nima qilingani: `docs/HISTORY.md`. Deploy: `DEPLOY.md`. Server xavfsizligi: `docs/OPS.md`. Faqat shu uchtasini o'qi, qolganini grep qilib qidirish shart emas.
 
 ## Birinchi bosqich: faqat o'qi (hech narsani o'zgartirma)
 Quyidagilarni aniqlab, egasiga qisqa jadval qilib ko'rsat:
@@ -14,7 +14,7 @@ Quyidagilarni aniqlab, egasiga qisqa jadval qilib ko'rsat:
 3. Baza: `SHOW TABLES LIKE 'deploy_migrations'` bormi, qaysi migratsiyalar yozilgan. Agar jadval YO'Q bo'lsa, `./deploy.sh` yangi migratsiyalarni "qo'llangan" deb belgilab, o'tkazib yuboradi va sayt buziladi. Bunda avval 3 migratsiyani qo'lda qo'llash kerak (`DEPLOY.md` oxirgi bo'limi), bu qarorni egasi bilan kelish.
 4. Rasmlar: `UPLOAD_DIR` (odatda `/var/lib/dokon/uploads`) mavjudmi, nginx uni o'qiy oladimi (fayllar 0640, guruh nginx foydalanuvchisini o'z ichiga olishi kerak), nginx'da `/uploads/` bloki bormi.
 5. nginx: `sudo nginx -t`, saytga tegishli blok, `/api/` da `limit_req`/`limit_conn` yoqilganmi (yangi shablon: `deploy/nginx/sakuramori.uz.conf`), HTTPS sertifikat muddati. Boshqa saytlar bloklariga TEGMA.
-6. Xavfsizlik: SSH sozlamalari (kalit bilan kirish, port), fail2ban holati, `ufw status`. ufw o'chiq bo'lsa ham yoqishni taklif qilma, avval egasiga ko'rsat: `OPS.md` ning ufw bo'limidagi ogohlantirishni o'qi, noto'g'ri yoqilsa boshqa ilovalar va SSH uziladi.
+6. Xavfsizlik: SSH sozlamalari (kalit bilan kirish, port), fail2ban holati, `ufw status`. ufw o'chiq bo'lsa ham yoqishni taklif qilma, avval egasiga ko'rsat: `docs/OPS.md` ning ufw bo'limidagi ogohlantirishni o'qi, noto'g'ri yoqilsa boshqa ilovalar va SSH uziladi.
 7. Zaxira: `~/backups/internet-dokon` da yangi nusxalar bormi, cron qatori bormi, disk joyi yetarlimi.
 
 ## Ikkinchi bosqich: yangilash (faqat egasi "ha" degandan keyin)
@@ -41,4 +41,4 @@ GitHub tokeni `workflow` huquqisiz bo'lgani uchun CI fayli `.github/workflows/` 
 2. Nima o'zgartirilgani (aniq buyruq va natija).
 3. Sayt tekshiruvi natijasi.
 4. Egasi hal qilishi kerak bo'lgan savollar (ro'yxat).
-5. Ochiq qolgan ishlar (`HISTORY.md` ning "Ochiq" qismidan).
+5. Ochiq qolgan ishlar (`docs/HISTORY.md` ning "Ochiq" qismidan).

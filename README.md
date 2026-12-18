@@ -146,7 +146,7 @@ frontend/
 ## Serverga chiqarish va xavfsizlik
 
 - `DEPLOY.md`: serverga o'rnatish va release buyrug'i (`git pull && ./deploy.sh && ./scripts/publish-frontend.sh`).
-- `OPS.md`: server xavfsizligi (SSH, ufw, fail2ban, nginx, MySQL), off-server backup va tiklash mashqi.
+- `docs/OPS.md`: server xavfsizligi (SSH, ufw, fail2ban, nginx, MySQL), off-server backup va tiklash mashqi.
 - `scripts/publish-frontend.sh` frontend'ni nusxalab, `?v=` ni yangilab, `/var/www/sakuramori` ga yuboradi (kesh yangilanishi uchun).
 
 ## Testlar
@@ -158,7 +158,7 @@ npm test
 ```
 
 - Testlar Node.js ichki `node:test` kutubxonasida yozilgan (yangi paket kerak emas), `backend/tests/` papkasida.
-- Testlar faqat alohida test bazasida ishlaydi (`DB_NAME` nomi `_test` bilan tugashi shart, masalan `internet_dokon_test`; aks holda test darhol to'xtaydi). Yaratish va ishga tushirish: `AGENT_SETUP.md` 3a bo'limi.
+- Testlar faqat alohida test bazasida ishlaydi (`DB_NAME` nomi `_test` bilan tugashi shart, masalan `internet_dokon_test`; aks holda test darhol to'xtaydi). Yaratish va ishga tushirish: `docs/AGENT_SETUP.md` 3a bo'limi.
 - Har test yaratgan hamma narsa (foydalanuvchi, mahsulot, kategoriya, buyurtma) nomi `wave_test_` bilan boshlanadi va fayl oxirida o'chiriladi. Mavjud ma'lumotga tegilmaydi.
 - Test o'rtada to'xtab qolsa, qoldiqni `wave_test_%` bo'yicha qidirib qo'lda o'chirish mumkin.
 - `todo` bilan belgilangan testlar ma'lum xatolarni bildiradi (xato tuzatilganda ular o'tadi).

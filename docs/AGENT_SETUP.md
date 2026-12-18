@@ -1,7 +1,7 @@
 # AGENT_SETUP.md: muhitni 10 daqiqada sozlash (AI agentlar va yangi dasturchilar uchun)
 
 Bu fayl yangi kompyuterda (yoki yangi agent sessiyasida) loyihani ishga tushirish uchun.
-Avval `CLAUDE.md` va `TASKS.md` ni o'qing. Qadamlarni tartib bilan bajaring, har qadamdan keyin tekshiruvni ishga tushiring.
+Avval `CLAUDE.md` va `docs/TASKS.md` ni o'qing. Qadamlarni tartib bilan bajaring, har qadamdan keyin tekshiruvni ishga tushiring.
 Izoh va xabarlar o'zbek tilida bo'lishi kerak.
 
 ## 0. Qat'iy qoidalar (sozlash paytida ham amal qiladi)

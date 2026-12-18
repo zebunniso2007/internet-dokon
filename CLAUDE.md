@@ -3,7 +3,7 @@
 Universitetning "Individual loyiha" fani uchun marketplace (oziq-ovqat va kiyim-kechak).
 Loyiha egasi talaba, vibe-kodlashni endi o'rganyapti: javoblarni **o'zbek tilida** bering,
 kod izohlarini ham o'zbekcha yozing, qilingan ishni oddiy tilda tushuntiring.
-Qolgan ishlar ro'yxati va batafsil qoidalar: **`TASKS.md`** (ish boshlashdan oldin o'qing).
+Qolgan ishlar ro'yxati va batafsil qoidalar: **`docs/TASKS.md`** (ish boshlashdan oldin o'qing).
 
 ## Texnologiyalar
 - **Backend** (`backend/`): Node.js + Express + MySQL (`mysql2`), JWT (`jsonwebtoken`), `bcryptjs`, `cors`, `dotenv`. Dev rejim: `nodemon`.
@@ -25,7 +25,7 @@ cd backend && npm install && npm run dev     # http://localhost:5000
 
 ## Rollar
 `customer`, `seller`, `admin`. Sotuvchi bo'lish: foydalanuvchi ariza beradi (`seller_status = pending`), admin tasdiqlaydi.
-Rol JWT ichida saqlanadi. API yo'llarining to'liq ro'yxati `TASKS.md` 5-bo'limida.
+Rol JWT ichida saqlanadi. API yo'llarining to'liq ro'yxati `docs/TASKS.md` 5-bo'limida.
 
 ## Git (muhim)
 - Kod yozilgandan keyin **o'zgarishlarni saqlash (commit) kerak**: kodni saqlamasak, yozishdan ma'no yo'q.
@@ -40,7 +40,7 @@ Rol JWT ichida saqlanadi. API yo'llarining to'liq ro'yxati `TASKS.md` 5-bo'limid
 ## Testlar (majburiy)
 - Har bir yangi funksiya yoki tuzatish bilan birga test yoziladi va `backend/tests/` papkasida saqlanadi. Testsiz vazifa tugagan hisoblanmaydi.
 - Ishga tushirish: `cd backend && npm test` (Node'ning ichki `node:test` kutubxonasi, yangi paket kerak emas).
-- Testlar **faqat alohida test bazasida** ishlaydi (`DB_NAME` nomi `_test` bilan tugashi shart, masalan `internet_dokon_test`; aks holda yoki `NODE_ENV=production` bo'lsa test runner darhol to'xtaydi). Asosiy `internet_dokon` bazasiga tegilmaydi. Test bazani yaratish va ishga tushirish: `AGENT_SETUP.md` 3a bo'limi. Har test o'z ma'lumotini `wave_test_` bilan boshlanadigan email/nom bilan yaratadi va oxirida o'chiradi.
+- Testlar **faqat alohida test bazasida** ishlaydi (`DB_NAME` nomi `_test` bilan tugashi shart, masalan `internet_dokon_test`; aks holda yoki `NODE_ENV=production` bo'lsa test runner darhol to'xtaydi). Asosiy `internet_dokon` bazasiga tegilmaydi. Test bazani yaratish va ishga tushirish: `docs/AGENT_SETUP.md` 3a bo'limi. Har test o'z ma'lumotini `wave_test_` bilan boshlanadigan email/nom bilan yaratadi va oxirida o'chiradi.
 - Frontend uchun avtomatik test yo'q, shuning uchun har frontend vazifasida qo'lda sinash qadamlari hisobotga yoziladi.
 
 ## Qoidalar

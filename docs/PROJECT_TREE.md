@@ -1,6 +1,6 @@
 # PROJECT_TREE.md: loyiha daraxti va fayllar vazifasi
 
-Yangi suhbat yoki yangi agent loyihani tez tushunishi uchun. Qoidalar: `CLAUDE.md`, qolgan ishlar: `TASKS.md`, muhitni sozlash: `AGENT_SETUP.md`.
+Yangi suhbat yoki yangi agent loyihani tez tushunishi uchun. Qoidalar: `CLAUDE.md`, qolgan ishlar: `docs/TASKS.md`, muhitni sozlash: `docs/AGENT_SETUP.md`.
 Fayl qo'shilsa yoki o'chirilsa, shu faylni ham yangilang.
 
 ```

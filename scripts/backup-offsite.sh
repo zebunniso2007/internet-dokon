@@ -9,7 +9,7 @@
 #   BACKUP_DIR      standart: ~/backups/internet-dokon
 #   SSH_KEY         ixtiyoriy: ssh maxfiy kalit fayli (parolsiz, faqat shu vazifa uchun alohida kalit tavsiya)
 # Afzal usul PULL: uy kompyuteringiz serverdan o'zi tortib oladi (server qabul tomonga kira olmaydi), bu skript kerak emas.
-# Push (shu skript) ishlatsangiz, qabul tomonda kalitni cheklang (OPS.md 13):
+# Push (shu skript) ishlatsangiz, qabul tomonda kalitni cheklang (docs/OPS.md 13):
 #   restrict,from="<server-IP>",command="/usr/bin/rrsync -wo -no-del /srv/backups/sakuramori" ssh-ed25519 AAAA...
 #   (-wo faqat yozish, -no-del o'chirish taqiq) va qabul papkasini append-only (chattr +a) yoki snapshot bilan himoyalang:
 #   aks holda buzilgan server shu kalit bilan eski nusxalarni ustidan yozib yuborishi mumkin.

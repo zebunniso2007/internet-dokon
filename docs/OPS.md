@@ -6,7 +6,7 @@ Buyruqlarni serverda siz o'zingiz bajarasiz. Hech narsani ko'r-ko'rona nusxalama
 Belgilar:
 - `[TO'LDIRING: ...]` degani: bu ma'lumot repoda yo'q, serverda o'zingiz tekshirib, o'rniga yozasiz.
 - Repoda tasdiqlangan: domen `sakuramori.uz`, backend `127.0.0.1:5000`, xizmat nomi `internet-dokon`, backup `~/backups/internet-dokon` (cron 03:30, 14 kun), nginx fayli odatda `/etc/nginx/sites-available/sakuramori.uz`.
-- Serverda boshqa ilovalar ham bor (TASKS.md: nginx 80/443, portlar 3000, 8000, 8790, 8888). Ularga zarar bermang: ufw va nginx global o'zgarishlarini ehtiyotkorlik bilan qiling.
+- Serverda boshqa ilovalar ham bor (docs/TASKS.md: nginx 80/443, portlar 3000, 8000, 8790, 8888). Ularga zarar bermang: ufw va nginx global o'zgarishlarini ehtiyotkorlik bilan qiling.
 
 > **Oltin qoida:** har o'zgarishdan oldin eski holatning nusxasini oling, o'zgarishdan keyin tekshiring, buzilsa orqaga qaytaring.
 > nginx uchun doim: `sudo nginx -t` muvaffaqiyatli bo'lsa **keyin** `sudo systemctl reload nginx`.
