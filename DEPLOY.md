@@ -70,37 +70,37 @@ Rasmlar diskda `/var/lib/dokon/uploads` da saqlanadi (`.env` dagi `UPLOAD_DIR`),
 
 1. Papka (agar `./deploy.sh` ni server rejimida yurgizgan bo'lsangiz, u buni o'zi qiladi; qo'lda ham xavfsiz):
 ```
-sudo mkdir -p /var/lib/dokon/uploads
-sudo chown "$USER":"$USER" /var/lib/dokon/uploads
-sudo chmod 750 /var/lib/dokon/uploads
+# Ota papka faqat root'niki (711): boshqa hech kim ichida nom almashtira yoki symlink qo'ya olmaydi,
+# backend va nginx ichiga kira oladi, lekin ro'yxatni ko'ra olmaydi. Bu papkada boshqa narsa saqlamang.
+sudo install -d -o root -g root -m 711 /var/lib/dokon
+sudo install -d -o "$USER" -g "$USER" -m 750 /var/lib/dokon/uploads    # faqat birinchi marta (mavjud papkaning guruhini almashtiradi)
 grep -q '^UPLOAD_DIR=' ~/internet-dokon/backend/.env || echo 'UPLOAD_DIR=/var/lib/dokon/uploads' >> ~/internet-dokon/backend/.env
 ```
+   `deploy.sh` yo'lni qat'iy tekshiradi (u `sudo` bilan `mkdir/chown/chmod` qiladi): standart `/var/lib/dokon/uploads` tasdiqsiz; boshqa yo'l faqat `ALLOW_UPLOAD_DIR=<aynan shu yo'l> ./deploy.sh` bilan va u ham tizim papkalari (`/`, `/etc`, `/usr`, `/var`, `/var/lib/<xizmat>`, `/home`, `/root`, `/opt`, `/boot`, `/tmp`, `/var/www` ...) bo'lmasligi, kamida 3 qismli (masalan `/srv/dokon/uploads`) bo'lishi kerak. Yo'lning birorta qismi symlink bo'lsa, papka haqiqiy papka bo'lmasa yoki ota papka root'niki bo'lmasa, deploy to'xtaydi (hech narsaning egasi o'zgarmaydi).
 2. nginx o'qiy olishi uchun. Ikki xavfsiz usuldan **bittasini** tanlang. Ikkalasida ham nginx (`www-data`) faqat shu papkani o'qiydi, boshqa fayllaringizga kira olmaydi. Nginx foydalanuvchisi `www-data` emas bo'lsa: `ps -o user= -C nginx | sort -u`.
 
    **A) setgid guruh (tavsiya, `acl` paketi kerak emas).** Papka guruhi `www-data`, setgid biti (`2` raqami) tufayli ichida yaratilgan har yangi fayl ham avtomatik `www-data` guruhida bo'ladi. Backend fayllarni `640` bilan yozadi: egasi o'qiydi/yozadi, `www-data` faqat o'qiydi, boshqalar hech narsa.
 ```
-# Hozir (backend sizning foydalanuvchingiz nomidan ishlaydi):
-sudo install -d -o "$USER" -g www-data -m 750  /var/lib/dokon
+# Hozir (backend sizning foydalanuvchingiz nomidan ishlaydi). Ota papka root'niki, 711 (1-qadam):
+sudo install -d -o root    -g root     -m 711  /var/lib/dokon
 sudo install -d -o "$USER" -g www-data -m 2750 /var/lib/dokon/uploads
 # Papkada eski rasmlar bo'lsa, ularni ham guruhga o'tkazing:
 sudo find /var/lib/dokon/uploads -type f -exec chgrp www-data {} + -exec chmod 640 {} +
 # Keyinchalik `dokon` tizim foydalanuvchisiga o'tganda (OPS.md "Xavfsizlik: keyingi qadamlar"): -o "$USER" o'rniga -o dokon
-#   sudo install -d -o dokon -g www-data -m 750  /var/lib/dokon
+#   sudo install -d -o root  -g root     -m 711  /var/lib/dokon
 #   sudo install -d -o dokon -g www-data -m 2750 /var/lib/dokon/uploads
 #   sudo chown -R dokon:www-data /var/lib/dokon/uploads
 ```
-   Tekshirish: `stat -c '%A %U:%G' /var/lib/dokon/uploads` > `drwxr-s--- <egasi>:www-data` (`s` = setgid). `deploy.sh` mavjud papkaning guruhini o'zgartirmaydi (faqat egasini), shuning uchun bu sozlama deploylardan keyin ham saqlanadi.
+   Tekshirish: `stat -c '%A %U:%G' /var/lib/dokon/uploads` > `drwxr-s--- <egasi>:www-data` (`s` = setgid). `deploy.sh` mavjud papkaning guruhini o'zgartirmaydi (faqat egasini, `chown -h`, rekursiv emas), shuning uchun bu sozlama deploylardan keyin ham saqlanadi. Ota papkani esa har deployda `root:root 711` holatiga keltiradi.
 
    **B) ACL** (`acl` paketi):
 ```
 sudo apt install -y acl
-sudo chmod 750 /var/lib/dokon   # boshqa foydalanuvchilar papkani ko'ra olmasin; bu papkada boshqa narsa saqlamang
-sudo setfacl -m u:"$USER":x /var/lib/dokon     # backend (sizning foydalanuvchingiz) ichiga kira olsin
-sudo setfacl -m u:www-data:x /var/lib/dokon
+sudo install -d -o root -g root -m 711 /var/lib/dokon   # 1-qadamdagidek: ota papka root'niki
 sudo setfacl -m u:www-data:rx /var/lib/dokon/uploads
 sudo setfacl -d -m u:www-data:rx /var/lib/dokon/uploads
 ```
-   (`/var/lib/dokon` ga faqat `x`: ichidagi nomni bilsa kiradi, ro'yxatni ko'ra olmaydi. `-d` yangi fayllar uchun avtomatik o'qish huquqi.)
+   (`/var/lib/dokon` 711: hamma faqat `x` oladi, ya'ni ichidagi nomni bilsa kiradi, ro'yxatni ko'ra olmaydi; `uploads` ning o'zi 750, shuning uchun begonalar baribir kira olmaydi. `-d` yangi fayllar uchun avtomatik o'qish huquqi.)
 
    **Qilmang:** `www-data` ni o'z foydalanuvchingiz guruhiga qo'shish (`usermod -aG <user> www-data`): nginx sizning guruhingiz o'qiy oladigan HAMMA narsani (uy papka, `.env` nusxalari, zaxiralar) o'qiy boshlaydi. `chmod o+x/o+r` ham qilmang: papka hamma uchun ochiladi.
 3. nginx bloklari: `deploy/nginx/uploads-location.conf.snippet` ichidagi bloklarni (`/uploads/`, `/api/uploads`, `/api/auth/`, `/api/`) `sakuramori.uz` ning `server { ... }` ichiga qo'shing; snippet tepasidagi izohda yozilgan zonalarni (`limit_req_zone`, `limit_conn_zone`, `map`) esa sayt faylining **eng tepasiga**, `server {` dan oldin (bu http{} darajasi) qo'shing. Oldin `headers.conf.snippet` va `proxy.conf.snippet` ni `/etc/nginx/snippets/sakuramori-{headers,proxy}.conf` ga o'rnating (OPS.md 7.1 va 7.7). Yangi o'rnatishda `deploy/nginx/sakuramori.uz.conf` shabloni bularning hammasini allaqachon o'z ichiga oladi:

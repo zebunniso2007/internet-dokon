@@ -65,6 +65,7 @@ Ishlatish: ./deploy.sh [parametrlar]
   -h, --help        Shu yordamni ko'rsatadi.
 
 Muhit: BACKUP_DIR (standart ~/backups/internet-dokon), FRONTEND_DIR, ROLLBACK_COMMIT.
+  ALLOW_UPLOAD_DIR=<yo'l>  .env dagi UPLOAD_DIR standart (/var/lib/dokon/uploads) bo'lmasa, aynan shu yo'lning tasdig'i.
 Rollbackdan keyin frontend ham eski bo'lishi kerak bo'lsa: ./scripts/publish-frontend.sh
 Oldinga qaytish: git checkout <asosiy branch> && ./deploy.sh
 USAGE
@@ -311,22 +312,119 @@ MYSQL=(mysql --defaults-extra-file="$MYCNF")
 mysql_q() { "${MYSQL[@]}" -N -e "$1"; }
 
 # --- 2b. Rasmlar papkasi (UPLOAD_DIR). Faqat server rejimida; mavjud fayllarga tegilmaydi ---
-if [ "$LOCAL_TEST" = 0 ]; then
-    env_ensure UPLOAD_DIR /var/lib/dokon/uploads
-    UPLOAD_DIR_PATH="$(env_get UPLOAD_DIR)"; UPLOAD_DIR_PATH="${UPLOAD_DIR_PATH:-/var/lib/dokon/uploads}"
-    if [[ "$UPLOAD_DIR_PATH" == /?* && "$UPLOAD_DIR_PATH" != *..* ]]; then
-        # chown faqat papkaning o'ziga (rekursiv emas), chmod 750: egasi va guruh o'qiydi.
-        # Guruh FAQAT papka yangi yaratilganda o'rnatiladi: mavjud papkada guruh www-data (setgid usuli, DEPLOY.md)
-        # bo'lishi mumkin, uni har deployda qayta yozsak nginx rasmlarni o'qiy olmay qoladi. chmod 750 setgid bitini saqlaydi.
-        UP_OWNER="$(id -un)"; $SUDO test -d "$UPLOAD_DIR_PATH" || UP_OWNER="$(id -un):$(id -gn)"
-        { $SUDO mkdir -p "$UPLOAD_DIR_PATH" \
-            && $SUDO chown "$UP_OWNER" "$UPLOAD_DIR_PATH" \
-            && $SUDO chmod 750 "$UPLOAD_DIR_PATH"; } \
-            || warn "Rasmlar papkasini tayyorlab bo'lmadi: $UPLOAD_DIR_PATH (DEPLOY.md dagi buyruqlarni qo'lda bajaring)"
-        say "Rasmlar papkasi: $UPLOAD_DIR_PATH (nginx o'qishi uchun DEPLOY.md dagi ACL yoki setgid buyrug'ini bir marta bajaring)"
-    else
-        warn "UPLOAD_DIR mutlaq yo'l bo'lishi kerak (hozir: $UPLOAD_DIR_PATH). Papka yaratilmadi."
+# Bu yerda sudo bilan mkdir/chown/chmod qilinadi, shuning uchun yo'l QAT'IY tekshiriladi (UPLOAD_DIR=/etc kabi
+# xato yoki symlink orqali tizim papkasining egasi almashib ketmasin).
+# >>> upload-dir funksiyalari (alohida sinov shu ikki marker orasini o'qiydi; markerlarni o'zgartirmang)
+UP_DEFAULT="/var/lib/dokon/uploads"   # standart (va yagona tasdiqsiz ruxsat etilgan) yo'l
+UP_ROOT_OWNER="root"                  # ota papka egasi (muhitdan o'qilmaydi)
+
+# upload_dir_check YO'L: faqat matnni tekshiradi (diskka tegmaydi). Ruxsat bo'lsa 0, aks holda sababini stderr ga yozadi.
+upload_dir_check() {
+    local p="$1"
+    if ! [[ "$p" =~ ^/[A-Za-z0-9._/-]+$ ]]; then
+        echo "UPLOAD_DIR mutlaq yo'l bo'lishi va faqat harf, raqam, . _ / - dan iborat bo'lishi kerak: '$p'" >&2; return 1
     fi
+    case "$p" in
+        */|*//*|*/.*) echo "UPLOAD_DIR da '//', oxirida '/' yoki nuqta bilan boshlanadigan qism ('.', '..', '.ssh') bo'lmasin: $p" >&2; return 1 ;;
+    esac
+    [ "$p" = "$UP_DEFAULT" ] && return 0
+    # Standartdan boshqa yo'l: faqat aynan shu yo'lning aniq tasdig'i bilan
+    if [ "${ALLOW_UPLOAD_DIR:-}" != "$p" ]; then
+        echo "UPLOAD_DIR standart emas: $p (standart: $UP_DEFAULT)." >&2
+        echo "      Ishonchingiz komil bo'lsa, aynan shu yo'lni tasdiqlang: ALLOW_UPLOAD_DIR=$p ./deploy.sh" >&2
+        return 1
+    fi
+    # Tasdiq bilan ham: tizim papkalari va ularning ichi rad etiladi
+    local d
+    for d in /bin /boot /dev /etc /lib /lib32 /lib64 /libx32 /proc /root /run /sbin /snap /sys /usr /tmp \
+             /var/log /var/spool /var/cache /var/backups /var/mail /var/www /var/tmp; do
+        case "$p" in
+            "$d"|"$d"/*) echo "UPLOAD_DIR tizim papkasi yoki uning ichida bo'lishi mumkin emas: $p ($d)" >&2; return 1 ;;
+        esac
+    done
+    # Kamida 3 qism (masalan /srv/dokon/uploads): /, /var, /var/lib, /home, /opt, /srv, /home/<user>, /opt/<x> rad etiladi
+    if [ "$(printf '%s' "$p" | tr -cd '/' | wc -c)" -lt 3 ]; then
+        echo "UPLOAD_DIR juda yuqori daraja (kamida 3 qism kerak, masalan /srv/dokon/uploads): $p" >&2; return 1
+    fi
+    # /var/lib/<xizmat> (masalan /var/lib/mysql) boshqa xizmatlarniki: faqat /var/lib/<x>/<y> va chuqurroq
+    case "$p" in
+        /var/lib/*/*) ;;
+        /var/lib/*) echo "UPLOAD_DIR /var/lib/<xizmat> bo'lishi mumkin emas (boshqa xizmatlarniki): $p" >&2; return 1 ;;
+    esac
+    return 0
+}
+
+# upload_dir_no_symlinks YO'L: yo'lning birorta qismi (mavjud bo'lsa) symlink bo'lsa 1 qaytaradi
+upload_dir_no_symlinks() {
+    local p="$1" cur="" part
+    local -a parts
+    IFS=/ read -r -a parts <<< "${p#/}"
+    for part in "${parts[@]}"; do
+        cur="$cur/$part"
+        if $SUDO test -L "$cur"; then
+            echo "UPLOAD_DIR yo'lida symlink bor: $cur (xavfsizlik uchun to'xtatildi; haqiqiy papka bo'lsin)" >&2; return 1
+        fi
+    done
+    return 0
+}
+
+# upload_dir_prepare YO'L EGA GURUH: papkani xavfsiz tayyorlaydi. Guruh faqat papka YANGI yaratilganda qo'yiladi:
+# mavjud papkada guruh www-data (setgid usuli, DEPLOY.md) bo'lishi mumkin, uni qayta yozsak nginx rasmlarni o'qiy olmaydi.
+upload_dir_prepare() {
+    local p="$1" owner="$2" group="$3" parent st mode cur_owner created=0
+    upload_dir_check "$p" || return 1
+    upload_dir_no_symlinks "$p" || return 1
+    parent="$(dirname "$p")"
+    if [ "$p" = "$UP_DEFAULT" ]; then
+        # Ota papka (/var/lib/dokon) faqat root'niki, 711: boshqa hech kim ichida nom almashtira yoki symlink qo'ya
+        # olmaydi; backend va nginx ichiga kira oladi (x), lekin ro'yxatni ko'ra olmaydi.
+        $SUDO install -d -o "$UP_ROOT_OWNER" -g "$UP_ROOT_OWNER" -m 711 "$parent" || return 1
+    else
+        $SUDO mkdir -p "$parent" || return 1
+    fi
+    upload_dir_no_symlinks "$p" || return 1
+    # Ota papka root'niki va guruh/boshqalar yoza olmasligi shart (aks holda tekshiruvdan keyin papkani almashtirish mumkin)
+    st="$($SUDO stat -c '%U %a' "$parent")" || return 1
+    mode="${st#* }"
+    if [ "${st%% *}" != "$UP_ROOT_OWNER" ] || (( 8#$mode & 8#022 )); then
+        echo "Ota papka $parent egasi $UP_ROOT_OWNER emas yoki boshqalar yoza oladi ($st). Qo'lda tuzating (DEPLOY.md)." >&2
+        return 1
+    fi
+    if ! $SUDO test -e "$p"; then
+        $SUDO mkdir "$p" || return 1
+        created=1
+    elif [ "$p" != "$UP_DEFAULT" ]; then
+        # Standart bo'lmagan MAVJUD papka boshqa birovniki bo'lsa egasini o'zgartirmaymiz (masalan boshqa xizmat papkasi)
+        cur_owner="$($SUDO stat -c '%U' "$p")" || return 1
+        if [ "$cur_owner" != "$owner" ]; then
+            echo "$p allaqachon bor va egasi $cur_owner ($owner emas). Egasini o'zgartirmadim: qo'lda tekshiring." >&2
+            return 1
+        fi
+    fi
+    # stat symlink ortidan bormaydi: aynan haqiqiy papka bo'lishi shart. %f = fayl turi va ruxsat (hex), tilga
+    # bog'liq emas (%F esa server tiliga qarab "directory"/"каталог" chiqaradi). 0170000 = tur bitlari, 0040000 = papka.
+    st="$($SUDO stat -c '%f' "$p")" || return 1
+    if ! [[ "$st" =~ ^[0-9a-f]+$ ]] || (( (16#$st & 8#170000) != 8#040000 )); then
+        echo "$p haqiqiy papka emas (symlink, fayl yoki boshqa tur). To'xtatildi." >&2; return 1
+    fi
+    # chown -h: symlink bo'lsa ham ortidan bormaydi; faqat papkaning o'ziga (rekursiv emas).
+    # chmod 750: egasi va guruh; mavjud setgid bitini saqlaydi (GNU chmod papkada 4 xonali bo'lmagan sonda saqlaydi).
+    if [ "$created" = 1 ]; then
+        $SUDO chown -h "$owner:$group" "$p" || return 1
+    else
+        $SUDO chown -h "$owner" "$p" || return 1
+    fi
+    $SUDO chmod 750 "$p" || return 1
+    return 0
+}
+# <<< upload-dir funksiyalari
+
+if [ "$LOCAL_TEST" = 0 ]; then
+    env_ensure UPLOAD_DIR "$UP_DEFAULT"
+    UPLOAD_DIR_PATH="$(env_get UPLOAD_DIR)"; UPLOAD_DIR_PATH="${UPLOAD_DIR_PATH:-$UP_DEFAULT}"
+    upload_dir_prepare "$UPLOAD_DIR_PATH" "$(id -un)" "$(id -gn)" \
+        || die "Rasmlar papkasi tayyorlanmadi: $UPLOAD_DIR_PATH (yuqoridagi sababni o'qing; hech narsa o'zgartirilmadi yoki faqat papka yaratildi)."
+    say "Rasmlar papkasi: $UPLOAD_DIR_PATH (nginx o'qishi uchun DEPLOY.md dagi setgid yoki ACL buyrug'ini bir marta bajaring)"
 fi
 
 # --- ROLLBACK (--rollback): kodni oldingi deploy commit'iga qaytarish ---

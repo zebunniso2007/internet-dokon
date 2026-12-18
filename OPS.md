@@ -736,7 +736,7 @@ git clone <repo-manzili> /opt/internet-dokon        # yoki: rsync -a --exclude n
 chmod -R g+rX,o-rwx /opt/internet-dokon
 cp -p ~/internet-dokon/backend/.env /opt/internet-dokon/backend/.env    # egasi [FOYDALANUVCHI], 600 qoladi
 # Rasmlar papkasi: egasi dokon, guruh www-data, setgid (DEPLOY.md "Mahsulot rasmlari", A usul)
-sudo install -d -o dokon -g www-data -m 750  /var/lib/dokon
+sudo install -d -o root  -g root     -m 711  /var/lib/dokon          # ota papka faqat root'niki (deploy.sh ham shunday qiladi)
 sudo install -d -o dokon -g www-data -m 2750 /var/lib/dokon/uploads
 sudo chown -R dokon:www-data /var/lib/dokon/uploads
 ```
