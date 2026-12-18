@@ -139,7 +139,8 @@ chmod 600 ~/backups/internet-dokon/age-recipient
 ```
    Kalit faylda turadi, chunki cron qatorini `deploy.sh` boshqaradi (qo'lda o'zgartirilgan qatorni qayta yozadi). Muhit o'zgaruvchisi `AGE_RECIPIENT=age1...` ham ishlaydi va fayldan ustun.
 3. Ochish (kompyuteringizda): `age -d -i ~/age-kalit.txt internet_dokon-<sana>.sql.gz.age | gunzip | head`.
-- Kalit yoki `age` dasturi bo'lmasa: avvalgidek ochiq `.sql.gz` yoziladi va logda `OGOHLANTIRISH ... SHIFRLANMADI` chiqadi.
+- Shifrlash umuman sozlanmagan bo'lsa (na `AGE_RECIPIENT`, na `age-recipient` fayli): avvalgidek ochiq `.sql.gz` yoziladi va logda `OGOHLANTIRISH ... SHIFRLANMADI` chiqadi.
+- Sozlangan bo'lsa-yu shifrlab bo'lmasa (`age` o'rnatilmagan, kalit `age1...` emas yoki `age` xato berdi): **nusxa olinmaydi**, skript `exit 1` bilan tugaydi va logda `XATO: shifrlash sozlangan...` chiqadi (ochiq nusxa jimgina yozilib qolmasin). `backup.log` ni kuzating.
 - **Istisno:** `deploy.sh` migratsiya oldidan oladigan zaxira (`BACKUP_PLAINTEXT=1`) ataylab shifrlanmaydi: `./deploy.sh --rollback --restore-db` uni serverda, maxfiy kalitsiz tiklashi kerak. Bu fayllar ham 14 kundan keyin o'chadi.
 - Shifrlangan kunlik nusxani serverda tiklab **bo'lmaydi** (kalit serverda yo'q). Tiklash kerak bo'lsa: kompyuteringizda yechib, ochiq `.sql.gz` ni serverga `scp` qiling, tiklagach o'chiring.
 - `scripts/backup-offsite.sh` allaqachon shifrlangan `.age` faylni qayta shifrlamasdan yuboradi. Rasmlar arxivi (`uploads-*.tar.gz`) shifrlanmaydi (rasmlar saytda baribir ochiq).
