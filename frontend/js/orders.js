@@ -3,6 +3,8 @@ const box = document.getElementById('orders-box');
 // To'lov usullari (hozircha faqat naqd pul)
 const paymentLabels = { cod: "Naqd pul (yetkazib berilganda)", cash: "Naqd pul (yetkazib berilganda)" };
 
+// Foydalanuvchining buyurtmalarini API dan olib, ro'yxat ko'rinishida chizadi.
+// Kirish: yo'q (token va /orders/my). Chiqish: yo'q; #orders-box to'ldiriladi.
 async function loadOrders() {
     if (!getToken()) {
         box.innerHTML = `<p>Buyurtmalarni ko'rish uchun <a href="login.html">tizimga kiring</a>.</p>`;
@@ -80,6 +82,8 @@ async function toggleOrderItems(row) {
     }
 }
 
+// Tasdiq so'rab, buyurtmani bekor qiladi va ro'yxatni qayta yuklaydi.
+// Kirish: orderId (buyurtma raqami). Chiqish: yo'q; xato bo'lsa ogohlantirish chiqadi.
 async function cancelOrder(orderId) {
     if (!(await UI.confirm("Haqiqatan ham shu buyurtmani bekor qilmoqchimisiz?", { title: 'Buyurtmani bekor qilish', danger: true }))) return;
     try {

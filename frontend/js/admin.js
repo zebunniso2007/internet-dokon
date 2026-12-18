@@ -59,6 +59,8 @@ function orderItemsHtml(items) {
     ).join('') + '</ul>';
 }
 
+// Barcha buyurtmalarni API dan olib admin jadvalida chizadi.
+// Kirish: yo'q (/orders). Chiqish: yo'q; buyurtmalar bloki yangilanadi.
 async function loadAllOrders() {
     const box = document.getElementById('orders-admin-box');
     try {
@@ -92,6 +94,8 @@ async function loadAllOrders() {
     }
 }
 
+// Buyurtma holatini o'zgartiradi (PUT /orders/:id/status); xatoda ogohlantirish chiqadi.
+// Kirish: orderId (buyurtma raqami), status (yangi holat). Chiqish: yo'q.
 async function changeStatus(orderId, status) {
     try {
         await apiFetch(`/orders/${orderId}/status`, { method: 'PUT', body: { status } });
@@ -134,6 +138,8 @@ async function loadSellerRequests() {
     }
 }
 
+// Sotuvchi arizasini tasdiqlaydi yoki rad etadi (avval tasdiq so'raydi).
+// Kirish: id (foydalanuvchi raqami), action ('approve' yoki 'reject'). Chiqish: yo'q; ro'yxat yangilanadi.
 async function decideSeller(id, action) {
     const text = action === 'approve' ? "Bu foydalanuvchini sotuvchi sifatida tasdiqlaysizmi?" : "Arizani rad etasizmi?";
     if (!(await UI.confirm(text, { danger: action === 'reject' }))) return;
@@ -149,6 +155,8 @@ async function decideSeller(id, action) {
 // ---- Sotuvchilar (T3) ----
 const statusLabels = { approved: 'Tasdiqlangan', rejected: 'Rad etilgan', pending: 'Kutilmoqda', none: '-' };
 
+// Tasdiqlangan sotuvchilar ro'yxatini API dan olib chizadi.
+// Kirish: yo'q (/auth/sellers). Chiqish: yo'q; ro'yxat yangilanadi.
 async function loadSellers() {
     const box = document.getElementById('sellers-box');
     try {
@@ -180,6 +188,8 @@ async function loadSellers() {
     }
 }
 
+// Sotuvchilik huquqini bekor qiladi (mahsulotlari saqlanib qoladi), avval tasdiq so'raydi.
+// Kirish: id (foydalanuvchi raqami). Chiqish: yo'q; ro'yxat yangilanadi.
 async function revokeSeller(id) {
     if (!(await UI.confirm("Sotuvchilikni bekor qilasizmi? Mahsulotlari saqlanadi.", { danger: true }))) return;
     try {
@@ -190,6 +200,8 @@ async function revokeSeller(id) {
     }
 }
 
+// Sotuvchi arizasini qayta ko'rib chiqishga qaytaradi.
+// Kirish: id (foydalanuvchi raqami). Chiqish: yo'q; ro'yxat yangilanadi.
 async function reconsiderSeller(id) {
     try {
         await apiFetch(`/auth/sellers/${id}/reconsider`, { method: 'PUT' });
@@ -222,6 +234,8 @@ async function copyText(text) {
     }
 }
 
+// Yangi vaqtinchalik parolni bir marta ko'rsatadi va nusxalashni taklif qiladi (qayta ko'rsatilmaydi).
+// Kirish: password (matn). Chiqish: yo'q; nusxalanmasa ogohlantirish chiqadi.
 async function showTempPassword(password) {
     let copied = false;
     for (;;) {
@@ -239,6 +253,8 @@ async function showTempPassword(password) {
     }
 }
 
+// Foydalanuvchiga yangi vaqtinchalik parol beradi (avval tasdiq so'raydi) va uni ko'rsatadi.
+// Kirish: id (foydalanuvchi raqami), btn (tugma, vaqtincha o'chiriladi). Chiqish: yo'q.
 async function issueTempPassword(id, btn) {
     if (!(await UI.confirm("Bu foydalanuvchining eski paroli o'chiriladi va yangi vaqtinchalik parol beriladi. Davom etasizmi?", { title: 'Vaqtinchalik parol', danger: true }))) return;
     if (btn) btn.disabled = true;
@@ -290,6 +306,8 @@ async function loadResetRequests() {
     }
 }
 
+// Parol tiklash so'rovini bajarilgan deb belgilaydi va ro'yxatni yangilaydi.
+// Kirish: id (so'rov raqami), btn (tugma). Chiqish: yo'q.
 async function closeResetRequest(id, btn) {
     if (btn) btn.disabled = true;
     try {
@@ -334,6 +352,8 @@ async function loadAdminProducts() {
     }
 }
 
+// Mahsulotni admin paneldan o'chiradi (avval tasdiq so'raydi) va ro'yxatni yangilaydi.
+// Kirish: id (mahsulot raqami). Chiqish: yo'q.
 async function deleteAdminProduct(id) {
     if (!(await UI.confirm("Mahsulotni o'chirasizmi?", { danger: true }))) return;
     const msg = document.getElementById('products-msg');
@@ -376,6 +396,8 @@ async function loadCategories() {
     }
 }
 
+// Kategoriya qatorini tahrirlash rejimiga o'tkazadi: nom o'rniga matn maydoni va tugmalar chiqadi.
+// Kirish: id (kategoriya raqami). Chiqish: yo'q; qator DOM da yangilanadi.
 function startEditCategory(id) {
     const row = document.querySelector(`#categories-box tr[data-cat-id="${id}"]`);
     if (!row) return;
@@ -409,6 +431,8 @@ function startEditCategory(id) {
     input.select();
 }
 
+// Kategoriya nomini API orqali yangilaydi va natijani toast bilan xabar qiladi.
+// Kirish: id (kategoriya raqami), name (yangi nom). Chiqish: yo'q.
 async function saveCategory(id, name) {
     name = name.trim();
     if (!name) { UI.toast("Nom bo'sh bo'lmasligi kerak", { type: 'error' }); return; }
@@ -421,6 +445,8 @@ async function saveCategory(id, name) {
     }
 }
 
+// Kategoriyani o'chiradi (avval tasdiq so'raydi) va natijani toast bilan xabar qiladi.
+// Kirish: id (kategoriya raqami). Chiqish: yo'q.
 async function deleteCategory(id) {
     if (!(await UI.confirm("Kategoriyani o'chirasizmi?", { danger: true }))) return;
     try {
@@ -444,6 +470,8 @@ const tabLoaders = {
 };
 const tabButtons = Array.from(document.querySelectorAll('.admin-tab'));
 
+// Admin panelidagi tabni tanlaydi: panelni ko'rsatadi, aria holatini yangilaydi va shu tabning ma'lumotini yuklaydi.
+// Kirish: name (tab nomi), focus (true bo'lsa tabga fokus beriladi). Chiqish: yo'q.
 function selectTab(name, focus) {
     tabButtons.forEach(btn => {
         const active = btn.dataset.tab === name;

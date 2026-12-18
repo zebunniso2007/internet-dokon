@@ -26,6 +26,8 @@ function updateSeo(p) {
     }
 }
 
+// URL dagi ?id= bo'yicha mahsulotni API dan oladi va tafsilot kartasini chizadi.
+// Kirish: yo'q (productId URL dan). Chiqish: yo'q; #product-detail to'ldiriladi.
 async function loadProduct() {
     // ?id= faqat raqam bo'lishi kerak (boshqa yo'llarga murojaat qilinmasin)
     if (!/^\d+$/.test(productId || '')) {
@@ -64,6 +66,8 @@ async function loadProduct() {
     }
 }
 
+// Tanlangan miqdorni tekshirib, mahsulotni savatga qo'shadi; kirilmagan bo'lsa login sahifasiga o'tkazadi.
+// Kirish: yo'q (#qty maydoni). Chiqish: yo'q; #msg da natija xabari chiqadi.
 async function addToCart() {
     const msg = document.getElementById('msg');
     if (!getToken()) {

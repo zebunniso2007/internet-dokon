@@ -12,11 +12,15 @@ const sellerLabels = {
     rejected: 'Rad etilgan'
 };
 
+// Berilgan elementga xabar matnini yozadi; ok bo'lsa yashil uslub qo'shadi.
+// Kirish: el (element), text (matn), ok (true yoki false). Chiqish: yo'q.
 function showMsg(el, text, ok) {
     el.textContent = text;
     el.classList.toggle('ok', !!ok);
 }
 
+// Foydalanuvchi ma'lumotlarini, rolini, sotuvchi holatini va buyurtmalar sonini profil kartasida chizadi.
+// Kirish: user (obyekt), ordersCount (son). Chiqish: yo'q; do'kon formasi faqat ruxsat bo'lganda ochiladi.
 function renderProfile(user, ordersCount) {
     const status = user.seller_status || 'none';
     box.innerHTML = `
@@ -38,6 +42,8 @@ function renderProfile(user, ordersCount) {
     document.getElementById('shop-name').value = user.shop_name || '';
 }
 
+// Profil sahifasini yuklaydi: /auth/me dan ma'lumot olib, sessiyani yangilaydi va chizadi.
+// Kirish: yo'q (token). Chiqish: yo'q; xato bo'lsa xabar chiqadi.
 async function loadProfile() {
     if (!getToken()) {
         box.innerHTML = `<p>Profilni ko'rish uchun <a href="login.html">tizimga kiring</a>.</p>`;

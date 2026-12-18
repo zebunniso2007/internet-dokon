@@ -1,5 +1,7 @@
 const { execute } = require('../config/db');
 
+// Barcha kategoriyalarni nomi bo'yicha tartiblab qaytaradi.
+// Kirish: req, res (parametr yo'q). Chiqish: JSON massiv [{ id, name }].
 async function getAll(req, res, next) {
     try {
         const rows = await execute('SELECT id, name FROM categories ORDER BY name');
@@ -9,6 +11,8 @@ async function getAll(req, res, next) {
     }
 }
 
+// Yangi kategoriya qo'shadi: nomini tekshiradi, bazaga yozadi, dublikat bo'lsa 409 qaytaradi.
+// Kirish: req.body.name (matn, 100 belgigacha). Chiqish: 201 yoki 400/409 xabari.
 async function create(req, res, next) {
     try {
         const { name } = req.body;

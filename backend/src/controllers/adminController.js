@@ -20,6 +20,8 @@ function generateTempPassword() {
 // yoki 1..8760 (bir yil) oralig'ida bo'lmasa, standart 24 soat ishlatiladi.
 const DEFAULT_TEMP_TTL_HOURS = 24;
 const MAX_TEMP_TTL_HOURS = 8760;
+// TEMP_PASSWORD_TTL_HOURS muhit o'zgaruvchisidan vaqtinchalik parol muddatini (soatda) o'qiydi.
+// Kirish: yo'q. Chiqish: 1..8760 oralig'idagi son yoki standart 24 soat.
 function tempPasswordTtlHours() {
     const raw = String(process.env.TEMP_PASSWORD_TTL_HOURS || '').trim();
     const n = /^\d+$/.test(raw) ? Number(raw) : 0;

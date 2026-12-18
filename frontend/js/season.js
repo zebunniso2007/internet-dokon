@@ -1,6 +1,8 @@
 (function () {
     const NAMES = { bahor: 'Bahor', yoz: 'Yoz', kuz: 'Kuz', qish: 'Qish' };
 
+    // Faslni (bahor, yoz, kuz, qish) sahifaga qo'yadi, xohlasa localStorage ga saqlaydi va 'seasonchange' hodisasini yuboradi.
+    // Kirish: season (fasl kaliti), persist (true bo'lsa saqlaydi). Chiqish: yo'q.
     function setSeason(season, persist) {
         document.documentElement.setAttribute('data-season', season);
         if (persist) { try { localStorage.setItem('user-season', season); } catch (e) {} }
@@ -18,6 +20,8 @@
     var initial = NAMES[saved] ? saved : 'bahor';
     document.documentElement.setAttribute('data-season', initial);
 
+    // Fasl tanlash tugmalarini (nuqtalar va ochish tugmasi) yasaydi va sahifaga qo'shadi.
+    // Kirish: yo'q. Chiqish: yo'q; .season-selector elementi body ga qo'shiladi.
     function createSeasonSelector() {
         const box = document.createElement('div');
         box.className = 'season-selector';
