@@ -6,6 +6,8 @@ const BODY_ERROR_MESSAGES = {
     'entity.parse.failed': 'So\'rov tanasidagi JSON noto\'g\'ri'
 };
 
+// Express'ning umumiy xato ishlovchisi: xatoni logga yozib, mijozga o'zbekcha { message } JSON qaytaradi.
+// Kirish: err, req, res, next. Chiqish: status kodi va JSON javob (next chaqirilmaydi).
 function errorHandler(err, req, res, next) {
     // Serverda to'liq log qoladi (mijozga emas)
     console.error(err);

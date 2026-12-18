@@ -11,6 +11,8 @@ function placeholderImg(size = 220) {
 const EYE_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_OFF_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 20C5 20 1 12 1 12a18.5 18.5 0 0 1 5.06-5.94"/><path d="M9.9 4.24A10.9 10.9 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><path d="M14.12 14.12A3 3 0 1 1 9.88 9.88"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 
+// Sahifadagi barcha parol maydonlariga "ko'rsatish" tugmasini bir marta qo'shadi.
+// Kirish: yo'q (DOM dagi input[type=password] elementlar). Chiqish: yo'q, faqat DOM o'zgaradi.
 function addPasswordToggles() {
     document.querySelectorAll('input[type="password"]').forEach((input) => {
         if (input.dataset.toggleAdded) return;
@@ -36,21 +38,29 @@ function addPasswordToggles() {
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addPasswordToggles);
 else addPasswordToggles();
 
+// localStorage'dan JWT tokenni o'qiydi.
+// Kirish: yo'q. Chiqish: token matni yoki null.
 function getToken() {
     return localStorage.getItem('token');
 }
 
+// localStorage'dan kirgan foydalanuvchi ma'lumotini (JSON) o'qiydi.
+// Kirish: yo'q. Chiqish: user obyekti yoki null.
 function getUser() {
     const raw = localStorage.getItem('user');
     return raw ? JSON.parse(raw) : null;
 }
 
+// Tokenni va foydalanuvchini localStorage'ga saqlaydi hamda 'sessionchange' hodisasini yuboradi.
+// Kirish: token (matn), user (obyekt). Chiqish: yo'q.
 function saveSession(token, user) {
     localStorage.setItem('token', token);
     localStorage.setItem('user', JSON.stringify(user));
     document.dispatchEvent(new Event('sessionchange'));
 }
 
+// Sessiyani tozalaydi (token va user o'chiriladi) va login sahifasiga o'tkazadi.
+// Kirish: yo'q. Chiqish: yo'q (sahifa almashadi).
 function logout() {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
@@ -99,6 +109,8 @@ const ORDER_STATUS_LABELS = {
     completed: 'Yakunlangan',
     cancelled: 'Bekor qilingan'
 };
+// Buyurtma holati kodini (masalan 'completed') o'zbekcha yozuviga aylantiradi.
+// Kirish: status (matn). Chiqish: o'zbekcha nom; topilmasa status matnining o'zi.
 function orderStatusLabel(status) {
     return ORDER_STATUS_LABELS[status] || String(status ?? '');
 }
@@ -158,6 +170,8 @@ async function refreshSession() {
     } catch (e) { /* jim */ }
 }
 
+// Navbardagi #nav-auth qismini foydalanuvchi roliga qarab (admin, sotuvchi, mehmon) to'ldiradi.
+// Kirish: yo'q (localStorage dagi user). Chiqish: yo'q, #nav-auth innerHTML yangilanadi.
 function renderNavAuth() {
     const el = document.getElementById('nav-auth');
     if (!el) return;
