@@ -25,6 +25,7 @@ function toPositiveInt(value, fallback) {
 // page yoki limit bo'lsa - { items, total, page, limit, has_more }
 const LEGACY_MAX_ROWS = 500;
 
+// Kirish: req.query (category_id, q, sort, page, limit). Chiqish: mahsulotlar massivi yoki { items, total, page, limit, has_more } obyekti.
 async function getAll(req, res, next) {
     try {
         const { category_id, q } = req.query;
@@ -117,6 +118,7 @@ const MAX_IMAGE_URL_LENGTH = 500;
 const MAX_DESCRIPTION_LENGTH = 1000;
 const ER_NO_REFERENCED_ROW = 1452; // category_id mavjud emas (FK)
 
+// Kirish: istalgan qiymat. Chiqish: undefined, null yoki bo'sh satr bo'lmasa true, aks holda false.
 const isGiven = (v) => v !== undefined && v !== null && v !== '';
 
 // Faqat son yoki bo'sh bo'lmagan matnni songa aylantiradi, boshqasi NaN
