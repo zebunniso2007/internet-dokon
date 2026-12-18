@@ -6,12 +6,25 @@ const BODY_ERROR_MESSAGES = {
     'entity.parse.failed': 'So\'rov tanasidagi JSON noto\'g\'ri'
 };
 
+// Xatoni logga yozadi. MUHIM: `err.body` (body-parser xom so'rov tanasini shu yerga qo'yadi, unda parol
+// bo'lishi mumkin) hech qachon logga chiqmaydi, shuning uchun xato obyektining o'zi emas, faqat tanlangan maydonlar yoziladi.
+// 4xx: faqat err.type, err.status, method, path. 5xx: shular + stack (body'siz).
+function logError(err, req, status) {
+    const method = (req && req.method) || '-';
+    const path = (req && req.path) || '-';
+    if (status < 500) {
+        console.error(`So'rov xatosi: ${method} ${path} status=${status} type=${err.type || '-'}`);
+        return;
+    }
+    const detail = err.stack || err.message || String(err);
+    console.error(`Server xatosi: ${method} ${path} status=${status}${err.code ? ` code=${err.code}` : ''}\n${detail}`);
+}
+
 // Express'ning umumiy xato ishlovchisi: xatoni logga yozib, mijozga o'zbekcha { message } JSON qaytaradi.
 // Kirish: err, req, res, next. Chiqish: status kodi va JSON javob (next chaqirilmaydi).
 function errorHandler(err, req, res, next) {
-    // Serverda to'liq log qoladi (mijozga emas)
-    console.error(err);
     const status = Number.isInteger(err.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
+    logError(err, req, status);
     if (status >= 500) {
         // Kutilmagan xato: ichki xabar yoki SQL tafsiloti mijozga chiqmaydi
         return res.status(status).json({ message: GENERIC_MESSAGE });
