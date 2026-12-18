@@ -449,7 +449,7 @@ ls -ld ~ ~/backups ~/backups/internet-dokon            # backup papkasi drwx----
 
 **Yangi drop-in: `deploy/systemd/10-sandbox.conf`** (repoda shablon, hech qayerga avtomatik o'rnatilmaydi). U eski tavsiyani (`hardening.conf`, `ProtectHome=read-only`, `ProtectSystem=full`) **almashtiradi**. Nega:
 - Eski variantda xizmat sizning (login qiladigan, `sudo` huquqli) foydalanuvchingiz nomidan ishlardi va butun uy papkangizni (SSH kalitlari, zaxiralar, boshqa loyihalar) **o'qiy olardi**. `read-only` faqat yozishni to'sardi.
-- Yangisi: alohida huquqsiz `dokon` foydalanuvchisi; `ProtectHome=true` (uy papkalar umuman ko'rinmaydi); `ProtectSystem=strict` (butun tizim faqat o'qish, yozish faqat `/var/lib/dokon/uploads`); `IPAddressDeny=any` + faqat localhost (buzilgan backend tashqariga ma'lumot chiqara olmaydi yoki boshqa serverlarga hujum qila olmaydi); syscall filtri; xotira/jarayon chegaralari (`MemoryMax=512M`, `TasksMax=100`); `UMask=0027`; `StartLimit` (cheksiz qayta ishga tushish halqasi yo'q).
+- Yangisi: alohida huquqsiz `dokon` foydalanuvchisi; `ProtectHome=true` (uy papkalar umuman ko'rinmaydi); `ProtectSystem=strict` (butun tizim faqat o'qish, yozish faqat `/var/lib/dokon/uploads`); `InaccessiblePaths` (boshqa saytlar `/var/www`, sertifikat kalitlari `/etc/letsencrypt`, `/var/backups`, `/srv`, `/mnt`, `/media`, `/root` umuman ko'rinmaydi); `ProtectProc=invisible` + `ProcSubset=pid` (`/proc` da boshqa jarayonlar va tizim sozlamalari ko'rinmaydi); `RemoveIPC=true`; `IPAddressDeny=any` + faqat localhost (buzilgan backend tashqariga ma'lumot chiqara olmaydi yoki boshqa serverlarga hujum qila olmaydi); `SocketBindDeny=any` + `SocketBindAllow=tcp:5000` (faqat o'z portini ocha oladi; `.env` dagi `PORT` bilan bir xil bo'lishi SHART); syscall filtri; xotira/jarayon chegaralari (`MemoryMax=512M`, `TasksMax=100`); `UMask=0027`; `StartLimit` (cheksiz qayta ishga tushish halqasi yo'q).
 - `MemoryDenyWriteExecute` ataylab yo'q: Node.js (V8 JIT) usiz ishlamaydi.
 
 **Shart (shusiz o'rnatmang, xizmat ishga tushmaydi):** `dokon` foydalanuvchisi yaratilgan, kod `/opt/internet-dokon` da, `.env` egasi `dokon` (600), rasmlar papkasi `dokon:www-data 2750` (DEPLOY.md, setgid usuli), node uy papkasidan tashqarida (`/usr/bin/node`; nvm bilan o'rnatilgan bo'lsa ko'rinmaydi). Tartib: 18-bo'lim "Xavfsizlik: keyingi qadamlar". O'rnatish, tekshirish va orqaga qaytarish buyruqlari faylning tepasidagi izohda; qisqasi:
@@ -476,7 +476,21 @@ Va sotuvchi sifatida bitta rasm yuklab, u saytda ochilishini tekshiring (yozish 
 sudo rm /etc/systemd/system/internet-dokon.service.d/10-sandbox.conf
 sudo systemctl daemon-reload && sudo systemctl restart internet-dokon
 ```
-Repoda tekshirilgan narsa: drop-in `systemd-analyze verify` dan xatosiz o'tdi va `systemd-analyze security --offline` bahosi 1.3 (systemd 255). Haqiqiy ishga tushirish sinovi serverda (dokon foydalanuvchisi bilan).
+Repoda tekshirilgan narsa: drop-in `systemd-analyze verify` dan xatosiz o'tdi (yangi kalitlar ham tanildi) va `systemd-analyze security --offline` bahosi 1.1 (systemd 255). Haqiqiy ishga tushirish sinovi serverda (dokon foydalanuvchisi bilan). Ishga tushmasa, jurnalga qarab avval `ProcSubset=pid`, keyin `InaccessiblePaths` qatorini vaqtincha olib tashlab sinang (eng ko'p ehtimolli sabablar).
+
+#### Lokal portlarni cheklash (ixtiyoriy, faqat hujjat: HOZIR QO'LLAMANG)
+`IPAddressAllow=127.0.0.0/8 ::1` faqat **manzilni** cheklaydi: buzilgan backend shu serverdagi boshqa lokal xizmatlarga (3000, 8000, 8790, 8888 portlaridagi ilovalar, MySQL'ning boshqa bazalari va h.k.) ulana oladi. `SocketBindAllow` faqat port **ochishni** cheklaydi, ulanishni emas. systemd'da chiquvchi ulanishni port bo'yicha cheklaydigan oddiy kalit yo'q, shuning uchun buni nftables qiladi: `dokon` foydalanuvchisi faqat MySQL portiga (3306) yangi TCP ulanish ocha olsin. Backend'ning o'z porti (5000) ga nginx'dan keladigan ulanishlar bunga tegmaydi (ular "yangi chiquvchi" emas).
+```
+# /etc/nftables.d/dokon-egress.nft (namuna). Faqat 18.2 dagi `dokon` foydalanuvchisi bor bo'lsa ishlaydi.
+table inet dokon_egress {
+    chain output {
+        type filter hook output priority filter; policy accept;
+        # dokon nomidan yangi TCP ulanish: faqat 3306 (MySQL). Qolgani darhol rad (tcp reset).
+        meta skuid "dokon" meta l4proto tcp tcp dport != 3306 ct state new reject with tcp reset
+    }
+}
+```
+Qo'llashdan oldin: (1) MySQL unix soket orqali emas, TCP (`DB_HOST=127.0.0.1`/`localhost`) bilan ulanishini va portini tekshiring; (2) ufw ham nftables ustida ishlaydi, alohida jadval unga tegmaydi, lekin avval `sudo nft list ruleset` ni saqlab qo'ying; (3) sinov: `sudo nft -c -f <fayl>` (faqat sintaksis), so'ng `sudo nft -f <fayl>`, sayt va `/api/categories` ishlashini tekshiring; (4) doimiy qilish: `/etc/nftables.conf` ga `include` qatori va `systemctl enable nftables`. Orqaga qaytarish: `sudo nft delete table inet dokon_egress`.
 Diqqat: `deploy.sh` hozircha unit'ga `User=$(id -un)` va repo yo'llarini yozadi; drop-in ularni `dokon` va `/opt` ga almashtiradi. `deploy.sh` ni `dokon`/`/opt` ga moslash keyingi bosqich (18-bo'lim).
 
 ---
