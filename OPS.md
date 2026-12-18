@@ -493,26 +493,51 @@ sudo ss -ltnp | grep -E ':3306\b'
 ```
 Kutilgan: `root` faqat `localhost` (yoki `127.0.0.1`/`::1`) hostida; `bind_address = 127.0.0.1`; `3306` faqat `127.0.0.1` da. `%` hostli foydalanuvchi yoki `0.0.0.0:3306`/`*:3306` bo'lsa, xavf. Serverdagi boshqa ilovalar bazaga tashqaridan ulanadimi `[TO'LDIRING]`: bilmasdan o'zgartirmang.
 
-### 12.2. Alohida ilova foydalanuvchisi
+### 12.2. Foydalanuvchilarni ajratish: ilova (`dokon_app`) va migratsiya/backup
 Ilova hozir qaysi foydalanuvchi bilan ulanishi `backend/.env` ichida (`DB_USER`); uni ochib ko'rsatish shart emas, shunchaki `root` EMAS ekanini tekshiring.
+
+**Maqsad:** ikki xil foydalanuvchi.
+- `dokon_app`: faqat ilova uchun, **faqat `SELECT, INSERT, UPDATE, DELETE`**. Backend buzilsa (masalan SQL injection), hujumchi jadvallarni o'chira (`DROP`), o'zgartira (`ALTER`) yoki boshqa bazalarga tega olmaydi.
+- Migratsiya va backup uchun alohida foydalanuvchi (masalan `dokon_admin`): `ALL PRIVILEGES ON internet_dokon.*` (faqat shu baza, `*.*` emas). `deploy.sh` migratsiyalarni (`CREATE TABLE`, `ALTER TABLE`, `deploy_migrations` jadvali, rollback'dagi `ALTER`) va `backup-db.sh` dump'ni shu huquq bilan qiladi.
+
 ```bash
-# Parolni o'zingiz o'ylab toping (bo'sh joy, ' " \ # $ belgilari BO'LMASIN, deploy.sh shuni talab qiladi). Uzun tasodifiy: openssl rand -hex 24
-sudo mysql <<'EOF'
-CREATE USER IF NOT EXISTS 'dokon_app'@'localhost' IDENTIFIED BY 'YANGI_PAROLNI_YOZING';
-GRANT ALL PRIVILEGES ON internet_dokon.* TO 'dokon_app'@'localhost';
-FLUSH PRIVILEGES;
-EOF
+# Parollarni o'zingiz yarating (bo'sh joy, ' " \ # $ belgilari BO'LMASIN, deploy.sh shuni talab qiladi): openssl rand -hex 24
+# Parolni buyruq tarixiga tushirmaslik uchun sudo mysql ichida interaktiv yozing.
+sudo mysql
 ```
-`ALL PRIVILEGES ON internet_dokon.*` (faqat shu baza, `*.*` emas): `deploy.sh` migratsiyalar uchun jadval yaratish/o'zgartirishni ham shu `.env` foydalanuvchisi bilan qiladi, shuning uchun DDL huquqi kerak. Kelajakda migratsiya va ilovani ikki foydalanuvchiga ajratish mumkin.
-Keyin `backend/.env` ichida `DB_USER` va `DB_PASSWORD` ni **qo'lda** yangilang (`nano backend/.env`), so'ng:
+```sql
+-- Ilova foydalanuvchisi: faqat ma'lumot o'qish/yozish
+CREATE USER 'dokon_app'@'localhost' IDENTIFIED BY '[PAROL]';
+GRANT SELECT, INSERT, UPDATE, DELETE ON internet_dokon.* TO 'dokon_app'@'localhost';
+-- Migratsiya va backup foydalanuvchisi (faqat shu baza)
+CREATE USER 'dokon_admin'@'localhost' IDENTIFIED BY '[BOSHQA_PAROL]';
+GRANT ALL PRIVILEGES ON internet_dokon.* TO 'dokon_admin'@'localhost';
+SHOW GRANTS FOR 'dokon_app'@'localhost';
+```
+Agar backup `Access denied ... PROCESS privilege ... tablespaces` desa: `scripts/backup-db.sh` dagi `mysqldump` ga `--no-tablespaces` qo'shing (yoki `GRANT PROCESS ON *.* TO 'dokon_admin'@'localhost';`).
+
+> **OGOHLANTIRISH: `.env` dagi `DB_USER` ni hozir `dokon_app` ga o'zgartirmang.** `deploy.sh` (migratsiyalar, `--rollback`) va `scripts/backup-db.sh` (dump, cron) **xuddi shu** `backend/.env` dagi `DB_USER`/`DB_PASSWORD` bilan ulanadi. `dokon_app` da DDL huquqi yo'q: keyingi deployda migratsiya `CREATE command denied` / `ALTER command denied` bilan to'xtaydi (zaxira olingan bo'ladi, lekin deploy chala qoladi).
+> **Keyingi bosqich (kod hali moslanmagan):** `deploy.sh` va `backup-db.sh` ga migratsiya/backup uchun alohida ulanish ma'lumotlarini (masalan root'ga tegishli 600 ruxsatli alohida fayl, `DB_ADMIN_USER`/`DB_ADMIN_PASSWORD`) o'qishni o'rgatish kerak. Shundan keyingina `.env` da `DB_USER=dokon_app` bo'ladi. Ungacha `.env` dagi foydalanuvchi `dokon_admin` (yoki hozirgi, faqat `internet_dokon.*` ga huquqli foydalanuvchi) bo'lib turadi.
+
+**Oraliq variant (kod o'zgarishisiz, ixtiyoriy, serverda sinab ko'ring):** `.env` da `dokon_admin` qoladi (deploy.sh va backup uchun), backend esa systemd orqali `dokon_app` ni oladi. systemd keyingi `EnvironmentFile` dagi qiymatni ustun qo'yadi, `dotenv` esa mavjud muhit o'zgaruvchilarini bosib yozmaydi.
 ```bash
-sudo systemctl restart internet-dokon
+sudo install -d -m 700 /etc/internet-dokon
+sudo install -m 600 /dev/null /etc/internet-dokon/db-app.env
+sudoedit /etc/internet-dokon/db-app.env          # ikki qator: DB_USER=dokon_app  va  DB_PASSWORD=[PAROL]
+sudo install -d -m 755 /etc/systemd/system/internet-dokon.service.d
+printf '[Service]\nEnvironmentFile=/etc/internet-dokon/db-app.env\n' | sudo tee /etc/systemd/system/internet-dokon.service.d/20-db-app.conf
+sudo systemctl daemon-reload && sudo systemctl restart internet-dokon
+```
+(Nomi `20-`: `10-sandbox.conf` dan KEYIN o'qilishi kerak, chunki u `EnvironmentFile=` ro'yxatini tozalaydi.)
+**Tekshirish:**
+```bash
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5000/api/categories      # 200
-./scripts/backup-db.sh                                                              # yangi foydalanuvchi bilan backup ishlashi kerak
+sudo mysql -e "SELECT user, host FROM information_schema.processlist WHERE db='internet_dokon';"   # dokon_app ulanishlari ko'rinsin
+./scripts/backup-db.sh                                                              # backup .env dagi dokon_admin bilan ishlaydi
 ```
-Agar backup `Access denied ... PROCESS privilege ... tablespaces` desa: `scripts/backup-db.sh` dagi `mysqldump` ga `--no-tablespaces` qo'shing (yoki `sudo mysql -e "GRANT PROCESS ON *.* TO 'dokon_app'@'localhost';"`).
+Saytda ro'yxatdan o'tish, buyurtma berish va (sotuvchi bilan) mahsulot qo'shishni sinang.
 Hammasi ishlagach (bir necha kun kuzatib), eski keng huquqli foydalanuvchini o'chirish mumkin: `sudo mysql -e "DROP USER '<eski>'@'localhost';"` `[TO'LDIRING: eski foydalanuvchi nomi]`. Boshqa ilovalar uni ishlatayotgan bo'lsa, tegmang.
-**Orqaga qaytarish:** `.env` dagi eski `DB_USER`/`DB_PASSWORD` ni qaytarib, `sudo systemctl restart internet-dokon`.
+**Orqaga qaytarish:** `sudo rm /etc/systemd/system/internet-dokon.service.d/20-db-app.conf && sudo systemctl daemon-reload && sudo systemctl restart internet-dokon` (backend yana `.env` dagi foydalanuvchi bilan ishlaydi).
 
 ### 12.3. Tashqaridan yopiq (bind-address)
 Agar 12.1 da `0.0.0.0` chiqsa va tashqi ulanish kerak bo'lmasa:
