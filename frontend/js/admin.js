@@ -515,6 +515,27 @@ async function deleteCategory(id) {
     }
 }
 
+// ---- Telefonda jadval kartochka bo'lib chiqishi uchun katakchalarga sarlavha yozuvini qo'yadi ----
+// Kirish: root (qidiriladigan element). Chiqish: yo'q; har bir td ga data-label (mos th matni) qo'yiladi.
+function addTableLabels(root) {
+    root.querySelectorAll('.table-scroll > table').forEach(table => {
+        const headRow = Array.from(table.rows).find(r => r.querySelector('th'));
+        if (!headRow) return;
+        const labels = Array.from(headRow.cells).map(th => th.textContent.trim());
+        Array.from(table.rows).forEach(row => {
+            if (row === headRow) return;
+            Array.from(row.cells).forEach((td, i) => {
+                if (labels[i] && td.getAttribute('data-label') !== labels[i]) td.setAttribute('data-label', labels[i]);
+            });
+        });
+    });
+}
+// Jadvallar innerHTML bilan qayta chizilgani uchun o'zgarishni kuzatamiz (bitta joyda, har bir chizish funksiyasiga tegmasdan)
+const adminMain = document.getElementById('main-content');
+if (adminMain && 'MutationObserver' in window) {
+    new MutationObserver(() => addTableLabels(adminMain)).observe(adminMain, { childList: true, subtree: true });
+}
+
 // ---- Tablar (T3) ----
 const tabLoaders = {
     categories: loadCategories,
@@ -537,11 +558,25 @@ function selectTab(name, focus) {
         btn.tabIndex = active ? 0 : -1;
         document.getElementById('panel-' + btn.dataset.tab).hidden = !active;
         if (active) {
-            btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            btn.scrollIntoView({ block: 'nearest', inline: 'center' });
             if (focus) btn.focus();
         }
     });
     if (tabLoaders[name]) tabLoaders[name]();
+}
+
+// Tablar qatorining chetlarida xira (fade) ko'rsatadi: qaysi tomonga aylantirish mumkin bo'lsa, o'sha tomonda.
+// Kirish: yo'q. Chiqish: yo'q; .admin-tabs ga fade-l / fade-r klasslari qo'yiladi yoki olinadi.
+const tabsBar = document.querySelector('.admin-tabs');
+function updateTabFades() {
+    if (!tabsBar) return;
+    const max = tabsBar.scrollWidth - tabsBar.clientWidth;
+    tabsBar.classList.toggle('fade-l', tabsBar.scrollLeft > 4);
+    tabsBar.classList.toggle('fade-r', max - tabsBar.scrollLeft > 4);
+}
+if (tabsBar) {
+    tabsBar.addEventListener('scroll', updateTabFades, { passive: true });
+    window.addEventListener('resize', updateTabFades);
 }
 
 tabButtons.forEach((btn, i) => {
@@ -560,6 +595,7 @@ tabButtons.forEach((btn, i) => {
 });
 
 selectTab('requests');
+updateTabFades();
 // ---- Foydalanuvchi qidirish: oddiy mijozlarga ham vaqtinchalik parol berish uchun ----
 document.getElementById('user-search-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();

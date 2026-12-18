@@ -895,3 +895,40 @@ form.help-form { max-width: none; margin: 0; padding: 8px 12px 12px; border-radi
 @media (min-width: 768px) and (max-width: 1023px) {
     nav { padding-left: 20px; padding-right: 20px; gap: 8px 12px; }
 }
+
+/* ===== Admin paneli (telefon) ===== */
+/* Tablar qatori: gorizontal aylanadi, skroll chizig'i yashirin, chetlarida aylantirish mumkinligini bildiruvchi xira (fade).
+   .fade-l / .fade-r klasslarini admin.js (updateTabFades) kerak bo'lganda qo'shadi. */
+.admin-tabs { scroll-snap-type: x proximity; scroll-padding: 0 28px; scrollbar-width: none; overscroll-behavior-x: contain; --fade-l: 0px; --fade-r: 0px;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent 100%); }
+.admin-tabs::-webkit-scrollbar { display: none; }
+.admin-tabs.fade-l { --fade-l: 32px; }
+.admin-tabs.fade-r { --fade-r: 32px; }
+.admin-tab { scroll-snap-align: center; min-height: 44px; }
+
+/* Admin jadvallari: sarlavha qatori jadvalning to'liq kengligini egallasin.
+   Sabab: telefonda umumiy `table { display: block }` qoidasi jadvalni blokka aylantirib, ichki qatorlarni kontent kengligigacha toraytirardi.
+   Endi jadval o'z o'rami (.table-scroll) ichida oddiy jadval bo'lib qoladi, aylantirish esa o'ramda. */
+.table-scroll { max-width: 100%; -webkit-overflow-scrolling: touch; }
+.table-scroll > table { display: table; width: 100%; table-layout: auto; }
+.table-scroll > table th { white-space: nowrap; }
+
+/* Telefon va planshet (<=899px): admin jadvali kartochkaga aylanadi.
+   Sabab: gorizontal aylantirishda tugmalar ekrandan tashqarida qolardi; kartochkada hammasi ekran ichida, tugmalar to'liq kenglikda.
+   Katakchalar sarlavhasini admin.js (addTableLabels) data-label orqali beradi. */
+@media (max-width: 899px) {
+    .table-scroll { overflow-x: visible; }
+    .table-scroll > table, .table-scroll > table tbody, .table-scroll > table tr, .table-scroll > table td { display: block; }
+    .table-scroll > table { margin-top: 8px; border: 0; background: transparent; border-radius: 0; overflow: visible; }
+    /* ustun sarlavhalari kartochkada kerak emas (ekran o'qigichlar uchun qoladi) */
+    .table-scroll > table tr:has(> th) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    .table-scroll > table tr:has(> td) { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
+    .table-scroll > table td { padding: 6px 0; border: 0; overflow-wrap: anywhere; }
+    .table-scroll > table td[data-label]::before { content: attr(data-label); display: block; font-size: 14px; font-weight: 700; color: var(--muted); }
+    .table-scroll > table td:first-child { font-size: 16px; font-weight: 700; }
+    .table-scroll > table td:last-child:has(button) { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; }
+    .table-scroll > table td button { flex: 1 1 130px; min-height: 44px; margin: 0; white-space: normal; }
+    .table-scroll > table td small { font-size: 14px; }
+    .table-scroll > table td select, .table-scroll > table td input { width: 100%; min-height: 44px; }
+}
