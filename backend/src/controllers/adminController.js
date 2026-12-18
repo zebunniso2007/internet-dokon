@@ -1,7 +1,7 @@
 const crypto = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const { execute } = require('../config/db');
-const { MAX_LIST_ROWS } = require('../config/limits');
+const { MAX_LIST_ROWS, markTruncated } = require('../config/limits');
 
 const BCRYPT_ROUNDS = 10;
 // Parol belgilari: 0, O, o, 1, l, I chalkashtirmaslik uchun olib tashlangan
@@ -149,6 +149,7 @@ async function listProductsAdmin(req, res, next) {
              ORDER BY p.id DESC
              LIMIT ${MAX_LIST_ROWS}`
         );
+        markTruncated(res, rows); // eng yangi 1000 ta; kesilgan bo'lsa X-Total-Truncated: 1
         res.json(rows);
     } catch (err) {
         next(err);
