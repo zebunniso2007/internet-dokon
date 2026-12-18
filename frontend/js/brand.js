@@ -6,10 +6,14 @@
     'use strict';
 
     var reduceQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+    // Foydalanuvchi "harakatni kamaytirish" sozlamasini yoqqanmi-yo'qmi tekshiradi.
+    // Kirish: yo'q. Chiqish: true (kamaytirish yoqilgan) yoki false.
     function reduced() { return !!(reduceQuery && reduceQuery.matches); }
 
     // ---------- Skroll bilan paydo bo'lish ----------
     var io = null;
+    // Skroll bilan paydo bo'ladigan (.reveal) elementlarni kuzatishni yoqadi.
+    // Kirish: yo'q. Chiqish: yo'q; kerak bo'lsa js-reveal klassi qo'shiladi.
     function setupReveal() {
         if (reduced() || !('IntersectionObserver' in window)) return; // js-reveal klassi qo'shilmaydi: hammasi ko'rinadi
         document.documentElement.classList.add('js-reveal');
@@ -23,6 +27,8 @@
         }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
         observeAll(document);
     }
+    // Berilgan ichidagi hali ko'rinmagan .reveal kartalarni kuzatuvga qo'shadi va ketma-ket kechikish beradi.
+    // Kirish: root (qidiruv ildizi, bo'lmasa document). Chiqish: yo'q.
     function observeAll(root) {
         var list = (root || document).querySelectorAll('.reveal:not(.in)');
         for (var i = 0; i < list.length; i++) {
@@ -33,6 +39,8 @@
     }
     // index.js yangi kartalarni chizgach chaqiradi
     window.Brand = window.Brand || {};
+    // Yangi chizilgan kartalar uchun animatsiyani qayta ishga tushiradi (index.js chaqiradi).
+    // Kirish: root (ixtiyoriy DOM element). Chiqish: yo'q.
     window.Brand.reveal = function (root) { observeAll(root || document); };
 
     // ---------- Sakura barglari ----------
@@ -47,8 +55,12 @@
         qish:  { colors: ['#FFFFFF', '#DCE8F7', '#BFD3EE'], kind: 'dot' }
     };
 
+    // a va b oralig'ida tasodifiy son qaytaradi.
+    // Kirish: a, b (sonlar). Chiqish: a dan b gacha tasodifiy son.
     function rnd(a, b) { return a + Math.random() * (b - a); }
 
+    // Bitta sakura bargi (yoki nuqta) uchun tasodifiy holat obyektini yaratadi.
+    // Kirish: initial (true bo'lsa ekran ichida, false bo'lsa tepadan boshlanadi). Chiqish: barg obyekti.
     function makePetal(initial) {
         var size = rnd(7, 13);
         return {
@@ -67,6 +79,8 @@
         };
     }
 
+    // Joriy faslga qarab barglar rangi va turini (barg yoki nuqta) yangilaydi.
+    // Kirish: yo'q (data-season atributi). Chiqish: yo'q.
     function applySeason() {
         var s = document.documentElement.getAttribute('data-season') || 'bahor';
         var st = SEASON_STYLE[s] || SEASON_STYLE.bahor;
@@ -74,6 +88,8 @@
         for (var i = 0; i < petals.length; i++) petals[i].c = colors[(Math.random() * colors.length) | 0];
     }
 
+    // Canvasni hero bo'limi o'lchamiga moslaydi (yuqori aniqlik bilan).
+    // Kirish: yo'q. Chiqish: yo'q; canvas o'lchami yangilanadi.
     function resize() {
         if (!host || !canvas) return;
         var r = host.getBoundingClientRect();
@@ -85,6 +101,8 @@
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     }
 
+    // Bitta barg yoki nuqtani canvas ga chizadi (aylanish va silkinish bilan).
+    // Kirish: p (barg obyekti), t (vaqt, sekundda). Chiqish: yo'q; canvas ga chiziladi.
     function drawPetal(p, t) {
         // barg: ikki yarim ellips + uchida kichik o'yiq (logotipdagi sakura bargi shakli)
         var s = p.s;
@@ -108,6 +126,8 @@
         ctx.restore();
     }
 
+    // Animatsiyaning har kadri: barglarni pastga siljitadi va qayta chizadi.
+    // Kirish: now (brauzer vaqti, ms). Chiqish: yo'q; keyingi kadr so'raladi.
     function frame(now) {
         if (!running) return;
         rafId = requestAnimationFrame(frame);
@@ -128,6 +148,8 @@
         }
     }
 
+    // Animatsiyani boshlaydi, faqat hero ko'rinib turganda va kamaytirish yoqilmagan bo'lsa.
+    // Kirish: yo'q. Chiqish: yo'q.
     function start() {
         if (running || !canvas || reduced() || document.hidden || !heroVisible) return;
         running = true;
@@ -135,18 +157,24 @@
         acc = 0;
         rafId = requestAnimationFrame(frame);
     }
+    // Animatsiyani to'xtatadi va kadr so'rovini bekor qiladi.
+    // Kirish: yo'q. Chiqish: yo'q.
     function stop() {
         running = false;
         if (rafId) cancelAnimationFrame(rafId);
         rafId = 0;
     }
 
+    // Barglar animatsiyasini butunlay o'chiradi va canvas ni DOM dan olib tashlaydi.
+    // Kirish: yo'q. Chiqish: yo'q.
     function teardown() {
         stop();
         if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);
         canvas = null; ctx = null; petals = [];
     }
 
+    // Hero bo'limiga canvas qo'shadi va barglar animatsiyasini ishga tushiradi.
+    // Kirish: yo'q (#banner-shapes elementi). Chiqish: yo'q.
     function setupPetals() {
         host = document.getElementById('banner-shapes');
         if (!host || reduced()) return;
@@ -181,6 +209,8 @@
     }
 
     // Hero'dagi "Mahsulot qidirish" tugmasi navbar'dagi qidiruv maydoniga o'tkazadi
+    // Hero'dagi "Mahsulot qidirish" tugmasini navbardagi qidiruv maydoniga bog'laydi.
+    // Kirish: yo'q (#hero-search-btn, #search-input). Chiqish: yo'q.
     function setupHeroSearch() {
         var btn = document.getElementById('hero-search-btn');
         var input = document.getElementById('search-input');
@@ -191,6 +221,8 @@
         });
     }
 
+    // Brand skriptining boshlang'ich funksiyasi: skroll, barglar va qidiruv tugmasini ishga tushiradi.
+    // Kirish: yo'q. Chiqish: yo'q.
     function init() {
         setupReveal();
         setupPetals();
