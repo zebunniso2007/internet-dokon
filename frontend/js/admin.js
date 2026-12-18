@@ -210,7 +210,7 @@ async function decideSeller(id, action) {
 // ---- Sotuvchilar (T3) ----
 const statusLabels = { approved: 'Tasdiqlangan', rejected: 'Rad etilgan', pending: 'Kutilmoqda', none: '-' };
 
-// Tasdiqlangan sotuvchilar ro'yxatini API dan olib chizadi.
+// Sotuvchilar ro'yxatini (rad etilganlar ham, /auth/sellers hammasini qaytaradi) API dan olib chizadi.
 // Kirish: yo'q (/auth/sellers). Chiqish: yo'q; ro'yxat yangilanadi.
 async function loadSellers() {
     const box = document.getElementById('sellers-box');
