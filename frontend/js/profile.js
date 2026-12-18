@@ -33,6 +33,7 @@ function renderProfile(user, ordersCount) {
                 <strong>${escapeHtml(sellerLabels[status] || status)}</strong></div>` : ''}
             <div class="profile-row"><span>Buyurtmalar soni</span>
                 <strong class="mono">${Number(ordersCount) || 0}</strong></div>
+            ${user.role === 'customer' && status === 'none' ? `<button type="button" class="btn-ghost profile-seller-btn" id="become-seller-btn">Sotuvchi bo'lish uchun ariza yuborish</button>` : ''}
             <a href="orders.html" class="btn profile-orders-link">Buyurtmalarim</a>
         </div>`;
     document.getElementById('full-name').value = user.full_name;
@@ -62,6 +63,20 @@ async function loadProfile() {
         box.innerHTML = `<p>Xatolik: ${escapeHtml(e.message)}</p>`;
     }
 }
+
+// "Sotuvchi bo'lish" tugmasi (telefonda tepa navbarda yo'q, shu yerda): ariza yuboriladi, karta yangilanadi
+box.addEventListener('click', async (e) => {
+    if (!e.target.closest('#become-seller-btn')) return;
+    const count = box.querySelector('.mono')?.textContent;
+    await becomeSeller();
+    const user = getUser();
+    if (user) renderProfile(user, count);
+});
+
+// "Chiqish" tugmasi: telefonda tepa navbarda chiqish yo'q, shu yerda; kirgan foydalanuvchiga ko'rinadi
+const logoutBox = document.getElementById('profile-logout');
+document.getElementById('logout-btn').addEventListener('click', logout);
+logoutBox.hidden = !getToken();
 
 nameForm.addEventListener('submit', async (e) => {
     e.preventDefault();

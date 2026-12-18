@@ -895,3 +895,36 @@ form.help-form { max-width: none; margin: 0; padding: 8px 12px 12px; border-radi
 @media (min-width: 768px) and (max-width: 1023px) {
     nav { padding-left: 20px; padding-right: 20px; gap: 8px 12px; }
 }
+
+/* ===== Telefon: menyu, Yordam, banner ===== */
+/* Menyu takrorlanmasin: telefonda (<768px) asosiy navigatsiya pastki panel (Asosiy, Savat, Buyurtmalar, Profil).
+   Tepa navbarda faqat logo, qidiruv va rolga xos Admin/Sotuvchi tugmalari qoladi.
+   Chiqish, Ariza yuborish va Buyurtmalar telefonda Profil sahifasi va pastki paneldan ochiladi.
+   Kompyuter (>=768px) navbari o'zgarmaydi. */
+.bottom-cart-count {
+    position: absolute;
+    top: -2px;
+    left: calc(50% + 6px);
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 10px;
+    background: var(--gold);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 20px;
+    text-align: center;
+}
+.bottom-cart-count[hidden] { display: none; }
+.profile-seller-btn { display: block; width: 100%; margin-top: 12px; }
+.profile-logout { max-width: 420px; margin: 8px auto 24px; padding: 0 20px; }
+.profile-logout[hidden] { display: none; }
+.profile-logout .btn-ghost { width: 100%; }
+@media (max-width: 767px) {
+    nav .nav-icon.nav-extra,
+    nav .nav-right a.nav-icon[href="cart.html"],
+    nav .nav-right:not(:has(.nav-role)) { display: none; }
+    nav .nav-role .nav-label { font-size: 14px; }
+    .bottom-nav-item { min-width: 0; }
+}

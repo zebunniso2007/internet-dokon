@@ -126,17 +126,28 @@ function bumpCartCount(el) {
 async function updateCartCount() {
     const el = document.getElementById('cart-count');
     if (!el) return;
-    if (!getToken()) { el.textContent = '0'; return; }
+    if (!getToken()) { el.textContent = '0'; setBottomCartCount(0); return; }
     try {
         const items = await apiFetch('/cart');
         const total = items.reduce((sum, i) => sum + i.quantity, 0);
         const changed = el.textContent !== String(total);
         el.textContent = total;
+        setBottomCartCount(total);
         if (changed && el.dataset.ready) bumpCartCount(el);
         el.dataset.ready = '1';
     } catch {
         el.textContent = '0';
+        setBottomCartCount(0);
     }
+}
+
+// Pastki paneldagi "Savat" belgisi (telefonda tepadagi savat yashirin, son shu yerda ko'rinadi).
+// Kirish: n (son). Chiqish: yo'q; 0 bo'lsa belgi yashirinadi.
+function setBottomCartCount(n) {
+    const b = document.getElementById('bottom-cart-count');
+    if (!b) return;
+    b.textContent = n > 99 ? '99+' : String(n);
+    b.hidden = !(n > 0);
 }
 
 // HTML ga qo'yiladigan matnni xavfsiz qilish (begona kod kiritishdan himoya)
@@ -180,17 +191,17 @@ function renderNavAuth() {
         let roleLink = '';
         if (user.role === 'admin') {
             roleLink = `
-                <a href="admin.html" class="nav-icon" title="Admin paneli" aria-label="Admin paneli">
+                <a href="admin.html" class="nav-icon nav-role" title="Admin paneli" aria-label="Admin paneli">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
                 <span class="nav-label" aria-hidden="true">Admin</span>
                 </a>
-                <a href="seller.html" class="nav-icon" title="Mahsulotlarim" aria-label="Mahsulotlarim">
+                <a href="seller.html" class="nav-icon nav-role" title="Mahsulotlarim" aria-label="Mahsulotlarim">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
                 <span class="nav-label" aria-hidden="true">Sotuvchi</span>
                 </a>`;
         } else if (user.role === 'seller') {
             roleLink = `
-                <a href="seller.html" class="nav-icon" title="Mahsulotlarim" aria-label="Mahsulotlarim">
+                <a href="seller.html" class="nav-icon nav-role" title="Mahsulotlarim" aria-label="Mahsulotlarim">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
                 <span class="nav-label" aria-hidden="true">Sotuvchi</span>
                 </a>`;
@@ -199,37 +210,37 @@ function renderNavAuth() {
                 ? "Sotuvchilik arizangiz ko'rib chiqilmoqda"
                 : "Arizangiz rad etildi. Admin bilan bog'laning";
             roleLink = `
-                <a href="#" onclick="UI.alert(this.title); return false;" class="nav-icon" title="${stText}" aria-label="${stText}">
+                <a href="#" onclick="UI.alert(this.title); return false;" class="nav-icon nav-extra" title="${stText}" aria-label="${stText}">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                 <span class="nav-label" aria-hidden="true">Ariza</span>
                 </a>`;
         } else {
             roleLink = `
-                <a href="#" onclick="becomeSeller()" class="nav-icon" title="Sotuvchi bo'lish" aria-label="Sotuvchi bo'lish">
+                <a href="#" onclick="becomeSeller()" class="nav-icon nav-extra" title="Sotuvchi bo'lish" aria-label="Sotuvchi bo'lish">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" y1="8" x2="19" y2="14"></line><line x1="16" y1="11" x2="22" y2="11"></line></svg>
                 <span class="nav-label" aria-hidden="true">Sotuvchilik</span>
                 </a>`;
         }
         // "Buyurtmalar" havolasi barcha kirgan foydalanuvchilarga (savat yonida)
         const ordersLink = `
-            <a href="orders.html" class="nav-icon" title="Buyurtmalar" aria-label="Buyurtmalar">
+            <a href="orders.html" class="nav-icon nav-extra" title="Buyurtmalar" aria-label="Buyurtmalar">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path><rect x="9" y="3" width="6" height="4" rx="1"></rect><line x1="9" y1="12" x2="15" y2="12"></line><line x1="9" y1="16" x2="13" y2="16"></line></svg>
             <span class="nav-label" aria-hidden="true">Buyurtmalar</span>
                 </a>`;
         el.innerHTML = `
             ${ordersLink}
             ${roleLink}
-            <a href="profile.html" class="nav-icon" title="Profil" aria-label="Profil">
+            <a href="profile.html" class="nav-icon nav-extra" title="Profil" aria-label="Profil">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
             <span class="nav-label" aria-hidden="true">Profil</span>
                 </a>
-            <a href="#" onclick="logout()" class="nav-icon" title="Chiqish" aria-label="Chiqish">
+            <a href="#" onclick="logout()" class="nav-icon nav-extra" title="Chiqish" aria-label="Chiqish">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
             <span class="nav-label" aria-hidden="true">Chiqish</span>
                 </a>
         `;
     } else {
-        el.innerHTML = `<a href="login.html" class="nav-icon" title="Kirish" aria-label="Kirish"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg><span class="nav-label" aria-hidden="true">Kirish</span></a>`;
+        el.innerHTML = `<a href="login.html" class="nav-icon nav-extra" title="Kirish" aria-label="Kirish"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg><span class="nav-label" aria-hidden="true">Kirish</span></a>`;
     }
 }
 
@@ -241,9 +252,31 @@ function setupBottomNav() {
     const profile = document.getElementById('bottom-profile-link');
     if (profile) profile.href = getUser() ? 'profile.html' : 'login.html';
 
+    // Savat belgisi (soni updateCartCount da yoziladi)
+    const cartItem = nav.querySelector('.bottom-nav-item[href="cart.html"]');
+    if (cartItem && !document.getElementById('bottom-cart-count')) {
+        const badge = document.createElement('span');
+        badge.id = 'bottom-cart-count';
+        badge.className = 'bottom-cart-count';
+        badge.hidden = true;
+        badge.setAttribute('aria-label', 'Savatdagi mahsulotlar soni');
+        badge.textContent = '0';
+        cartItem.appendChild(badge);
+        const top = document.getElementById('cart-count');
+        if (top && Number(top.textContent) > 0) setBottomCartCount(Number(top.textContent));
+    }
+    // "Buyurtmalar": faqat kirgan foydalanuvchiga, savatdan keyin (telefonda tepa navbar o'rniga)
+    if (getUser() && cartItem && !nav.querySelector('.bottom-nav-item[href="orders.html"]')) {
+        const a = document.createElement('a');
+        a.href = 'orders.html';
+        a.className = 'bottom-nav-item';
+        a.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"></path><rect x="9" y="3" width="6" height="4" rx="1"></rect><line x1="9" y1="12" x2="15" y2="12"></line><line x1="9" y1="16" x2="13" y2="16"></line></svg><span>Buyurtmalar</span>';
+        cartItem.after(a);
+    }
+
     const map = {
         'index.html': 'index.html', 'product.html': 'index.html', 'cart.html': 'cart.html',
-        'orders.html': 'profile', 'login.html': 'profile', 'register.html': 'profile',
+        'orders.html': 'orders.html', 'login.html': 'profile', 'register.html': 'profile',
         'seller.html': 'profile', 'admin.html': 'profile', 'profile.html': 'profile', 'change-password.html': 'profile'
     };
     const target = map[page];
