@@ -20,11 +20,12 @@ function toPositiveInt(value, fallback) {
     return Number.isInteger(n) && n >= 1 ? n : fallback;
 }
 
+// Sahifalashsiz so'rovda qaytariladigan mahsulotlarning eng ko'p soni (eski sahifalar uchun)
+const LEGACY_MAX_ROWS = 500;
+
 // GET /api/products?category_id=1&q=olma&sort=arzon&page=1&limit=12
 // page va limit YO'Q bo'lsa - to'liq massiv (eski sahifalar uchun);
 // page yoki limit bo'lsa - { items, total, page, limit, has_more }
-const LEGACY_MAX_ROWS = 500;
-
 // Kirish: req.query (category_id, q, sort, page, limit). Chiqish: mahsulotlar massivi yoki { items, total, page, limit, has_more } obyekti.
 async function getAll(req, res, next) {
     try {

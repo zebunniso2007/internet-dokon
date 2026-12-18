@@ -136,6 +136,7 @@ unset NEWPASS
 sudo mysql internet_dokon -e "UPDATE users SET password_hash = '$HASH', must_change_password = 1, temp_password_expires_at = NOW() + INTERVAL 1 HOUR WHERE email = '[ADMIN_EMAIL]' AND role = 'admin'"
 unset HASH
 ```
+Eslatma: buyruq bajarilayotgan bir necha soniya xesh `ps` da ko'rinishi mumkin. Bu parolning o'zi emas, 1 soatlik vaqtinchalik xesh, lekin serverda ishonchsiz foydalanuvchilar bo'lmasligi kerak.
 4. Natija `1 row` o'zgargani bo'lishi kerak. Tekshirish: `sudo mysql internet_dokon -e "SELECT id, email, role, must_change_password FROM users WHERE role='admin'"`. Hech narsa o'zgarmasa, email noto'g'ri yoki u admin emas.
 5. Saytga yangi (vaqtinchalik) parol bilan kiring va darhol parolni o'zingiz xohlagan yangisiga almashtiring.
 
