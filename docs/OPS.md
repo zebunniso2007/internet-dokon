@@ -278,11 +278,11 @@ Kutilgan: `Server: nginx` (versiyasiz), sarlavhalar bor, `Content-Encoding: gzip
 
 **Nima uchun:** CSP brauzerga "faqat shu manbalardan kod/rasm yuklan" deydi; XSS zararini kamaytiradi. Noto'g'ri yozilsa sayt buziladi, shuning uchun avval **Report-Only**: hech narsani to'smaydi, faqat brauzer konsolida "bunday bo'lardi" deb ko'rsatadi.
 
-Frontend inline `<script>`, `onclick=`, `style=` va Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) ishlatadi, shuning uchun `'unsafe-inline'` kerak. Mahsulot rasmlari tashqi `https:` va `http:` URL bo'lishi mumkin.
+Frontend inline `<script>`, `onclick=`, `style=` va Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) ishlatadi, shuning uchun `'unsafe-inline'` kerak. Mahsulot rasmlari tashqi `https:` URL bo'lishi mumkin (`http://` manzilni backend qabul qilmaydi).
 
 HTTPS blokka qo'shing (bitta uzun qator):
 ```nginx
-add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https: http:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
 ```
 `sudo nginx -t && sudo systemctl reload nginx`.
 
