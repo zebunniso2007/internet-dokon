@@ -85,3 +85,28 @@ test('GET /api/orders/seller: ko\'pi bilan 1000 ta qator, massiv', async () => {
     assert.equal(r.body.length, MAX_LIST_ROWS);
     assert.ok('order_id' in r.body[0] && 'product_name' in r.body[0]);
 });
+
+// ---- LOW-6: /orders/my chegarasi va X-Total-Truncated sarlavhasi ----
+async function rawGet(path, token) {
+    const res = await fetch(`http://127.0.0.1:${ctx.server.address().port}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+    return { status: res.status, truncated: res.headers.get('x-total-truncated'), body: await res.json() };
+}
+
+test('GET /api/orders/my: ko\'pi bilan 1000 ta, eng yangisi birinchi, massiv, sarlavhasiz', async () => {
+    const r = await rawGet('/api/orders/my', customer.token);
+    assert.equal(r.status, 200);
+    assert.ok(Array.isArray(r.body));
+    assert.equal(r.body.length, MAX_LIST_ROWS);
+    assert.ok(Array.isArray(r.body[0].items));
+    assert.ok(r.body[0].id > r.body[MAX_LIST_ROWS - 1].id, 'eng yangisi birinchi');
+    assert.equal(r.truncated, null);
+});
+
+test('admin ro\'yxatlari: chegaraga yetganda X-Total-Truncated: 1 sarlavhasi, JSON massiv o\'zgarmaydi', async () => {
+    const orders = await rawGet('/api/orders', admin.token);
+    assert.equal(orders.body.length, MAX_LIST_ROWS);
+    assert.equal(orders.truncated, '1');
+    const products = await rawGet('/api/products/admin/list', admin.token);
+    assert.equal(products.body.length, MAX_LIST_ROWS);
+    assert.equal(products.truncated, '1');
+});

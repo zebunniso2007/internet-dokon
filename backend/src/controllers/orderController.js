@@ -1,5 +1,5 @@
 const { execute, withTransaction } = require('../config/db');
-const { MAX_LIST_ROWS } = require('../config/limits');
+const { MAX_LIST_ROWS, markTruncated } = require('../config/limits');
 
 // Foydalanuvchiga ko'rinadigan xato (status bilan), errorHandler xabarni mijozga chiqaradi
 function httpError(status, message) {
@@ -165,7 +165,7 @@ async function createOrder(req, res, next) {
 async function getMyOrders(req, res, next) {
     try {
         const rows = await execute(
-            'SELECT id, total_price, status, created_at FROM orders WHERE user_id = ? ORDER BY created_at DESC',
+            `SELECT id, total_price, status, created_at FROM orders WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT ${MAX_LIST_ROWS}`,
             [req.user.id]
         );
         res.json(await attachItems(rows));
@@ -184,6 +184,7 @@ async function getAllOrders(req, res, next) {
              ORDER BY o.created_at DESC, o.id DESC
              LIMIT ${MAX_LIST_ROWS}`
         );
+        markTruncated(res, rows); // eng yangi 1000 ta; kesilgan bo'lsa X-Total-Truncated: 1
         res.json(await attachItems(rows));
     } catch (err) {
         next(err);
