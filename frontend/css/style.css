@@ -931,6 +931,7 @@ form.help-form { max-width: none; margin: 0; padding: 8px 12px 12px; border-radi
     .table-scroll > table td button { flex: 1 1 130px; min-height: 44px; margin: 0; white-space: normal; }
     .table-scroll > table td small { font-size: 14px; }
     .table-scroll > table td select, .table-scroll > table td input { width: 100%; min-height: 44px; }
+}
 
 /* ===== Telefon: menyu, Yordam, banner ===== */
 /* Menyu takrorlanmasin: telefonda (<768px) asosiy navigatsiya pastki panel (Asosiy, Savat, Buyurtmalar, Profil).
