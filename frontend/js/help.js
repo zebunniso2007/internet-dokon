@@ -30,7 +30,7 @@
         },
         {
             q: "Sotuvchi bo'lish uchun nima qilish kerak?",
-            a: "Ro'yxatdan o'ting va tizimga kiring, so'ng yuqoridagi «Sotuvchilik» tugmasi orqali ariza yuboring. Administrator tasdiqlagach mahsulot qo'sha olasiz."
+            a: "Ro'yxatdan o'ting va tizimga kiring, so'ng Profil sahifasidagi (kompyuterda yuqoridagi) «Sotuvchi bo'lish» tugmasi orqali ariza yuboring. Administrator tasdiqlagach mahsulot qo'sha olasiz."
         },
         {
             q: 'Aloqa',
@@ -80,6 +80,7 @@
         var launcher = el('button', 'help-launcher', 'Yordam');
         launcher.type = 'button';
         launcher.id = 'help-launcher';
+        launcher.title = 'Yordam';
         launcher.setAttribute('aria-haspopup', 'dialog');
         launcher.setAttribute('aria-expanded', 'false');
         launcher.setAttribute('aria-controls', 'help-panel');

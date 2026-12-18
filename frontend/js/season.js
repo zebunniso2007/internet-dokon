@@ -54,6 +54,22 @@
         box.appendChild(toggle);
         document.body.appendChild(box);
         setSeason(document.documentElement.getAttribute('data-season'));
+        hideOnScrollDown(box);
+    }
+
+    // Telefonda: pastga aylantirganda Fasl va Yordam tugmalari kontentni yopmasin deb yashirinadi,
+    // yuqoriga aylantirilganda yoki sahifa oxirida qaytadi (CSS: html.fab-away, faqat <768px).
+    // Kirish: box (fasl tanlagich elementi). Chiqish: yo'q.
+    function hideOnScrollDown(box) {
+        var lastY = window.pageYOffset || 0;
+        window.addEventListener('scroll', function () {
+            var y = window.pageYOffset || 0;
+            if (Math.abs(y - lastY) < 6) return;
+            var nearBottom = y + window.innerHeight >= document.documentElement.scrollHeight - 80;
+            var away = y > lastY && y > 120 && !nearBottom && !box.classList.contains('open');
+            document.documentElement.classList.toggle('fab-away', away);
+            lastY = y;
+        }, { passive: true });
     }
 
     document.addEventListener('DOMContentLoaded', createSeasonSelector);

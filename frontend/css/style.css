@@ -931,4 +931,52 @@ form.help-form { max-width: none; margin: 0; padding: 8px 12px 12px; border-radi
     .table-scroll > table td button { flex: 1 1 130px; min-height: 44px; margin: 0; white-space: normal; }
     .table-scroll > table td small { font-size: 14px; }
     .table-scroll > table td select, .table-scroll > table td input { width: 100%; min-height: 44px; }
+
+/* ===== Telefon: menyu, Yordam, banner ===== */
+/* Menyu takrorlanmasin: telefonda (<768px) asosiy navigatsiya pastki panel (Asosiy, Savat, Buyurtmalar, Profil).
+   Tepa navbarda faqat logo, qidiruv va rolga xos Admin/Sotuvchi tugmalari qoladi.
+   Chiqish, Ariza yuborish va Buyurtmalar telefonda Profil sahifasi va pastki paneldan ochiladi.
+   Kompyuter (>=768px) navbari o'zgarmaydi. */
+.bottom-cart-count {
+    position: absolute;
+    top: -2px;
+    left: calc(50% + 6px);
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border-radius: 10px;
+    background: var(--gold);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 20px;
+    text-align: center;
+}
+.bottom-cart-count[hidden] { display: none; }
+.profile-seller-btn { display: block; width: 100%; margin-top: 12px; }
+.profile-logout { max-width: 420px; margin: 8px auto 24px; padding: 0 20px; }
+.profile-logout[hidden] { display: none; }
+.profile-logout .btn-ghost { width: 100%; }
+@media (max-width: 767px) {
+    nav .nav-icon.nav-extra,
+    nav .nav-right a.nav-icon[href="cart.html"],
+    nav .nav-right:not(:has(.nav-role)) { display: none; }
+    nav .nav-role .nav-label { font-size: 14px; }
+    .bottom-nav-item { min-width: 0; }
+}
+
+/* Yordam va Fasl tugmalari telefonda kichik doira (pastki panel ustida, yonma-yon), kontentni yopmasin:
+   pastga aylantirganda yashirinadi (season.js), sahifa oxirida footer ostida joy qoldiriladi. */
+@media (max-width: 767px) {
+    .season-selector { right: 10px; bottom: calc(100px + env(safe-area-inset-bottom)); }
+    .help-launcher {
+        right: 62px; bottom: calc(100px + env(safe-area-inset-bottom));
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 44px; height: 44px; padding: 0; font-size: 0;
+    }
+    .help-launcher::before { content: '?'; font-size: 22px; font-weight: 800; line-height: 1; }
+    .season-selector, .help-launcher { transition: opacity .2s, transform .2s, visibility .2s; }
+    html.fab-away .season-selector, html.fab-away .help-launcher { opacity: 0; visibility: hidden; transform: translateY(16px); pointer-events: none; }
+    .help-panel { bottom: calc(76px + env(safe-area-inset-bottom)); max-height: min(68vh, 540px); max-height: min(68dvh, 540px); }
+    .site-footer { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
 }
