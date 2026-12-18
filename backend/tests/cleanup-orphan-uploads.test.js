@@ -150,7 +150,7 @@ test('ishga tushganda DB_NAME va papka chop etiladi (dry-run ham)', async () => 
     assert.match(logs[0], /DB_NAME.*internet_dokon/);
     assert.ok(logs[1].includes(DIR));
     const none = [];
-    await run({ dbName: undefined, dir: DIR, executeFn: rowsFor(), log: (l) => none.push(l) });
+    await run({ dbName: '', dir: DIR, executeFn: rowsFor(), log: (l) => none.push(l) });
     assert.match(none[0], /o'rnatilmagan/);
 });
 
