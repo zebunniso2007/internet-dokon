@@ -4,6 +4,8 @@ if (!user || (user.role !== 'seller' && user.role !== 'admin')) {
     throw new Error('Not seller');
 }
 
+// Mahsulot formasidagi kategoriya ro'yxatini API dan to'ldiradi.
+// Kirish: yo'q (/categories). Chiqish: yo'q; #s_category ga variantlar qo'shiladi.
 async function loadCategories() {
     const select = document.getElementById('s_category');
     try {
@@ -21,6 +23,8 @@ async function loadCategories() {
 let editingId = null;
 let myProducts = [];
 
+// Mahsulot formasini yangi qo'shish yoki tahrirlash rejimiga o'tkazadi va maydonlarni to'ldiradi.
+// Kirish: product (mahsulot obyekti) yoki null (yangi mahsulot). Chiqish: yo'q.
 function setEditMode(product) {
     document.getElementById('s-msg').textContent = '';
     if (!product) {
@@ -83,6 +87,8 @@ document.getElementById('seller-form').addEventListener('submit', async (e) => {
     }
 });
 
+// Sotuvchining o'z mahsulotlarini API dan olib jadvalda chizadi.
+// Kirish: yo'q (/products/mine). Chiqish: yo'q; myProducts va jadval yangilanadi.
 async function loadMyProducts() {
     const box = document.getElementById('my-products-box');
     try {
@@ -121,6 +127,8 @@ document.getElementById('my-products-box').addEventListener('click', (e) => {
     if (product) setEditMode(product);
 });
 
+// Mahsulotni o'chiradi (avval tasdiq so'raydi); tahrirlanayotgan bo'lsa formani tozalaydi.
+// Kirish: id (mahsulot raqami). Chiqish: yo'q; xatoda ogohlantirish chiqadi.
 async function deleteProduct(id) {
     if (!(await UI.confirm("Haqiqatan ham shu mahsulotni o'chirmoqchimisiz?", { title: "Mahsulotni o'chirish", danger: true }))) return;
     try {
