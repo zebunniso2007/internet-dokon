@@ -16,6 +16,8 @@ function getUploadDir() {
     return path.join(__dirname, '..', '..', 'uploads');
 }
 
+// Yuklash papkasini (getUploadDir()) yo'q bo'lsa yaratadi.
+// Kirish: yo'q. Chiqish: papka yo'li (string), Promise ichida.
 async function ensureUploadDir() {
     const dir = getUploadDir();
     await fs.promises.mkdir(dir, { recursive: true, mode: 0o750 });
@@ -36,6 +38,8 @@ function detectImageType(buf) {
     return null;
 }
 
+// URL mahalliy rasm manzili ekanini (LOCAL_IMAGE_RE bo'yicha) tekshiradi.
+// Kirish: url (istalgan qiymat). Chiqish: true yoki false.
 function isLocalImageUrl(url) {
     return typeof url === 'string' && LOCAL_IMAGE_RE.test(url);
 }

@@ -3,6 +3,8 @@ const mysql = require('mysql2/promise');
 
 let pool;
 
+// MySQL connection pool'ini yaratadi va bir marta ulanib tekshiradi.
+// Kirish: yo'q (DB_* muhit o'zgaruvchilari). Chiqish: yo'q; ulanish xato bo'lsa throw qiladi.
 async function initDB() {
     pool = mysql.createPool({
         host: process.env.DB_HOST,
@@ -35,6 +37,8 @@ async function execute(sql, params = []) {
 // Ishlatish: await withTransaction(async (conn) => { await conn.execute(sql, params); ... })
 const MAX_DEADLOCK_RETRIES = 2;
 
+// Bitta connection'da tranzaksiya ochadi, fn(conn) ni bajaradi va commit yoki rollback qiladi.
+// Kirish: fn(conn) funksiyasi. Chiqish: fn qaytargan natija; xatoda rollback qilib xatoni qayta tashlaydi.
 async function runTransaction(fn) {
     const conn = await pool.getConnection();
     try {
@@ -54,6 +58,8 @@ async function runTransaction(fn) {
     }
 }
 
+// runTransaction ni MySQL deadlock (1213) bo'lganda MAX_DEADLOCK_RETRIES marta qayta urinadi.
+// Kirish: fn(conn) funksiyasi. Chiqish: tranzaksiya natijasi; boshqa xato yoki urinishlar tugasa throw.
 async function withTransaction(fn) {
     for (let attempt = 0; ; attempt++) {
         try {
