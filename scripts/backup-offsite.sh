@@ -8,6 +8,11 @@
 #   AGE_RECIPIENT   majburiy. age OCHIQ kaliti ("age1..." bilan boshlanadi). Yaratish: age-keygen -o ~/age-kalit.txt (kompyuteringizda)
 #   BACKUP_DIR      standart: ~/backups/internet-dokon
 #   SSH_KEY         ixtiyoriy: ssh maxfiy kalit fayli (parolsiz, faqat shu vazifa uchun alohida kalit tavsiya)
+# Afzal usul PULL: uy kompyuteringiz serverdan o'zi tortib oladi (server qabul tomonga kira olmaydi), bu skript kerak emas.
+# Push (shu skript) ishlatsangiz, qabul tomonda kalitni cheklang (OPS.md 13):
+#   restrict,from="<server-IP>",command="/usr/bin/rrsync -wo -no-del /srv/backups/sakuramori" ssh-ed25519 AAAA...
+#   (-wo faqat yozish, -no-del o'chirish taqiq) va qabul papkasini append-only (chattr +a) yoki snapshot bilan himoyalang:
+#   aks holda buzilgan server shu kalit bilan eski nusxalarni ustidan yozib yuborishi mumkin.
 # Cron namunasi (backup 03:30 da tugaydi, shundan keyin):
 #   0 4 * * * umask 077; OFFSITE_DEST="..." AGE_RECIPIENT="age1..." /yo'l/scripts/backup-offsite.sh >> ~/backups/internet-dokon/offsite.log 2>&1
 set -euo pipefail

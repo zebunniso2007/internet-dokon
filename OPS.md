@@ -585,9 +585,9 @@ age-keygen -o ~/age-kalit.txt      # "Public key: age1..." chiqadi: shu OCHIQ ka
 Manzil tomoni: backup qabul qiladigan joyda alohida foydalanuvchi va papka `[TO'LDIRING: qabul qiluvchi server/kompyuter, foydalanuvchi, papka]`.
 
 **Kalitni cheklash (muhim):** serverdagi parolsiz kalit server buzilsa hujumchi qo'liga tushadi. Shuning uchun `ssh-copy-id` ISHLATMANG: u kalitga qabul qiluvchi tomonda to'liq shell beradi (hujumchi u yerdagi barcha nusxalarni o'chirishi yoki boshqa narsa qilishi mumkin). Uchta xavfsizroq usul (biri yetarli):
-1. **Eng xavfsizi, pull usuli:** qabul qiluvchi mashina (uy kompyuteringiz) cron bilan serverdan `rsync` orqali *o'zi tortib oladi*. Server qabul tomonga umuman kira olmaydi. Server tomonda o'sha kalit `authorized_keys` da `restrict,from="<uy-IP>",command="rrsync -ro ~/backups/internet-dokon"` bilan cheklanadi (faqat o'qish). Bu holda `backup-offsite.sh` kerak emas, shifrlash `backup-db.sh` da (DEPLOY.md "Backup shifrlash").
+1. **Eng xavfsizi, pull usuli (TAVSIYA, birinchi tanlov):** qabul qiluvchi mashina (uy kompyuteringiz) cron bilan serverdan `rsync` orqali *o'zi tortib oladi*. Server qabul tomonga umuman kira olmaydi. Server tomonda o'sha kalit `authorized_keys` da `restrict,from="<uy-IP>",command="rrsync -ro ~/backups/internet-dokon"` bilan cheklanadi (faqat o'qish). Bu holda `backup-offsite.sh` kerak emas, shifrlash `backup-db.sh` da (DEPLOY.md "Backup shifrlash").
 2. **Push, faqat bitta papkaga yozish (rrsync):** qabul tomonda `authorized_keys` ga kalitni qo'lda, cheklov bilan yozing (pastda). `rrsync` (rsync paketida: `/usr/bin/rrsync` yoki `/usr/share/doc/rsync/scripts/rrsync`) kalitga faqat shu papkaga rsync qilishga ruxsat beradi: shell yo'q, port yo'naltirish yo'q, boshqa papka yo'q.
-3. **Append-only:** qabul tomonda papkani `chattr +a` qilish yoki faqat qo'shishga ruxsat beradigan ombor (masalan `restic`/`borg` ning append-only rejimi): hujumchi eski nusxalarni o'chira olmaydi.
+3. **Append-only / snapshot (push usulida ham albatta qo'shing):** `-no-del` faqat o'chirishni to'sadi; bir xil nomli faylni qayta yozish baribir mumkin. Shuning uchun qabul tomonda: papkani `sudo chattr +a` qilish (yangi fayl qo'shiladi, mavjudini o'chirish/almashtirish mumkin emas), yoki fayl tizimi snapshot'lari (btrfs/zfs, kunlik), yoki faqat qo'shishga ruxsat beradigan ombor (`restic`/`borg` ning append-only rejimi), yoki qabul tomondagi cron kelgan fayllarni qabul foydalanuvchisi yoza olmaydigan papkaga ko'chirib turishi. Shunda hujumchi eski nusxalarni o'chira ham, buza ham olmaydi.
 
 **Serverda:**
 ```bash
@@ -598,9 +598,9 @@ cat ~/.ssh/offsite_backup.pub      # shu qatorni qabul tomonga QO'LDA, cheklov b
 ```
 **Qabul qiluvchi tomonda** (`<qabul-user>` ning `~/.ssh/authorized_keys` ga bitta qator; `<server-IP>` va papkani o'zingiznikiga almashtiring):
 ```
-restrict,from="<server-IP>",command="/usr/bin/rrsync -wo /srv/backups/sakuramori" ssh-ed25519 AAAA... sakuramori-backup
+restrict,from="<server-IP>",command="/usr/bin/rrsync -wo -no-del /srv/backups/sakuramori" ssh-ed25519 AAAA... sakuramori-backup
 ```
-(`-wo` = faqat yozish; rrsync yo'li `which rrsync` bilan tekshiring. Bu holda `OFFSITE_DEST` dagi papka rrsync papkasiga nisbatan: `<qabul-user>@<qabul-host>:./`.)
+(`-wo` = faqat yozish; `-no-del` = rsync'ning `--delete`/`--remove-*` parametrlari rad etiladi, ya'ni buzilgan server kalit bilan eski nusxalarni rsync orqali o'chira olmaydi. Opsiyalar papkadan OLDIN yoziladi; versiyangiz qo'llashini `rrsync -h` bilan tekshiring (rsync 3.2.4+ dagi Python rrsync'da bor). rrsync yo'li `which rrsync` bilan tekshiring. Bu holda `OFFSITE_DEST` dagi papka rrsync papkasiga nisbatan: `<qabul-user>@<qabul-host>:./`.)
 ```bash
 # Serverda sinov (host kaliti birinchi marta so'raladi: yes). Shell ochilmasligi kerak:
 ssh -i ~/.ssh/offsite_backup <qabul-user>@<qabul-host> true      # rrsync rad etadi: shu to'g'ri, kalit cheklangan
