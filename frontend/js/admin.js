@@ -515,6 +515,27 @@ async function deleteCategory(id) {
     }
 }
 
+// ---- Telefonda jadval kartochka bo'lib chiqishi uchun katakchalarga sarlavha yozuvini qo'yadi ----
+// Kirish: root (qidiriladigan element). Chiqish: yo'q; har bir td ga data-label (mos th matni) qo'yiladi.
+function addTableLabels(root) {
+    root.querySelectorAll('.table-scroll > table').forEach(table => {
+        const headRow = Array.from(table.rows).find(r => r.querySelector('th'));
+        if (!headRow) return;
+        const labels = Array.from(headRow.cells).map(th => th.textContent.trim());
+        Array.from(table.rows).forEach(row => {
+            if (row === headRow) return;
+            Array.from(row.cells).forEach((td, i) => {
+                if (labels[i] && td.getAttribute('data-label') !== labels[i]) td.setAttribute('data-label', labels[i]);
+            });
+        });
+    });
+}
+// Jadvallar innerHTML bilan qayta chizilgani uchun o'zgarishni kuzatamiz (bitta joyda, har bir chizish funksiyasiga tegmasdan)
+const adminMain = document.getElementById('main-content');
+if (adminMain && 'MutationObserver' in window) {
+    new MutationObserver(() => addTableLabels(adminMain)).observe(adminMain, { childList: true, subtree: true });
+}
+
 // ---- Tablar (T3) ----
 const tabLoaders = {
     categories: loadCategories,
