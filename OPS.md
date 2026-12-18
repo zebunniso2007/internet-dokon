@@ -758,7 +758,7 @@ sudo -u dokon find /opt/internet-dokon/backend ! -readable -print | head   # faq
 # Rasmlar papkasi: egasi dokon, guruh www-data, setgid (DEPLOY.md "Mahsulot rasmlari", A usul)
 sudo install -d -o root  -g root     -m 711  /var/lib/dokon          # ota papka faqat root'niki (deploy.sh ham shunday qiladi)
 sudo install -d -o dokon -g www-data -m 2750 /var/lib/dokon/uploads
-sudo chown -R dokon:www-data /var/lib/dokon/uploads
+sudo find /var/lib/dokon/uploads -xdev -mindepth 1 -maxdepth 1 -type f ! -type l -exec chown -h dokon:www-data {} +   # symlink ortidan bormaydi
 ```
 **Har `git pull`/deploydan keyin servis o'qiy olmay qolish xavfi:** setgid papka yangi fayllarga `dokon` guruhini beradi, lekin ruxsatni umask belgilaydi. Shell'ingizda `umask 077` bo'lsa yoki kimdir fayllarni setgid'siz papkaga ko'chirsa, yangi fayllar (masalan `npm ci` dan keyingi `node_modules`) `dokon` uchun yopiq bo'ladi va xizmat `EACCES` / `Cannot find module` bilan yiqiladi (`journalctl -u internet-dokon`). Shuning uchun:
 - deploy'ni `umask 027` bilan yurgizing: `cd /opt/internet-dokon && (umask 027 && ./deploy.sh)`;
@@ -768,7 +768,7 @@ sudo chown -R dokon:www-data /var/lib/dokon/uploads
 `.env` haqida (yagona to'g'ri variant): `backend/.env` egasi **`[FOYDALANUVCHI]` (deploy foydalanuvchisi), ruxsati `600`**, `dokon` uni o'qiy OLMAYDI. systemd `EnvironmentFile` ni **root** sifatida o'qib, qiymatlarni jarayonga beradi, shuning uchun `dokon` faylni o'zi o'qishi shart emas (yaxshi: buzilgan backend parolni fayldan o'qiy olmaydi, faqat o'z muhitidagini biladi). `deploy.sh` (migratsiya) va `backup-db.sh` (cron) deploy foydalanuvchisi nomidan ishlaydi va faylni o'qiydi; `deploy.sh` har deployda ruxsatni 600 ga qaytaradi. `.env` ni `dokon` ga bermang va guruhga ochmang (`chmod -R g+rX` dan keyin yana `chmod 600`). Backend'dagi `dotenv` fayl o'qilmasa xato bermaydi (dotenv 16), lekin buni serverda tekshiring: xizmat ishga tushib, `/api/categories` 200 qaytarsin.
 Node: `command -v node` `/usr/bin/node` bo'lsin (NodeSource paketi). nvm bilan o'rnatilgan bo'lsa, sandbox'da (`ProtectHome=true`) ko'rinmaydi.
 Keyin systemd sandbox drop-in'ni o'rnating: 11-bo'lim (`deploy/systemd/10-sandbox.conf`).
-**Orqaga qaytarish:** drop-in'ni o'chirish (11-bo'lim), xizmat yana eski yo'l va foydalanuvchi bilan ishlaydi; rasmlar papkasini `sudo chown -R [FOYDALANUVCHI]:www-data /var/lib/dokon/uploads`.
+**Orqaga qaytarish:** drop-in'ni o'chirish (11-bo'lim), xizmat yana eski yo'l va foydalanuvchi bilan ishlaydi; rasmlar papkasini qaytarish: `sudo chown -h [FOYDALANUVCHI]:www-data /var/lib/dokon/uploads && sudo find /var/lib/dokon/uploads -xdev -mindepth 1 -maxdepth 1 -type f ! -type l -exec chown -h [FOYDALANUVCHI]:www-data {} +`.
 
 **MUHIM: `deploy.sh` ni moslash (keyingi bosqich, hali qilinmagan).** `/opt` va `dokon` ga o'tgandan keyin `deploy.sh` ni ishga tushirishdan OLDIN kodni moslash kerak:
 - 2b qadami rasmlar papkasining egasini har deployda `$(id -un)` ga (ya'ni `[FOYDALANUVCHI]` ga) qaytaradi: `dokon` yoza olmay qoladi. Egasini `dokon` qilib qoldiradigan qilish kerak.

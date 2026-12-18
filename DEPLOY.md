@@ -84,12 +84,16 @@ grep -q '^UPLOAD_DIR=' ~/internet-dokon/backend/.env || echo 'UPLOAD_DIR=/var/li
 # Hozir (backend sizning foydalanuvchingiz nomidan ishlaydi). Ota papka root'niki, 711 (1-qadam):
 sudo install -d -o root    -g root     -m 711  /var/lib/dokon
 sudo install -d -o "$USER" -g www-data -m 2750 /var/lib/dokon/uploads
-# Papkada eski rasmlar bo'lsa, ularni ham guruhga o'tkazing:
-sudo find /var/lib/dokon/uploads -type f -exec chgrp www-data {} + -exec chmod 640 {} +
+# Papkada eski rasmlar bo'lsa, ularni ham guruhga o'tkazing. Faqat oddiy fayllar (! -type l: symlink ortidan
+# bormaymiz, aks holda papkaga qo'yilgan symlink orqali tizim faylining guruhi/ruxsati o'zgarib ketardi),
+# faqat shu papkaning o'zida (-maxdepth 1: rasmlar ichki papkasiz saqlanadi), boshqa diskka o'tmasdan (-xdev).
+# chmod sudo'siz, fayl egasi sifatida (rasmlar sizniki); chgrp esa root kerak (siz www-data guruhida emassiz).
+find /var/lib/dokon/uploads -xdev -mindepth 1 -maxdepth 1 -type f ! -type l -user "$USER" -exec chmod 640 {} +
+sudo find /var/lib/dokon/uploads -xdev -mindepth 1 -maxdepth 1 -type f ! -type l -exec chgrp -h www-data {} +
 # Keyinchalik `dokon` tizim foydalanuvchisiga o'tganda (OPS.md "Xavfsizlik: keyingi qadamlar"): -o "$USER" o'rniga -o dokon
 #   sudo install -d -o root  -g root     -m 711  /var/lib/dokon
 #   sudo install -d -o dokon -g www-data -m 2750 /var/lib/dokon/uploads
-#   sudo chown -R dokon:www-data /var/lib/dokon/uploads
+#   sudo find /var/lib/dokon/uploads -xdev -mindepth 1 -maxdepth 1 -type f ! -type l -exec chown -h dokon:www-data {} +
 ```
    Tekshirish: `stat -c '%A %U:%G' /var/lib/dokon/uploads` > `drwxr-s--- <egasi>:www-data` (`s` = setgid). `deploy.sh` mavjud papkaning guruhini o'zgartirmaydi (faqat egasini, `chown -h`, rekursiv emas), shuning uchun bu sozlama deploylardan keyin ham saqlanadi. Ota papkani esa har deployda `root:root 711` holatiga keltiradi.
 
