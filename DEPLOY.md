@@ -37,8 +37,8 @@ cd ~/internet-dokon && git pull && ./deploy.sh && ./scripts/publish-frontend.sh
 ```
 - Oldingi buyruq (`sudo rsync -a --delete frontend/ /var/www/sakuramori/`) o'rniga `scripts/publish-frontend.sh` ishlatiladi. U `frontend/` ni vaqtinchalik nusxaga ko'chiradi, **nusxada** barcha `?v=` ni yangi qiymatga almashtiradi (kesh yangilanadi) va `/var/www/sakuramori` ga rsync qiladi.
 - Repo papkasi o'zgarmaydi, shuning uchun serverda keyingi `git pull` hech qachon "local changes" xatosi bermaydi. (`bump-version.sh` ni serverdagi git papkada to'g'ridan-to'g'ri ISHLATMANG.)
-- Boshqa nishon: `./scripts/publish-frontend.sh /boshqa/papka`. Avval ko'rish: `./scripts/publish-frontend.sh -n` (quruq sinov, hech narsa yozilmaydi).
-- Nishon `/`, bo'sh yoki repo papkasining o'zi bo'lsa skript rad etadi. `/uploads/` (rasm yuklash) `--delete` dan himoyalangan.
+- Avval ko'rish: `./scripts/publish-frontend.sh -n` (quruq sinov, hech narsa yozilmaydi).
+- Nishon qat'iy cheklangan (`--delete` ortiqcha fayllarni o'chiradi): `/var/www/sakuramori` tasdiqsiz; `/var/www/` ostidagi **boshqa** papkalar (boshqa saytlar) har doim rad etiladi; `/var/www` dan tashqari joy (masalan sinov) faqat aniq tasdiq bilan: `ALLOW_TARGET=/tmp/sinov ./scripts/publish-frontend.sh /tmp/sinov`. Nishon `/`, bo'sh, tizim papkasi yoki repo papkasining o'zi bo'lsa ham rad etiladi. `/uploads/` (rasm yuklash) `--delete` dan himoyalangan.
 - `.env` dagi mavjud qatorlarga **tegilmaydi**. Yetishmayotgan kalitlar oxiriga qo'shiladi (masalan `HOST`).
 - Baza ma'lumotlari saqlanadi: sxema faqat baza bo'sh bo'lsa yuklanadi. Yangi `migration_YYYYMMDD_*.sql` fayllar faqat bir marta qo'llanadi.
 - Xizmat qayta ishga tushiriladi. Cron qayta qo'shilmaydi.

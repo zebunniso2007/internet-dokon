@@ -4,13 +4,17 @@
 #
 # Ishlatish (serverda, repo ichida):
 #   ./scripts/publish-frontend.sh                    standart nishon: /var/www/sakuramori
-#   ./scripts/publish-frontend.sh /boshqa/papka      nishonni o'zgartirish
-#   TARGET=/boshqa/papka ./scripts/publish-frontend.sh
 #   ./scripts/publish-frontend.sh -n                 quruq sinov (rsync --dry-run, hech narsa yozilmaydi)
 #   VERSION=42 ./scripts/publish-frontend.sh         aniq ?v= qiymati (standart: tarkib hash'i)
+#   ALLOW_TARGET=/tmp/sinov ./scripts/publish-frontend.sh /tmp/sinov
+#                                                    boshqa nishon: faqat ALLOW_TARGET AYNAN shu yo'lga teng bo'lsa
 #
-# Himoya: nishon bo'sh, "/" yoki nisbiy yo'l bo'lsa, yoki repo/frontend ning o'zi bo'lsa, rad etadi.
-# `--delete` ishlatiladi: nishondagi ortiqcha fayllar o'chadi, lekin /uploads/ (rasm yuklash) himoyalangan.
+# Himoya: `--delete` nishondagi ortiqcha fayllarni o'chiradi, shuning uchun nishon qat'iy cheklangan:
+#   - standart nishon /var/www/sakuramori: tasdiqsiz ruxsat;
+#   - /var/www/ ostidagi BOSHQA har qanday papka (boshqa saytlar): HAR DOIM rad etiladi, tasdiq bilan ham;
+#   - /var/www dan tashqari joy (masalan sinov uchun /tmp/...): faqat ALLOW_TARGET=<aynan shu yo'l> bilan;
+#   - bo'sh, "/", nisbiy yo'l, tizim papkalari, repo yoki repo/frontend ning o'zi: rad etiladi.
+# /uploads/ (rasm yuklash) `--delete` dan himoyalangan.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -21,13 +25,14 @@ ARG_TARGET=""
 for a in "$@"; do
     case "$a" in
         -n|--dry-run) DRY=1 ;;
-        -h|--help) sed -n '2,13p' "${BASH_SOURCE[0]}"; exit 0 ;;
+        -h|--help) sed -n '2,18p' "${BASH_SOURCE[0]}"; exit 0 ;;
         -*) echo "XATO: noma'lum parametr: $a" >&2; exit 1 ;;
         *) ARG_TARGET="$a"; ARG_SET=1 ;;
     esac
 done
 # Bo'sh qiymat ("" yoki TARGET=) standartga TUSHMAYDI: rad etiladi.
-if [ "$ARG_SET" = 1 ]; then TARGET="$ARG_TARGET"; else TARGET="${TARGET-/var/www/sakuramori}"; fi
+DEFAULT_TARGET="/var/www/sakuramori"
+if [ "$ARG_SET" = 1 ]; then TARGET="$ARG_TARGET"; else TARGET="${TARGET-$DEFAULT_TARGET}"; fi
 
 # --- Himoya tekshiruvlari ---
 [ -n "$TARGET" ] || { echo "XATO: nishon papka bo'sh" >&2; exit 1; }
@@ -39,12 +44,20 @@ case "$REAL_TARGET" in
     /|/bin|/boot|/dev|/etc|/home|/lib|/lib64|/opt|/proc|/root|/run|/sbin|/srv|/sys|/usr|/var|/var/www)
         echo "XATO: xavfli nishon: $REAL_TARGET" >&2; exit 1 ;;
 esac
-# Faqat /var/www/<papka> ostiga ruxsat. Boshqa joy (masalan sinov uchun /tmp) faqat PUBLISH_ALLOW_OUTSIDE=1 bilan.
-if [ "${PUBLISH_ALLOW_OUTSIDE:-0}" != 1 ]; then
+# Nishon ruxsati: standart nishon tasdiqsiz; /var/www/<boshqa sayt> hech qachon; qolgani faqat aniq tasdiq bilan.
+if [ "$REAL_TARGET" != "$(readlink -m "$DEFAULT_TARGET")" ]; then
     case "$REAL_TARGET" in
-        /var/www/?*) ;;
-        *) echo "XATO: nishon /var/www/ ichida bo'lishi shart: $REAL_TARGET (boshqa joy uchun PUBLISH_ALLOW_OUTSIDE=1)" >&2; exit 1 ;;
+        /var/www/*)
+            echo "XATO: $REAL_TARGET boshqa saytga tegishli bo'lishi mumkin. /var/www ichida faqat $DEFAULT_TARGET ga nashr qilinadi." >&2
+            exit 1 ;;
     esac
+    ALLOWED=""
+    case "${ALLOW_TARGET:-}" in /*) ALLOWED="$(readlink -m "$ALLOW_TARGET")" ;; esac
+    if [ -z "$ALLOWED" ] || [ "$ALLOWED" != "$REAL_TARGET" ]; then
+        echo "XATO: nishon standart emas: $REAL_TARGET. --delete u yerdagi ortiqcha fayllarni o'chiradi." >&2
+        echo "      Ishonchingiz komil bo'lsa, aynan shu yo'lni tasdiqlang: ALLOW_TARGET=$REAL_TARGET $0 $REAL_TARGET" >&2
+        exit 1
+    fi
 fi
 case "$REAL_TARGET" in /home|/home/*|/root|/root/*|/etc|/etc/*|/usr|/usr/*|/bin|/bin/*|/sbin|/sbin/*|/lib|/lib/*|/boot|/boot/*|/proc|/proc/*|/sys|/sys/*|/dev|/dev/*)
     echo "XATO: xavfli nishon: $REAL_TARGET" >&2; exit 1 ;;
