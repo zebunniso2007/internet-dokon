@@ -876,3 +876,22 @@ form.help-form { max-width: none; margin: 0; padding: 8px 12px 12px; border-radi
     .nav-home { display: flex; }
     .nav-home.active { color: var(--brand); background: var(--tint); }
 }
+
+/* ===== Navbar: kirgan foydalanuvchida tugmalar sig'ishi (768–1399px) ===== */
+/* Kirgan foydalanuvchida 6-7 tugma bor (Bosh sahifa, Savat, Buyurtmalar, Admin, Sotuvchi, Profil, Chiqish).
+   Kenglik 1400px dan kichik bo'lsa yozuvlar yashirinadi, faqat ikonkalar qoladi
+   (har ikonkada title va aria-label bor). Mehmonda tugma kam, yozuvlari saqlanadi. */
+@media (min-width: 768px) {
+    .logo { flex: none; }
+    .nav-right { flex: none; }
+    .nav-search { min-width: 160px; }
+}
+@media (min-width: 768px) and (max-width: 1399px) {
+    .nav-right:has(a[aria-label="Chiqish"]) .nav-label { display: none; }
+    .nav-right:has(a[aria-label="Chiqish"]) .nav-icon,
+    .nav-right:has(a[aria-label="Chiqish"]) a.nav-icon[href="cart.html"] { flex-direction: column; gap: 0; min-width: 44px; padding: 3px 6px; }
+    .nav-right:has(a[aria-label="Chiqish"]) #cart-count { top: 0; right: -4px; margin-top: 0; }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+    nav { padding-left: 20px; padding-right: 20px; gap: 8px 12px; }
+}
