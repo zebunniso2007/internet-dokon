@@ -8,6 +8,11 @@
 #   AGE_RECIPIENT   majburiy. age OCHIQ kaliti ("age1..." bilan boshlanadi). Yaratish: age-keygen -o ~/age-kalit.txt (kompyuteringizda)
 #   BACKUP_DIR      standart: ~/backups/internet-dokon
 #   SSH_KEY         ixtiyoriy: ssh maxfiy kalit fayli (parolsiz, faqat shu vazifa uchun alohida kalit tavsiya)
+# Afzal usul PULL: uy kompyuteringiz serverdan o'zi tortib oladi (server qabul tomonga kira olmaydi), bu skript kerak emas.
+# Push (shu skript) ishlatsangiz, qabul tomonda kalitni cheklang (OPS.md 13):
+#   restrict,from="<server-IP>",command="/usr/bin/rrsync -wo -no-del /srv/backups/sakuramori" ssh-ed25519 AAAA...
+#   (-wo faqat yozish, -no-del o'chirish taqiq) va qabul papkasini append-only (chattr +a) yoki snapshot bilan himoyalang:
+#   aks holda buzilgan server shu kalit bilan eski nusxalarni ustidan yozib yuborishi mumkin.
 # Cron namunasi (backup 03:30 da tugaydi, shundan keyin):
 #   0 4 * * * umask 077; OFFSITE_DEST="..." AGE_RECIPIENT="age1..." /yo'l/scripts/backup-offsite.sh >> ~/backups/internet-dokon/offsite.log 2>&1
 set -euo pipefail
@@ -37,8 +42,17 @@ case "$LATEST" in
         age -r "$AGE_RECIPIENT" -o "$OUT" "$LATEST" ;;
 esac
 
-SSH_CMD=(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes)
-[ -z "${SSH_KEY:-}" ] || SSH_CMD+=(-i "$SSH_KEY")
-rsync -t --partial -e "${SSH_CMD[*]}" "$OUT" "$OFFSITE_DEST"
+# rsync -e ga buyruq BITTA satr bo'lib beriladi va rsync uni bo'sh joy bo'yicha bo'ladi: kalit yo'lida bo'sh joy yoki
+# qo'shtirnoq bo'lsa buyruq buzilardi (yoki boshqa ssh parametri bo'lib qolardi). Shuning uchun yo'l qat'iy tekshiriladi.
+SSH_E="ssh -o BatchMode=yes -o StrictHostKeyChecking=yes"
+if [ -n "${SSH_KEY:-}" ]; then
+    [[ "$SSH_KEY" =~ ^[A-Za-z0-9._/@+-]+$ ]] && [[ "$SSH_KEY" != -* ]] \
+        || { echo "XATO: SSH_KEY yo'lida faqat harf, raqam va . _ / @ + - bo'lishi mumkin (bo'sh joy, qo'shtirnoq yo'q): $SSH_KEY" >&2; exit 1; }
+    [ -f "$SSH_KEY" ] && [ -r "$SSH_KEY" ] || { echo "XATO: SSH_KEY fayli topilmadi yoki o'qib bo'lmaydi: $SSH_KEY" >&2; exit 1; }
+    SSH_E="$SSH_E -i $SSH_KEY"
+fi
+# Manzil "-" bilan boshlansa rsync uni parametr deb tushunardi
+case "$OFFSITE_DEST" in -*) echo "XATO: OFFSITE_DEST '-' bilan boshlanmasin: $OFFSITE_DEST" >&2; exit 1 ;; esac
+rsync -t --partial -e "$SSH_E" "$OUT" "$OFFSITE_DEST"
 
 echo "$(date '+%F %T') offsite tayyor: $(basename "$OUT") -> $OFFSITE_DEST ($(du -h "$OUT" | cut -f1))"

@@ -400,8 +400,8 @@ server {
 
 **Nima uchun:** backend'ning o'z limiteri bor (login, register, parol). Bu nginx darajasidagi qo'shimcha qatlam: backend'ga yetmasdan ham so'rovlarni kesadi. `TRUST_PROXY=1` bo'lishi shart (u allaqachon bor), aks holda hammasi bitta IP bo'lib ko'rinadi.
 
-Endi bu shablon va `uploads-location.conf.snippet` ning bir qismi (`location ^~ /api/auth/`, 7.7 dagi tartib bilan qo'shiladi). Zona `sakuramori_auth` 10r/m, `burst=10`, javob 429.
-**Muhim:** zona kaliti `map` orqali tanlanadi: faqat `POST /api/auth/login|register|forgot-request` va `PUT /api/auth/password` hisoblanadi. `/api/auth/me` (har sahifada chaqiriladi) va admin qidiruvi (`/api/auth/users?q=`, har tugma bosilganda) qattiq limitga tushmaydi, aks holda oddiy foydalanish 429 bilan buzilardi. Ular baribir umumiy `sakuramori_api` (20r/s) bilan cheklangan.
+Endi bu shablon va `uploads-location.conf.snippet` ning bir qismi (`location ^~ /api/auth/`, 7.7 dagi tartib bilan qo'shiladi). Zona `sakuramori_auth` 20r/m, `burst=10`, javob 429. (20, 10 emas: mobil operatorlarning CGNAT'i tufayli yuzlab abonent bitta tashqi IP bilan chiqadi; 10r/m halol foydalanuvchilarni ham to'sib qo'yishi mumkin edi.)
+**Muhim:** zona kaliti `map` orqali tanlanadi: faqat `POST /api/auth/login|register|forgot-request` va `PUT /api/auth/password` hisoblanadi (katta-kichik harfga befarq, `~*`: Express `/api/auth/LOGIN` ni ham login deb taniydi, shuning uchun `LOGIN` yozib limitni chetlab o'tib bo'lmaydi). `/api/auth/me` (har sahifada chaqiriladi) va admin qidiruvi (`/api/auth/users?q=`, har tugma bosilganda) qattiq limitga tushmaydi, aks holda oddiy foydalanish 429 bilan buzilardi. Ular baribir umumiy `sakuramori_api` (20r/s) bilan cheklangan.
 **Tekshirish:** `for i in $(seq 1 14); do curl -s -o /dev/null -w "%{http_code} " -XPOST https://sakuramori.uz/api/auth/login; done` > 11-so'rovdan keyin `429` (lokal sinovda shunday bo'ldi). `/api/auth/me` ni 25 marta so'rasangiz `429` chiqmasligi kerak. Diqqat: login sinovi sizni ham bir daqiqaga bloklaydi.
 **Orqaga qaytarish:** `location ^~ /api/auth/` blokini olib tashlash (so'rovlar `location ^~ /api/` ga tushadi).
 
@@ -449,10 +449,10 @@ ls -ld ~ ~/backups ~/backups/internet-dokon            # backup papkasi drwx----
 
 **Yangi drop-in: `deploy/systemd/10-sandbox.conf`** (repoda shablon, hech qayerga avtomatik o'rnatilmaydi). U eski tavsiyani (`hardening.conf`, `ProtectHome=read-only`, `ProtectSystem=full`) **almashtiradi**. Nega:
 - Eski variantda xizmat sizning (login qiladigan, `sudo` huquqli) foydalanuvchingiz nomidan ishlardi va butun uy papkangizni (SSH kalitlari, zaxiralar, boshqa loyihalar) **o'qiy olardi**. `read-only` faqat yozishni to'sardi.
-- Yangisi: alohida huquqsiz `dokon` foydalanuvchisi; `ProtectHome=true` (uy papkalar umuman ko'rinmaydi); `ProtectSystem=strict` (butun tizim faqat o'qish, yozish faqat `/var/lib/dokon/uploads`); `IPAddressDeny=any` + faqat localhost (buzilgan backend tashqariga ma'lumot chiqara olmaydi yoki boshqa serverlarga hujum qila olmaydi); syscall filtri; xotira/jarayon chegaralari (`MemoryMax=512M`, `TasksMax=100`); `UMask=0027`; `StartLimit` (cheksiz qayta ishga tushish halqasi yo'q).
+- Yangisi: alohida huquqsiz `dokon` foydalanuvchisi; `ProtectHome=true` (uy papkalar umuman ko'rinmaydi); `ProtectSystem=strict` (butun tizim faqat o'qish, yozish faqat `/var/lib/dokon/uploads`); `InaccessiblePaths` (boshqa saytlar `/var/www`, sertifikat kalitlari `/etc/letsencrypt`, `/var/backups`, `/srv`, `/mnt`, `/media`, `/root` umuman ko'rinmaydi); `ProtectProc=invisible` + `ProcSubset=pid` (`/proc` da boshqa jarayonlar va tizim sozlamalari ko'rinmaydi); `RemoveIPC=true`; `IPAddressDeny=any` + faqat localhost (buzilgan backend tashqariga ma'lumot chiqara olmaydi yoki boshqa serverlarga hujum qila olmaydi); `SocketBindDeny=any` + `SocketBindAllow=tcp:5000` (faqat o'z portini ocha oladi; `.env` dagi `PORT` bilan bir xil bo'lishi SHART); syscall filtri; xotira/jarayon chegaralari (`MemoryMax=512M`, `TasksMax=100`); `UMask=0027`; `StartLimit` (cheksiz qayta ishga tushish halqasi yo'q).
 - `MemoryDenyWriteExecute` ataylab yo'q: Node.js (V8 JIT) usiz ishlamaydi.
 
-**Shart (shusiz o'rnatmang, xizmat ishga tushmaydi):** `dokon` foydalanuvchisi yaratilgan, kod `/opt/internet-dokon` da, `.env` egasi `dokon` (600), rasmlar papkasi `dokon:www-data 2750` (DEPLOY.md, setgid usuli), node uy papkasidan tashqarida (`/usr/bin/node`; nvm bilan o'rnatilgan bo'lsa ko'rinmaydi). Tartib: 18-bo'lim "Xavfsizlik: keyingi qadamlar". O'rnatish, tekshirish va orqaga qaytarish buyruqlari faylning tepasidagi izohda; qisqasi:
+**Shart (shusiz o'rnatmang, xizmat ishga tushmaydi):** `dokon` foydalanuvchisi yaratilgan, kod `/opt/internet-dokon` da (guruh `dokon`, setgid, 18.2), `.env` egasi deploy foydalanuvchisi, `600` (`dokon` EMAS: systemd uni root sifatida o'qiydi, 18.2), rasmlar papkasi `dokon:www-data 2750` (DEPLOY.md, setgid usuli), node uy papkasidan tashqarida (`/usr/bin/node`; nvm bilan o'rnatilgan bo'lsa ko'rinmaydi). Tartib: 18-bo'lim "Xavfsizlik: keyingi qadamlar". O'rnatish, tekshirish va orqaga qaytarish buyruqlari faylning tepasidagi izohda; qisqasi:
 ```bash
 sudo systemd-analyze security internet-dokon | tail -1               # oldingi baho (yozib qo'ying)
 sudo rm -f /etc/systemd/system/internet-dokon.service.d/hardening.conf   # eski drop-in bo'lsa (ikkalasi birga turmasin)
@@ -476,7 +476,21 @@ Va sotuvchi sifatida bitta rasm yuklab, u saytda ochilishini tekshiring (yozish 
 sudo rm /etc/systemd/system/internet-dokon.service.d/10-sandbox.conf
 sudo systemctl daemon-reload && sudo systemctl restart internet-dokon
 ```
-Repoda tekshirilgan narsa: drop-in `systemd-analyze verify` dan xatosiz o'tdi va `systemd-analyze security --offline` bahosi 1.3 (systemd 255). Haqiqiy ishga tushirish sinovi serverda (dokon foydalanuvchisi bilan).
+Repoda tekshirilgan narsa: drop-in `systemd-analyze verify` dan xatosiz o'tdi (yangi kalitlar ham tanildi) va `systemd-analyze security --offline` bahosi 1.1 (systemd 255). Haqiqiy ishga tushirish sinovi serverda (dokon foydalanuvchisi bilan). Ishga tushmasa, jurnalga qarab avval `ProcSubset=pid`, keyin `InaccessiblePaths` qatorini vaqtincha olib tashlab sinang (eng ko'p ehtimolli sabablar).
+
+#### Lokal portlarni cheklash (ixtiyoriy, faqat hujjat: HOZIR QO'LLAMANG)
+`IPAddressAllow=127.0.0.0/8 ::1` faqat **manzilni** cheklaydi: buzilgan backend shu serverdagi boshqa lokal xizmatlarga (3000, 8000, 8790, 8888 portlaridagi ilovalar, MySQL'ning boshqa bazalari va h.k.) ulana oladi. `SocketBindAllow` faqat port **ochishni** cheklaydi, ulanishni emas. systemd'da chiquvchi ulanishni port bo'yicha cheklaydigan oddiy kalit yo'q, shuning uchun buni nftables qiladi: `dokon` foydalanuvchisi faqat MySQL portiga (3306) yangi TCP ulanish ocha olsin. Backend'ning o'z porti (5000) ga nginx'dan keladigan ulanishlar bunga tegmaydi (ular "yangi chiquvchi" emas).
+```
+# /etc/nftables.d/dokon-egress.nft (namuna). Faqat 18.2 dagi `dokon` foydalanuvchisi bor bo'lsa ishlaydi.
+table inet dokon_egress {
+    chain output {
+        type filter hook output priority filter; policy accept;
+        # dokon nomidan yangi TCP ulanish: faqat 3306 (MySQL). Qolgani darhol rad (tcp reset).
+        meta skuid "dokon" meta l4proto tcp tcp dport != 3306 ct state new reject with tcp reset
+    }
+}
+```
+Qo'llashdan oldin: (1) MySQL unix soket orqali emas, TCP (`DB_HOST=127.0.0.1`/`localhost`) bilan ulanishini va portini tekshiring; (2) ufw ham nftables ustida ishlaydi, alohida jadval unga tegmaydi, lekin avval `sudo nft list ruleset` ni saqlab qo'ying; (3) sinov: `sudo nft -c -f <fayl>` (faqat sintaksis), so'ng `sudo nft -f <fayl>`, sayt va `/api/categories` ishlashini tekshiring; (4) doimiy qilish: `/etc/nftables.conf` ga `include` qatori va `systemctl enable nftables`. Orqaga qaytarish: `sudo nft delete table inet dokon_egress`.
 Diqqat: `deploy.sh` hozircha unit'ga `User=$(id -un)` va repo yo'llarini yozadi; drop-in ularni `dokon` va `/opt` ga almashtiradi. `deploy.sh` ni `dokon`/`/opt` ga moslash keyingi bosqich (18-bo'lim).
 
 ---
@@ -516,7 +530,7 @@ SHOW GRANTS FOR 'dokon_app'@'localhost';
 ```
 Agar backup `Access denied ... PROCESS privilege ... tablespaces` desa: `scripts/backup-db.sh` dagi `mysqldump` ga `--no-tablespaces` qo'shing (yoki `GRANT PROCESS ON *.* TO 'dokon_admin'@'localhost';`).
 
-> **OGOHLANTIRISH: `.env` dagi `DB_USER` ni hozir `dokon_app` ga o'zgartirmang.** `deploy.sh` (migratsiyalar, `--rollback`) va `scripts/backup-db.sh` (dump, cron) **xuddi shu** `backend/.env` dagi `DB_USER`/`DB_PASSWORD` bilan ulanadi. `dokon_app` da DDL huquqi yo'q: keyingi deployda migratsiya `CREATE command denied` / `ALTER command denied` bilan to'xtaydi (zaxira olingan bo'ladi, lekin deploy chala qoladi).
+> **OGOHLANTIRISH: `.env` dagi `DB_USER` ni hozir `dokon_app` ga o'zgartirmang** (`backend/.env.example` ham shuning uchun hozirgi ishlaydigan nomni, `DB_USER=internet_dokon`, ko'rsatadi). `deploy.sh` (migratsiyalar, `--rollback`) va `scripts/backup-db.sh` (dump, cron) **xuddi shu** `backend/.env` dagi `DB_USER`/`DB_PASSWORD` bilan ulanadi. `dokon_app` da DDL huquqi yo'q: keyingi deployda migratsiya `CREATE command denied` / `ALTER command denied` bilan to'xtaydi (zaxira olingan bo'ladi, lekin deploy chala qoladi).
 > **Keyingi bosqich (kod hali moslanmagan):** `deploy.sh` va `backup-db.sh` ga migratsiya/backup uchun alohida ulanish ma'lumotlarini (masalan root'ga tegishli 600 ruxsatli alohida fayl, `DB_ADMIN_USER`/`DB_ADMIN_PASSWORD`) o'qishni o'rgatish kerak. Shundan keyingina `.env` da `DB_USER=dokon_app` bo'ladi. Ungacha `.env` dagi foydalanuvchi `dokon_admin` (yoki hozirgi, faqat `internet_dokon.*` ga huquqli foydalanuvchi) bo'lib turadi.
 
 **Oraliq variant (kod o'zgarishisiz, ixtiyoriy, serverda sinab ko'ring):** `.env` da `dokon_admin` qoladi (deploy.sh va backup uchun), backend esa systemd orqali `dokon_app` ni oladi. systemd keyingi `EnvironmentFile` dagi qiymatni ustun qo'yadi, `dotenv` esa mavjud muhit o'zgaruvchilarini bosib yozmaydi.
@@ -571,9 +585,9 @@ age-keygen -o ~/age-kalit.txt      # "Public key: age1..." chiqadi: shu OCHIQ ka
 Manzil tomoni: backup qabul qiladigan joyda alohida foydalanuvchi va papka `[TO'LDIRING: qabul qiluvchi server/kompyuter, foydalanuvchi, papka]`.
 
 **Kalitni cheklash (muhim):** serverdagi parolsiz kalit server buzilsa hujumchi qo'liga tushadi. Shuning uchun `ssh-copy-id` ISHLATMANG: u kalitga qabul qiluvchi tomonda to'liq shell beradi (hujumchi u yerdagi barcha nusxalarni o'chirishi yoki boshqa narsa qilishi mumkin). Uchta xavfsizroq usul (biri yetarli):
-1. **Eng xavfsizi, pull usuli:** qabul qiluvchi mashina (uy kompyuteringiz) cron bilan serverdan `rsync` orqali *o'zi tortib oladi*. Server qabul tomonga umuman kira olmaydi. Server tomonda o'sha kalit `authorized_keys` da `restrict,from="<uy-IP>",command="rrsync -ro ~/backups/internet-dokon"` bilan cheklanadi (faqat o'qish). Bu holda `backup-offsite.sh` kerak emas, shifrlash `backup-db.sh` da (DEPLOY.md "Backup shifrlash").
+1. **Eng xavfsizi, pull usuli (TAVSIYA, birinchi tanlov):** qabul qiluvchi mashina (uy kompyuteringiz) cron bilan serverdan `rsync` orqali *o'zi tortib oladi*. Server qabul tomonga umuman kira olmaydi. Server tomonda o'sha kalit `authorized_keys` da `restrict,from="<uy-IP>",command="rrsync -ro ~/backups/internet-dokon"` bilan cheklanadi (faqat o'qish). Bu holda `backup-offsite.sh` kerak emas, shifrlash `backup-db.sh` da (DEPLOY.md "Backup shifrlash").
 2. **Push, faqat bitta papkaga yozish (rrsync):** qabul tomonda `authorized_keys` ga kalitni qo'lda, cheklov bilan yozing (pastda). `rrsync` (rsync paketida: `/usr/bin/rrsync` yoki `/usr/share/doc/rsync/scripts/rrsync`) kalitga faqat shu papkaga rsync qilishga ruxsat beradi: shell yo'q, port yo'naltirish yo'q, boshqa papka yo'q.
-3. **Append-only:** qabul tomonda papkani `chattr +a` qilish yoki faqat qo'shishga ruxsat beradigan ombor (masalan `restic`/`borg` ning append-only rejimi): hujumchi eski nusxalarni o'chira olmaydi.
+3. **Append-only / snapshot (push usulida ham albatta qo'shing):** `-no-del` faqat o'chirishni to'sadi; bir xil nomli faylni qayta yozish baribir mumkin. Shuning uchun qabul tomonda: papkani `sudo chattr +a` qilish (yangi fayl qo'shiladi, mavjudini o'chirish/almashtirish mumkin emas), yoki fayl tizimi snapshot'lari (btrfs/zfs, kunlik), yoki faqat qo'shishga ruxsat beradigan ombor (`restic`/`borg` ning append-only rejimi), yoki qabul tomondagi cron kelgan fayllarni qabul foydalanuvchisi yoza olmaydigan papkaga ko'chirib turishi. Shunda hujumchi eski nusxalarni o'chira ham, buza ham olmaydi.
 
 **Serverda:**
 ```bash
@@ -584,9 +598,9 @@ cat ~/.ssh/offsite_backup.pub      # shu qatorni qabul tomonga QO'LDA, cheklov b
 ```
 **Qabul qiluvchi tomonda** (`<qabul-user>` ning `~/.ssh/authorized_keys` ga bitta qator; `<server-IP>` va papkani o'zingiznikiga almashtiring):
 ```
-restrict,from="<server-IP>",command="/usr/bin/rrsync -wo /srv/backups/sakuramori" ssh-ed25519 AAAA... sakuramori-backup
+restrict,from="<server-IP>",command="/usr/bin/rrsync -wo -no-del /srv/backups/sakuramori" ssh-ed25519 AAAA... sakuramori-backup
 ```
-(`-wo` = faqat yozish; rrsync yo'li `which rrsync` bilan tekshiring. Bu holda `OFFSITE_DEST` dagi papka rrsync papkasiga nisbatan: `<qabul-user>@<qabul-host>:./`.)
+(`-wo` = faqat yozish; `-no-del` = rsync'ning `--delete`/`--remove-*` parametrlari rad etiladi, ya'ni buzilgan server kalit bilan eski nusxalarni rsync orqali o'chira olmaydi. Opsiyalar papkadan OLDIN yoziladi; versiyangiz qo'llashini `rrsync -h` bilan tekshiring (rsync 3.2.4+ dagi Python rrsync'da bor). rrsync yo'li `which rrsync` bilan tekshiring. Bu holda `OFFSITE_DEST` dagi papka rrsync papkasiga nisbatan: `<qabul-user>@<qabul-host>:./`.)
 ```bash
 # Serverda sinov (host kaliti birinchi marta so'raladi: yes). Shell ochilmasligi kerak:
 ssh -i ~/.ssh/offsite_backup <qabul-user>@<qabul-host> true      # rrsync rad etadi: shu to'g'ri, kalit cheklangan
@@ -730,20 +744,31 @@ curl -s -o /dev/null -w '%{http_code}\n' https://sakuramori.uz/     # 200
 ```bash
 sudo useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin dokon
 id dokon
-# Kod: egasi [FOYDALANUVCHI] (git pull va deploy shu foydalanuvchi bilan), dokon faqat guruh orqali O'QIYDI
-sudo install -d -o [FOYDALANUVCHI] -g dokon -m 750 /opt/internet-dokon
-git clone <repo-manzili> /opt/internet-dokon        # yoki: rsync -a --exclude node_modules ~/internet-dokon/ /opt/internet-dokon/
-chmod -R g+rX,o-rwx /opt/internet-dokon
-cp -p ~/internet-dokon/backend/.env /opt/internet-dokon/backend/.env    # egasi [FOYDALANUVCHI], 600 qoladi
+# Kod: egasi [FOYDALANUVCHI] (git pull va deploy shu foydalanuvchi bilan), dokon faqat guruh orqali O'QIYDI.
+# 2750: setgid (2) tufayli ichida yaratiladigan HAR yangi fayl va papka avtomatik `dokon` guruhida bo'ladi
+# (git clone, git pull, npm ci ham). Shusiz yangi fayllar sizning guruhingizda qoladi va dokon ularni o'qiy olmaydi.
+sudo install -d -o [FOYDALANUVCHI] -g dokon -m 2750 /opt/internet-dokon
+umask 027                                             # yangi fayllar: egasi rw, guruh r, boshqalar hech narsa
+git clone <repo-manzili> /opt/internet-dokon          # bo'sh papkaga klon
+#   (yoki: rsync -a --no-group --exclude node_modules --exclude backend/.env ~/internet-dokon/ /opt/internet-dokon/)
+sudo chgrp -hR dokon /opt/internet-dokon              # ehtiyot uchun: guruh hamma joyda dokon (-h: symlink ortidan bormaydi)
+chmod -R g+rX,o-rwx /opt/internet-dokon               # guruh o'qiydi va papkalarga kiradi, boshqalar hech narsa
+install -m 600 ~/internet-dokon/backend/.env /opt/internet-dokon/backend/.env   # egasi [FOYDALANUVCHI], 600 (pastga qarang)
+sudo -u dokon find /opt/internet-dokon/backend ! -readable -print | head   # faqat backend/.env chiqishi kerak
 # Rasmlar papkasi: egasi dokon, guruh www-data, setgid (DEPLOY.md "Mahsulot rasmlari", A usul)
-sudo install -d -o dokon -g www-data -m 750  /var/lib/dokon
+sudo install -d -o root  -g root     -m 711  /var/lib/dokon          # ota papka faqat root'niki (deploy.sh ham shunday qiladi)
 sudo install -d -o dokon -g www-data -m 2750 /var/lib/dokon/uploads
-sudo chown -R dokon:www-data /var/lib/dokon/uploads
+sudo find /var/lib/dokon/uploads -xdev -mindepth 1 -maxdepth 1 -type f ! -type l -exec chown -h dokon:www-data {} +   # symlink ortidan bormaydi
 ```
-`.env` haqida: systemd `EnvironmentFile` ni **root** sifatida o'qib, qiymatlarni jarayonga beradi, shuning uchun `.env` egasi `[FOYDALANUVCHI]` (600) bo'lib qolishi mumkin va `dokon` faylni o'zi o'qiy olmaydi (yaxshi). `deploy.sh` ham uni o'qishi kerak (migratsiya, backup). Backend'dagi `dotenv` fayl o'qilmasa xato bermaydi (dotenv 16), lekin buni serverda tekshiring: xizmat ishga tushib, `/api/categories` 200 qaytarsin.
+**Har `git pull`/deploydan keyin servis o'qiy olmay qolish xavfi:** setgid papka yangi fayllarga `dokon` guruhini beradi, lekin ruxsatni umask belgilaydi. Shell'ingizda `umask 077` bo'lsa yoki kimdir fayllarni setgid'siz papkaga ko'chirsa, yangi fayllar (masalan `npm ci` dan keyingi `node_modules`) `dokon` uchun yopiq bo'ladi va xizmat `EACCES` / `Cannot find module` bilan yiqiladi (`journalctl -u internet-dokon`). Shuning uchun:
+- deploy'ni `umask 027` bilan yurgizing: `cd /opt/internet-dokon && (umask 027 && ./deploy.sh)`;
+- pull'dan keyin tekshiring: `find /opt/internet-dokon ! -group dokon -print -quit` hech narsa chiqarmasin; chiqsa: `sudo chgrp -hR dokon /opt/internet-dokon && chmod -R g+rX,o-rwx /opt/internet-dokon && chmod 600 /opt/internet-dokon/backend/.env`;
+- `sudo -u dokon find /opt/internet-dokon/backend ! -readable -print | head` faqat `backend/.env` ni ko'rsatsin.
+
+`.env` haqida (yagona to'g'ri variant): `backend/.env` egasi **`[FOYDALANUVCHI]` (deploy foydalanuvchisi), ruxsati `600`**, `dokon` uni o'qiy OLMAYDI. systemd `EnvironmentFile` ni **root** sifatida o'qib, qiymatlarni jarayonga beradi, shuning uchun `dokon` faylni o'zi o'qishi shart emas (yaxshi: buzilgan backend parolni fayldan o'qiy olmaydi, faqat o'z muhitidagini biladi). `deploy.sh` (migratsiya) va `backup-db.sh` (cron) deploy foydalanuvchisi nomidan ishlaydi va faylni o'qiydi; `deploy.sh` har deployda ruxsatni 600 ga qaytaradi. `.env` ni `dokon` ga bermang va guruhga ochmang (`chmod -R g+rX` dan keyin yana `chmod 600`). Backend'dagi `dotenv` fayl o'qilmasa xato bermaydi (dotenv 16), lekin buni serverda tekshiring: xizmat ishga tushib, `/api/categories` 200 qaytarsin.
 Node: `command -v node` `/usr/bin/node` bo'lsin (NodeSource paketi). nvm bilan o'rnatilgan bo'lsa, sandbox'da (`ProtectHome=true`) ko'rinmaydi.
 Keyin systemd sandbox drop-in'ni o'rnating: 11-bo'lim (`deploy/systemd/10-sandbox.conf`).
-**Orqaga qaytarish:** drop-in'ni o'chirish (11-bo'lim), xizmat yana eski yo'l va foydalanuvchi bilan ishlaydi; rasmlar papkasini `sudo chown -R [FOYDALANUVCHI]:www-data /var/lib/dokon/uploads`.
+**Orqaga qaytarish:** drop-in'ni o'chirish (11-bo'lim), xizmat yana eski yo'l va foydalanuvchi bilan ishlaydi; rasmlar papkasini qaytarish: `sudo chown -h [FOYDALANUVCHI]:www-data /var/lib/dokon/uploads && sudo find /var/lib/dokon/uploads -xdev -mindepth 1 -maxdepth 1 -type f ! -type l -exec chown -h [FOYDALANUVCHI]:www-data {} +`.
 
 **MUHIM: `deploy.sh` ni moslash (keyingi bosqich, hali qilinmagan).** `/opt` va `dokon` ga o'tgandan keyin `deploy.sh` ni ishga tushirishdan OLDIN kodni moslash kerak:
 - 2b qadami rasmlar papkasining egasini har deployda `$(id -un)` ga (ya'ni `[FOYDALANUVCHI]` ga) qaytaradi: `dokon` yoza olmay qoladi. Egasini `dokon` qilib qoldiradigan qilish kerak.

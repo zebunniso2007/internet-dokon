@@ -12,7 +12,8 @@
 # Himoya: `--delete` nishondagi ortiqcha fayllarni o'chiradi, shuning uchun nishon qat'iy cheklangan:
 #   - standart nishon /var/www/sakuramori: tasdiqsiz ruxsat;
 #   - /var/www/ ostidagi BOSHQA har qanday papka (boshqa saytlar): HAR DOIM rad etiladi, tasdiq bilan ham;
-#   - /var/www dan tashqari joy (masalan sinov uchun /tmp/...): faqat ALLOW_TARGET=<aynan shu yo'l> bilan;
+#   - sinov uchun faqat /tmp/<papka>: faqat ALLOW_TARGET=<aynan shu yo'l> bilan; boshqa har qanday joy rad etiladi;
+#   - yo'lda symlink (standart nishonning o'zi symlink bo'lsa ham), '.', '..', '//': rad etiladi;
 #   - bo'sh, "/", nisbiy yo'l, tizim papkalari, repo yoki repo/frontend ning o'zi: rad etiladi.
 # /uploads/ (rasm yuklash) `--delete` dan himoyalangan.
 set -euo pipefail
@@ -40,20 +41,28 @@ case "$TARGET" in /*) ;; *) echo "XATO: nishon mutlaq yo'l bo'lishi kerak: $TARG
 TARGET="${TARGET%/}"
 [ -n "$TARGET" ] || { echo "XATO: nishon '/' bo'lishi mumkin emas" >&2; exit 1; }
 REAL_TARGET="$(readlink -m "$TARGET")"
+# Yo'lda symlink, '.', '..' yoki '//' bo'lmasin: aks holda tekshiruvlar bir yo'lni, rsync esa boshqasini ko'radi
+# (masalan /var/www/sakuramori -> /srv/boshqa symlink bo'lsa, "standart" deb o'tib ketardi).
+[ "$REAL_TARGET" = "$TARGET" ] || { echo "XATO: nishon yo'lida symlink yoki '.', '..', '//' bor: $TARGET -> $REAL_TARGET. Haqiqiy yo'lni yozing." >&2; exit 1; }
+[ ! -L "$DEFAULT_TARGET" ] || { echo "XATO: standart nishon $DEFAULT_TARGET symlink. Xavfsizlik uchun rad etildi: haqiqiy papka bo'lsin." >&2; exit 1; }
 case "$REAL_TARGET" in
     /|/bin|/boot|/dev|/etc|/home|/lib|/lib64|/opt|/proc|/root|/run|/sbin|/srv|/sys|/usr|/var|/var/www)
         echo "XATO: xavfli nishon: $REAL_TARGET" >&2; exit 1 ;;
 esac
 # Nishon ruxsati: standart nishon tasdiqsiz; /var/www/<boshqa sayt> hech qachon; qolgani faqat aniq tasdiq bilan.
-if [ "$REAL_TARGET" != "$(readlink -m "$DEFAULT_TARGET")" ]; then
+if [ "$REAL_TARGET" != "$DEFAULT_TARGET" ]; then
     case "$REAL_TARGET" in
         /var/www/*)
             echo "XATO: $REAL_TARGET boshqa saytga tegishli bo'lishi mumkin. /var/www ichida faqat $DEFAULT_TARGET ga nashr qilinadi." >&2
             exit 1 ;;
     esac
-    ALLOWED=""
-    case "${ALLOW_TARGET:-}" in /*) ALLOWED="$(readlink -m "$ALLOW_TARGET")" ;; esac
-    if [ -z "$ALLOWED" ] || [ "$ALLOWED" != "$REAL_TARGET" ]; then
+    # Standartdan boshqa nishon: faqat /tmp/<nom> ostida (sinov uchun) va faqat aynan shu yo'lning tasdig'i bilan
+    case "$REAL_TARGET" in
+        /tmp/?*) ;;
+        *) echo "XATO: nishon standart emas: $REAL_TARGET. Faqat $DEFAULT_TARGET yoki sinov uchun /tmp/<papka> (ALLOW_TARGET bilan) mumkin." >&2
+           exit 1 ;;
+    esac
+    if [ "${ALLOW_TARGET:-}" != "$REAL_TARGET" ]; then
         echo "XATO: nishon standart emas: $REAL_TARGET. --delete u yerdagi ortiqcha fayllarni o'chiradi." >&2
         echo "      Ishonchingiz komil bo'lsa, aynan shu yo'lni tasdiqlang: ALLOW_TARGET=$REAL_TARGET $0 $REAL_TARGET" >&2
         exit 1

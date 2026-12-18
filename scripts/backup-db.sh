@@ -12,7 +12,8 @@
 #                   (cron qatorini deploy.sh boshqaradi, shuning uchun kalitni faylga yozish qulay).
 #   Maxfiy kalit (age-keygen yaratgan fayl) serverda BO'LMASIN: faqat sizning kompyuteringizda. Shunda server
 #   buzilsa ham eski nusxalarni o'qib bo'lmaydi. Ochish (kompyuteringizda): age -d -i kalit.txt fayl.sql.gz.age | gunzip
-#   Kalit yoki `age` dasturi yo'q bo'lsa: avvalgidek ochiq .sql.gz yoziladi va OGOHLANTIRISH chiqadi.
+#   Kalit umuman sozlanmagan bo'lsa (AGE_RECIPIENT ham, age-recipient fayli ham yo'q): ochiq .sql.gz va OGOHLANTIRISH.
+#   Sozlangan bo'lsa-yu shifrlab bo'lmasa (age yo'q, kalit noto'g'ri, age xato berdi): exit 1, hech qanday nusxa yozilmaydi.
 #   BACKUP_PLAINTEXT=1  shifrlamaslik (deploy.sh migratsiya oldidagi zaxira uchun ishlatadi: `--rollback --restore-db`
 #                   uni serverda maxfiy kalitsiz tiklashi kerak). Rasmlar arxivi (uploads-*.tar.gz) shifrlanmaydi:
 #                   rasmlar saytda baribir ochiq.
@@ -46,15 +47,23 @@ ENCRYPT=0
 if [ "${BACKUP_PLAINTEXT:-0}" = 1 ]; then
     echo "Eslatma: BACKUP_PLAINTEXT=1, nusxa shifrlanmaydi (deploy oldidagi zaxira)."
 else
-    if [ -z "${AGE_RECIPIENT:-}" ] && [ -f "$BACKUP_DIR/age-recipient" ]; then
-        AGE_RECIPIENT="$(grep -m1 -E '^age1' "$BACKUP_DIR/age-recipient" | tr -d '[:space:]' || true)"
+    # Shifrlash SOZLANGANMI: muhitda AGE_RECIPIENT bor yoki age-recipient fayli bor (bo'sh/buzuq bo'lsa ham).
+    # Sozlangan bo'lsa-yu shifrlab bo'lmasa: fail-closed, ochiq nusxa YOZILMAYDI va exit 1 (cron logida xato ko'rinadi).
+    AGE_CONFIGURED=0
+    if [ -n "${AGE_RECIPIENT:-}" ]; then
+        AGE_CONFIGURED=1
+    elif [ -e "$BACKUP_DIR/age-recipient" ]; then
+        AGE_CONFIGURED=1
+        AGE_RECIPIENT="$(grep -m1 -E '^age1' "$BACKUP_DIR/age-recipient" 2>/dev/null | tr -d '[:space:]' || true)"
     fi
-    if [ -z "${AGE_RECIPIENT:-}" ]; then
+    if [ "$AGE_CONFIGURED" = 0 ]; then
         echo "OGOHLANTIRISH: AGE_RECIPIENT berilmagan: nusxa SHIFRLANMADI (DEPLOY.md 'Backup shifrlash')." >&2
-    elif [[ ! "$AGE_RECIPIENT" =~ ^age1[a-z0-9]+$ ]]; then
-        echo "OGOHLANTIRISH: AGE_RECIPIENT 'age1...' ochiq kalitga o'xshamaydi: nusxa SHIFRLANMADI." >&2
+    elif [[ ! "${AGE_RECIPIENT:-}" =~ ^age1[a-z0-9]+$ ]]; then
+        echo "XATO: shifrlash sozlangan, lekin AGE_RECIPIENT ($BACKUP_DIR/age-recipient) 'age1...' ochiq kalitga o'xshamaydi. Nusxa OLINMADI (ochiq nusxa yozilmaydi)." >&2
+        exit 1
     elif ! command -v age >/dev/null 2>&1; then
-        echo "OGOHLANTIRISH: age o'rnatilmagan (sudo apt install age): nusxa SHIFRLANMADI." >&2
+        echo "XATO: shifrlash sozlangan, lekin age o'rnatilmagan (sudo apt install age). Nusxa OLINMADI (ochiq nusxa yozilmaydi)." >&2
+        exit 1
     else
         ENCRYPT=1
     fi

@@ -38,7 +38,7 @@ cd ~/internet-dokon && git pull && ./deploy.sh && ./scripts/publish-frontend.sh
 - Oldingi buyruq (`sudo rsync -a --delete frontend/ /var/www/sakuramori/`) o'rniga `scripts/publish-frontend.sh` ishlatiladi. U `frontend/` ni vaqtinchalik nusxaga ko'chiradi, **nusxada** barcha `?v=` ni yangi qiymatga almashtiradi (kesh yangilanadi) va `/var/www/sakuramori` ga rsync qiladi.
 - Repo papkasi o'zgarmaydi, shuning uchun serverda keyingi `git pull` hech qachon "local changes" xatosi bermaydi. (`bump-version.sh` ni serverdagi git papkada to'g'ridan-to'g'ri ISHLATMANG.)
 - Avval ko'rish: `./scripts/publish-frontend.sh -n` (quruq sinov, hech narsa yozilmaydi).
-- Nishon qat'iy cheklangan (`--delete` ortiqcha fayllarni o'chiradi): `/var/www/sakuramori` tasdiqsiz; `/var/www/` ostidagi **boshqa** papkalar (boshqa saytlar) har doim rad etiladi; `/var/www` dan tashqari joy (masalan sinov) faqat aniq tasdiq bilan: `ALLOW_TARGET=/tmp/sinov ./scripts/publish-frontend.sh /tmp/sinov`. Nishon `/`, bo'sh, tizim papkasi yoki repo papkasining o'zi bo'lsa ham rad etiladi. `/uploads/` (rasm yuklash) `--delete` dan himoyalangan.
+- Nishon qat'iy cheklangan (`--delete` ortiqcha fayllarni o'chiradi): `/var/www/sakuramori` tasdiqsiz; `/var/www/` ostidagi **boshqa** papkalar (boshqa saytlar) har doim rad etiladi; boshqa joy faqat sinov uchun `/tmp/<papka>` va aniq tasdiq bilan: `ALLOW_TARGET=/tmp/sinov ./scripts/publish-frontend.sh /tmp/sinov` (qolgan hamma yo'l rad etiladi). Nishon yo'lida symlink bo'lsa (standart `/var/www/sakuramori` ning o'zi symlink bo'lsa ham) rad etiladi. Nishon `/`, bo'sh, tizim papkasi yoki repo papkasining o'zi bo'lsa ham rad etiladi. `/uploads/` (rasm yuklash) `--delete` dan himoyalangan.
 - `.env` dagi mavjud qatorlarga **tegilmaydi**. Yetishmayotgan kalitlar oxiriga qo'shiladi (masalan `HOST`).
 - Baza ma'lumotlari saqlanadi: sxema faqat baza bo'sh bo'lsa yuklanadi. Yangi `migration_YYYYMMDD_*.sql` fayllar faqat bir marta qo'llanadi.
 - Xizmat qayta ishga tushiriladi. Cron qayta qo'shilmaydi.
@@ -70,37 +70,41 @@ Rasmlar diskda `/var/lib/dokon/uploads` da saqlanadi (`.env` dagi `UPLOAD_DIR`),
 
 1. Papka (agar `./deploy.sh` ni server rejimida yurgizgan bo'lsangiz, u buni o'zi qiladi; qo'lda ham xavfsiz):
 ```
-sudo mkdir -p /var/lib/dokon/uploads
-sudo chown "$USER":"$USER" /var/lib/dokon/uploads
-sudo chmod 750 /var/lib/dokon/uploads
+# Ota papka faqat root'niki (711): boshqa hech kim ichida nom almashtira yoki symlink qo'ya olmaydi,
+# backend va nginx ichiga kira oladi, lekin ro'yxatni ko'ra olmaydi. Bu papkada boshqa narsa saqlamang.
+sudo install -d -o root -g root -m 711 /var/lib/dokon
+sudo install -d -o "$USER" -g "$USER" -m 750 /var/lib/dokon/uploads    # faqat birinchi marta (mavjud papkaning guruhini almashtiradi)
 grep -q '^UPLOAD_DIR=' ~/internet-dokon/backend/.env || echo 'UPLOAD_DIR=/var/lib/dokon/uploads' >> ~/internet-dokon/backend/.env
 ```
+   `deploy.sh` yo'lni qat'iy tekshiradi (u `sudo` bilan `mkdir/chown/chmod` qiladi): standart `/var/lib/dokon/uploads` tasdiqsiz; boshqa yo'l faqat `ALLOW_UPLOAD_DIR=<aynan shu yo'l> ./deploy.sh` bilan va u ham tizim papkalari (`/`, `/etc`, `/usr`, `/var`, `/var/lib/<xizmat>`, `/home`, `/root`, `/opt`, `/boot`, `/tmp`, `/var/www` ...) bo'lmasligi, kamida 3 qismli (masalan `/srv/dokon/uploads`) bo'lishi kerak. Yo'lning birorta qismi symlink bo'lsa, papka haqiqiy papka bo'lmasa yoki ota papka root'niki bo'lmasa, deploy to'xtaydi (hech narsaning egasi o'zgarmaydi).
 2. nginx o'qiy olishi uchun. Ikki xavfsiz usuldan **bittasini** tanlang. Ikkalasida ham nginx (`www-data`) faqat shu papkani o'qiydi, boshqa fayllaringizga kira olmaydi. Nginx foydalanuvchisi `www-data` emas bo'lsa: `ps -o user= -C nginx | sort -u`.
 
    **A) setgid guruh (tavsiya, `acl` paketi kerak emas).** Papka guruhi `www-data`, setgid biti (`2` raqami) tufayli ichida yaratilgan har yangi fayl ham avtomatik `www-data` guruhida bo'ladi. Backend fayllarni `640` bilan yozadi: egasi o'qiydi/yozadi, `www-data` faqat o'qiydi, boshqalar hech narsa.
 ```
-# Hozir (backend sizning foydalanuvchingiz nomidan ishlaydi):
-sudo install -d -o "$USER" -g www-data -m 750  /var/lib/dokon
+# Hozir (backend sizning foydalanuvchingiz nomidan ishlaydi). Ota papka root'niki, 711 (1-qadam):
+sudo install -d -o root    -g root     -m 711  /var/lib/dokon
 sudo install -d -o "$USER" -g www-data -m 2750 /var/lib/dokon/uploads
-# Papkada eski rasmlar bo'lsa, ularni ham guruhga o'tkazing:
-sudo find /var/lib/dokon/uploads -type f -exec chgrp www-data {} + -exec chmod 640 {} +
+# Papkada eski rasmlar bo'lsa, ularni ham guruhga o'tkazing. Faqat oddiy fayllar (! -type l: symlink ortidan
+# bormaymiz, aks holda papkaga qo'yilgan symlink orqali tizim faylining guruhi/ruxsati o'zgarib ketardi),
+# faqat shu papkaning o'zida (-maxdepth 1: rasmlar ichki papkasiz saqlanadi), boshqa diskka o'tmasdan (-xdev).
+# chmod sudo'siz, fayl egasi sifatida (rasmlar sizniki); chgrp esa root kerak (siz www-data guruhida emassiz).
+find /var/lib/dokon/uploads -xdev -mindepth 1 -maxdepth 1 -type f ! -type l -user "$USER" -exec chmod 640 {} +
+sudo find /var/lib/dokon/uploads -xdev -mindepth 1 -maxdepth 1 -type f ! -type l -exec chgrp -h www-data {} +
 # Keyinchalik `dokon` tizim foydalanuvchisiga o'tganda (OPS.md "Xavfsizlik: keyingi qadamlar"): -o "$USER" o'rniga -o dokon
-#   sudo install -d -o dokon -g www-data -m 750  /var/lib/dokon
+#   sudo install -d -o root  -g root     -m 711  /var/lib/dokon
 #   sudo install -d -o dokon -g www-data -m 2750 /var/lib/dokon/uploads
-#   sudo chown -R dokon:www-data /var/lib/dokon/uploads
+#   sudo find /var/lib/dokon/uploads -xdev -mindepth 1 -maxdepth 1 -type f ! -type l -exec chown -h dokon:www-data {} +
 ```
-   Tekshirish: `stat -c '%A %U:%G' /var/lib/dokon/uploads` > `drwxr-s--- <egasi>:www-data` (`s` = setgid). `deploy.sh` mavjud papkaning guruhini o'zgartirmaydi (faqat egasini), shuning uchun bu sozlama deploylardan keyin ham saqlanadi.
+   Tekshirish: `stat -c '%A %U:%G' /var/lib/dokon/uploads` > `drwxr-s--- <egasi>:www-data` (`s` = setgid). `deploy.sh` mavjud papkaning guruhini o'zgartirmaydi (faqat egasini, `chown -h`, rekursiv emas), shuning uchun bu sozlama deploylardan keyin ham saqlanadi. Ota papkani esa har deployda `root:root 711` holatiga keltiradi.
 
    **B) ACL** (`acl` paketi):
 ```
 sudo apt install -y acl
-sudo chmod 750 /var/lib/dokon   # boshqa foydalanuvchilar papkani ko'ra olmasin; bu papkada boshqa narsa saqlamang
-sudo setfacl -m u:"$USER":x /var/lib/dokon     # backend (sizning foydalanuvchingiz) ichiga kira olsin
-sudo setfacl -m u:www-data:x /var/lib/dokon
+sudo install -d -o root -g root -m 711 /var/lib/dokon   # 1-qadamdagidek: ota papka root'niki
 sudo setfacl -m u:www-data:rx /var/lib/dokon/uploads
 sudo setfacl -d -m u:www-data:rx /var/lib/dokon/uploads
 ```
-   (`/var/lib/dokon` ga faqat `x`: ichidagi nomni bilsa kiradi, ro'yxatni ko'ra olmaydi. `-d` yangi fayllar uchun avtomatik o'qish huquqi.)
+   (`/var/lib/dokon` 711: hamma faqat `x` oladi, ya'ni ichidagi nomni bilsa kiradi, ro'yxatni ko'ra olmaydi; `uploads` ning o'zi 750, shuning uchun begonalar baribir kira olmaydi. `-d` yangi fayllar uchun avtomatik o'qish huquqi.)
 
    **Qilmang:** `www-data` ni o'z foydalanuvchingiz guruhiga qo'shish (`usermod -aG <user> www-data`): nginx sizning guruhingiz o'qiy oladigan HAMMA narsani (uy papka, `.env` nusxalari, zaxiralar) o'qiy boshlaydi. `chmod o+x/o+r` ham qilmang: papka hamma uchun ochiladi.
 3. nginx bloklari: `deploy/nginx/uploads-location.conf.snippet` ichidagi bloklarni (`/uploads/`, `/api/uploads`, `/api/auth/`, `/api/`) `sakuramori.uz` ning `server { ... }` ichiga qo'shing; snippet tepasidagi izohda yozilgan zonalarni (`limit_req_zone`, `limit_conn_zone`, `map`) esa sayt faylining **eng tepasiga**, `server {` dan oldin (bu http{} darajasi) qo'shing. Oldin `headers.conf.snippet` va `proxy.conf.snippet` ni `/etc/nginx/snippets/sakuramori-{headers,proxy}.conf` ga o'rnating (OPS.md 7.1 va 7.7). Yangi o'rnatishda `deploy/nginx/sakuramori.uz.conf` shabloni bularning hammasini allaqachon o'z ichiga oladi:
@@ -139,7 +143,8 @@ chmod 600 ~/backups/internet-dokon/age-recipient
 ```
    Kalit faylda turadi, chunki cron qatorini `deploy.sh` boshqaradi (qo'lda o'zgartirilgan qatorni qayta yozadi). Muhit o'zgaruvchisi `AGE_RECIPIENT=age1...` ham ishlaydi va fayldan ustun.
 3. Ochish (kompyuteringizda): `age -d -i ~/age-kalit.txt internet_dokon-<sana>.sql.gz.age | gunzip | head`.
-- Kalit yoki `age` dasturi bo'lmasa: avvalgidek ochiq `.sql.gz` yoziladi va logda `OGOHLANTIRISH ... SHIFRLANMADI` chiqadi.
+- Shifrlash umuman sozlanmagan bo'lsa (na `AGE_RECIPIENT`, na `age-recipient` fayli): avvalgidek ochiq `.sql.gz` yoziladi va logda `OGOHLANTIRISH ... SHIFRLANMADI` chiqadi.
+- Sozlangan bo'lsa-yu shifrlab bo'lmasa (`age` o'rnatilmagan, kalit `age1...` emas yoki `age` xato berdi): **nusxa olinmaydi**, skript `exit 1` bilan tugaydi va logda `XATO: shifrlash sozlangan...` chiqadi (ochiq nusxa jimgina yozilib qolmasin). `backup.log` ni kuzating.
 - **Istisno:** `deploy.sh` migratsiya oldidan oladigan zaxira (`BACKUP_PLAINTEXT=1`) ataylab shifrlanmaydi: `./deploy.sh --rollback --restore-db` uni serverda, maxfiy kalitsiz tiklashi kerak. Bu fayllar ham 14 kundan keyin o'chadi.
 - Shifrlangan kunlik nusxani serverda tiklab **bo'lmaydi** (kalit serverda yo'q). Tiklash kerak bo'lsa: kompyuteringizda yechib, ochiq `.sql.gz` ni serverga `scp` qiling, tiklagach o'chiring.
 - `scripts/backup-offsite.sh` allaqachon shifrlangan `.age` faylni qayta shifrlamasdan yuboradi. Rasmlar arxivi (`uploads-*.tar.gz`) shifrlanmaydi (rasmlar saytda baribir ochiq).
