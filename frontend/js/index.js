@@ -4,6 +4,8 @@ let currentPage = 1;
 let loadSeq = 0; // eski so'rov javobi yangisini bosib ketmasligi uchun
 let searchTimer = null;
 
+// Bitta mahsulot kartasining HTML matnini yasaydi (rasm, nom, narx; ombor 0 bo'lsa 'Tugagan' belgisi bilan).
+// Kirish: p (mahsulot obyekti). Chiqish: kartaning HTML matni (matn).
 function cardHtml(p) {
     // Ombor 0 bo'lsa kartada "Tugagan" belgisi
     const soldOut = (Number(p.stock_qty) || 0) <= 0;
@@ -56,6 +58,8 @@ function renderGrid(products, append = false) {
     if (window.Brand && window.Brand.reveal) window.Brand.reveal(grid);
 }
 
+// Kategoriyalarni API dan oladi va filtr tanlovi hamda kategoriya doiralariga qo'shadi.
+// Kirish: yo'q (API /categories). Chiqish: yo'q, DOM yangilanadi.
 async function loadCategories() {
     const select = document.getElementById('category-filter');
     const container = document.getElementById('category-filter-container');
