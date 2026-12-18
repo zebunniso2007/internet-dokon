@@ -26,7 +26,7 @@ Node.js + Express + MySQL (baza nomi: `internet_dokon`).
 
 **MySQL'da ustun nomlari aynan schema'dagidek — kichik harfda** qaytadi (`p.name`, `p.price`...).
 
-Shuning uchun frontend'dagi JS fayllarini ham shunga moslab yangiladim — pastdagi `internet-dokon-frontend-mysql.zip`'ni torting, u aynan shu backend bilan ishlaydi.
+Frontend shu nomlarga moslangan va shu repodagi `../frontend/` papkasida turibdi (alohida arxiv yuklab olish shart emas). API hujjati: [API.md](../API.md), ishga tushirish: [README.md](../README.md).
 
 Birinchi admin yaratish avvalgidek:
 ```sql

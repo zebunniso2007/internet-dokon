@@ -6,7 +6,7 @@ Buyruqlarni serverda siz o'zingiz bajarasiz. Hech narsani ko'r-ko'rona nusxalama
 Belgilar:
 - `[TO'LDIRING: ...]` degani: bu ma'lumot repoda yo'q, serverda o'zingiz tekshirib, o'rniga yozasiz.
 - Repoda tasdiqlangan: domen `sakuramori.uz`, backend `127.0.0.1:5000`, xizmat nomi `internet-dokon`, backup `~/backups/internet-dokon` (cron 03:30, 14 kun), nginx fayli odatda `/etc/nginx/sites-available/sakuramori.uz`.
-- Serverda boshqa ilovalar ham bor (TASKS.md: nginx 80/443, portlar 3000, 8000, 8790, 8888). Ularga zarar bermang: ufw va nginx global o'zgarishlarini ehtiyotkorlik bilan qiling.
+- Serverda boshqa ilovalar ham bor (docs/TASKS.md: nginx 80/443, portlar 3000, 8000, 8790, 8888). Ularga zarar bermang: ufw va nginx global o'zgarishlarini ehtiyotkorlik bilan qiling.
 
 > **Oltin qoida:** har o'zgarishdan oldin eski holatning nusxasini oling, o'zgarishdan keyin tekshiring, buzilsa orqaga qaytaring.
 > nginx uchun doim: `sudo nginx -t` muvaffaqiyatli bo'lsa **keyin** `sudo systemctl reload nginx`.
@@ -278,11 +278,11 @@ Kutilgan: `Server: nginx` (versiyasiz), sarlavhalar bor, `Content-Encoding: gzip
 
 **Nima uchun:** CSP brauzerga "faqat shu manbalardan kod/rasm yuklan" deydi; XSS zararini kamaytiradi. Noto'g'ri yozilsa sayt buziladi, shuning uchun avval **Report-Only**: hech narsani to'smaydi, faqat brauzer konsolida "bunday bo'lardi" deb ko'rsatadi.
 
-Frontend inline `<script>`, `onclick=`, `style=` va Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) ishlatadi, shuning uchun `'unsafe-inline'` kerak. Mahsulot rasmlari tashqi `https:` va `http:` URL bo'lishi mumkin.
+Frontend inline `<script>`, `onclick=`, `style=` va Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) ishlatadi, shuning uchun `'unsafe-inline'` kerak. Mahsulot rasmlari tashqi `https:` URL bo'lishi mumkin (`http://` manzilni backend qabul qilmaydi).
 
 HTTPS blokka qo'shing (bitta uzun qator):
 ```nginx
-add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https: http:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+add_header Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
 ```
 `sudo nginx -t && sudo systemctl reload nginx`.
 

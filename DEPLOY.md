@@ -90,7 +90,7 @@ sudo install -d -o "$USER" -g www-data -m 2750 /var/lib/dokon/uploads
 # chmod sudo'siz, fayl egasi sifatida (rasmlar sizniki); chgrp esa root kerak (siz www-data guruhida emassiz).
 find /var/lib/dokon/uploads -xdev -mindepth 1 -maxdepth 1 -type f ! -type l -user "$USER" -exec chmod 640 {} +
 sudo find /var/lib/dokon/uploads -xdev -mindepth 1 -maxdepth 1 -type f ! -type l -exec chgrp -h www-data {} +
-# Keyinchalik `dokon` tizim foydalanuvchisiga o'tganda (OPS.md "Xavfsizlik: keyingi qadamlar"): -o "$USER" o'rniga -o dokon
+# Keyinchalik `dokon` tizim foydalanuvchisiga o'tganda (docs/OPS.md "Xavfsizlik: keyingi qadamlar"): -o "$USER" o'rniga -o dokon
 #   sudo install -d -o root  -g root     -m 711  /var/lib/dokon
 #   sudo install -d -o dokon -g www-data -m 2750 /var/lib/dokon/uploads
 #   sudo find /var/lib/dokon/uploads -xdev -mindepth 1 -maxdepth 1 -type f ! -type l -exec chown -h dokon:www-data {} +
@@ -107,7 +107,7 @@ sudo setfacl -d -m u:www-data:rx /var/lib/dokon/uploads
    (`/var/lib/dokon` 711: hamma faqat `x` oladi, ya'ni ichidagi nomni bilsa kiradi, ro'yxatni ko'ra olmaydi; `uploads` ning o'zi 750, shuning uchun begonalar baribir kira olmaydi. `-d` yangi fayllar uchun avtomatik o'qish huquqi.)
 
    **Qilmang:** `www-data` ni o'z foydalanuvchingiz guruhiga qo'shish (`usermod -aG <user> www-data`): nginx sizning guruhingiz o'qiy oladigan HAMMA narsani (uy papka, `.env` nusxalari, zaxiralar) o'qiy boshlaydi. `chmod o+x/o+r` ham qilmang: papka hamma uchun ochiladi.
-3. nginx bloklari: `deploy/nginx/uploads-location.conf.snippet` ichidagi bloklarni (`/uploads/`, `/api/uploads`, `/api/auth/`, `/api/`) `sakuramori.uz` ning `server { ... }` ichiga qo'shing; snippet tepasidagi izohda yozilgan zonalarni (`limit_req_zone`, `limit_conn_zone`, `map`) esa sayt faylining **eng tepasiga**, `server {` dan oldin (bu http{} darajasi) qo'shing. Oldin `headers.conf.snippet` va `proxy.conf.snippet` ni `/etc/nginx/snippets/sakuramori-{headers,proxy}.conf` ga o'rnating (OPS.md 7.1 va 7.7). Yangi o'rnatishda `deploy/nginx/sakuramori.uz.conf` shabloni bularning hammasini allaqachon o'z ichiga oladi:
+3. nginx bloklari: `deploy/nginx/uploads-location.conf.snippet` ichidagi bloklarni (`/uploads/`, `/api/uploads`, `/api/auth/`, `/api/`) `sakuramori.uz` ning `server { ... }` ichiga qo'shing; snippet tepasidagi izohda yozilgan zonalarni (`limit_req_zone`, `limit_conn_zone`, `map`) esa sayt faylining **eng tepasiga**, `server {` dan oldin (bu http{} darajasi) qo'shing. Oldin `headers.conf.snippet` va `proxy.conf.snippet` ni `/etc/nginx/snippets/sakuramori-{headers,proxy}.conf` ga o'rnating (docs/OPS.md 7.1 va 7.7). Yangi o'rnatishda `deploy/nginx/sakuramori.uz.conf` shabloni bularning hammasini allaqachon o'z ichiga oladi:
 ```
 sudo cp /etc/nginx/sites-available/sakuramori.uz /etc/nginx/sites-available/sakuramori.uz.bak-$(date +%Y%m%d)   # zaxira
 sudo nano /etc/nginx/sites-available/sakuramori.uz        # snippet'ni qo'shing
@@ -191,7 +191,7 @@ Eslatmalar:
 - `curl -s http://127.0.0.1:5000/` JSON javob beradi.
 
 ## Server xavfsizligi
-SSH, ufw, fail2ban, nginx sarlavhalari, MySQL, backup nusxasi va tiklash mashqi: **`OPS.md`** (qadamma-qadam, orqaga qaytarish bilan).
+SSH, ufw, fail2ban, nginx sarlavhalari, MySQL, backup nusxasi va tiklash mashqi: **`docs/OPS.md`** (qadamma-qadam, orqaga qaytarish bilan).
 
 ## Foydali buyruqlar
 | Nima | Buyruq |
@@ -201,7 +201,7 @@ SSH, ufw, fail2ban, nginx sarlavhalari, MySQL, backup nusxasi va tiklash mashqi:
 | Qayta ishga tushirish | `sudo systemctl restart internet-dokon` |
 | Backup qo'lda (baza + rasmlar) | `./scripts/backup-db.sh` |
 | Backup tiklash | `gunzip -c ~/backups/internet-dokon/<fayl>.sql.gz \| sudo mysql internet_dokon` (avval zaxira oling!) |
-| Backup tiklashni sinash | `OPS.md` 14-bo'lim (vaqtinchalik bazaga, asosiyga tegmaydi) |
+| Backup tiklashni sinash | `docs/OPS.md` 14-bo'lim (vaqtinchalik bazaga, asosiyga tegmaydi) |
 
 ## Eslatmalar
 - `TRUST_PROXY=1` nginx ortida bo'lishi shart. Aks holda limitlar barcha foydalanuvchilar uchun umumiy bo'lib qoladi.
