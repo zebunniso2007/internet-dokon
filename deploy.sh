@@ -631,8 +631,9 @@ if [ "$ok" = 1 ]; then
     # Frontend: nginx repo/frontend dan emas, alohida papkadan (FRONTEND_DIR) xizmat qilsa, shu yerga nashr qilinadi
     if [ "$NO_FRONTEND" = 0 ] && [ "$FRONTEND_DIR" != "$ROOT/frontend" ]; then
         say "Frontend nashr qilinmoqda: $FRONTEND_DIR"
-        PUB_SUDO=""; [ -w "$FRONTEND_DIR" ] || PUB_SUDO="$SUDO"
-        $PUB_SUDO env TARGET="$FRONTEND_DIR" "$ROOT/scripts/publish-frontend.sh" || die "Frontend nashri muvaffaqiyatsiz (backend yangilangan). Qayta urinish: TARGET=$FRONTEND_DIR ./scripts/publish-frontend.sh"
+        # Skript butunlay sudo bilan EMAS: u o'zi faqat kerakli buyruqlarni (mkdir, rsync) nishon yozilmasa sudo bilan
+        # ko'taradi. Nusxa, ?v= yangilash (bump-version.sh) va tekshiruvlar oddiy foydalanuvchi nomidan bajariladi.
+        TARGET="$FRONTEND_DIR" "$ROOT/scripts/publish-frontend.sh" || die "Frontend nashri muvaffaqiyatsiz (backend yangilangan). Qayta urinish: TARGET=$FRONTEND_DIR ./scripts/publish-frontend.sh"
     elif [ "$FRONTEND_DIR" = "$ROOT/frontend" ]; then
         say "Frontend: nginx repo/frontend dan xizmat qiladi, alohida nashr kerak emas"
     fi
