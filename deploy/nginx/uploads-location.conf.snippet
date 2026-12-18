@@ -20,8 +20,9 @@
 #   4) proxy_pass porti .env dagi PORT bilan bir xil bo'lsin (standart 5000).
 
 # 1) Yuklangan rasmlar: faqat <32 hex>.jpg|png|webp, faqat 3 MIME turi, qattiq CSP. ^~ : regex location'lar chetlab o'tolmaydi.
+#    Regex oxiri \z ($ emas): $ oxirgi yangi qatorni ham qabul qiladi (/uploads/<hex>.png%0A).
 location ^~ /uploads/ {
-    if ($uri !~ "^/uploads/[0-9a-f]{32}\.(jpg|png|webp)$") {
+    if ($uri !~ "^/uploads/[0-9a-f]{32}\.(jpg|png|webp)\z") {
         return 404;
     }
     alias /var/lib/dokon/uploads/;
