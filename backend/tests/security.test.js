@@ -2,13 +2,14 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const jwt = require('jsonwebtoken');
-const { createContext, PREFIX, rnd } = require('./helpers');
+const { createContext, PREFIX, PRODUCT_DEFAULTS, rnd } = require('./helpers');
 const { execute } = require('../src/config/db');
 const errorHandler = require('../src/middleware/errorHandler');
 const { resetLoginAttempts, settings } = require('../src/middleware/loginRateLimit');
 
 const ctx = createContext();
 let seller;
+let cat;
 let base;
 
 before(async () => {
@@ -16,6 +17,7 @@ before(async () => {
     base = `http://127.0.0.1:${ctx.server.address().port}`;
     resetLoginAttempts();
     seller = await ctx.makeUser({ role: 'seller' });
+    cat = await ctx.makeCategory();
 });
 after(() => ctx.stop());
 
@@ -141,17 +143,19 @@ test('requireAuth: token ichidagi rol emas, bazadagi rol ishlatiladi', async () 
 // --- Mahsulot validatsiyasi ---
 
 test('mahsulot yaratish: noto\'g\'ri qiymatlar 400', async () => {
+    // Boshqa maydonlar to'g'ri, faqat bittasi noto'g'ri: shunda 400 aynan shu sababdan bo'ladi
+    const valid = () => ({ ...PRODUCT_DEFAULTS, name: pname(), category_id: cat.id });
     const bad = [
-        { name: pname(), price: -5 },
-        { name: pname(), price: 0 },
-        { name: pname(), price: 'abc' },
-        { name: 'a'.repeat(201), price: 5 },
-        { name: '   ', price: 5 },
-        { name: pname(), price: 5, image_url: 'javascript:alert(1)' },
-        { name: pname(), price: 5, image_url: 'ftp://x.uz/a.png' },
-        { name: pname(), price: 5, stock_qty: -1 },
-        { name: pname(), price: 5, stock_qty: 1.5 },
-        { name: pname(), price: 5, stock_qty: 'ko\'p' }
+        { ...valid(), price: -5 },
+        { ...valid(), price: 0 },
+        { ...valid(), price: 'abc' },
+        { ...valid(), name: 'a'.repeat(201) },
+        { ...valid(), name: '   ' },
+        { ...valid(), image_url: 'javascript:alert(1)' },
+        { ...valid(), image_url: 'ftp://x.uz/a.png' },
+        { ...valid(), stock_qty: -1 },
+        { ...valid(), stock_qty: 1.5 },
+        { ...valid(), stock_qty: 'ko\'p' }
     ];
     for (const body of bad) {
         const r = await ctx.api('POST', '/api/products', { token: seller.token, body });
@@ -159,24 +163,24 @@ test('mahsulot yaratish: noto\'g\'ri qiymatlar 400', async () => {
         assert.ok(r.body.message);
     }
     const ok = await ctx.api('POST', '/api/products', {
-        token: seller.token, body: { name: pname(), price: '12.5', stock_qty: '3', image_url: 'https://example.test/a.png' }
+        token: seller.token, body: { ...valid(), price: '12500', stock_qty: '3', image_url: 'https://example.test/a.png' }
     });
     assert.equal(ok.status, 201);
 });
 
 test('mahsulot yangilash: maydon yetishmasa 400 (500 emas), noto\'g\'ri qiymat 400', async () => {
-    const p = await ctx.makeProduct(seller, { price: 10, stock: 7 });
+    const p = await ctx.makeProduct(seller, { price: 1000, stock: 7, categoryId: cat.id });
     const put = (body) => ctx.api('PUT', `/api/products/${p.id}`, { token: seller.token, body });
     assert.equal((await put({})).status, 400);
     assert.equal((await put({ name: p.name })).status, 400);
     assert.equal((await put({ name: p.name, price: -1 })).status, 400);
-    assert.equal((await put({ name: p.name, price: 5, image_url: 'javascript:alert(1)' })).status, 400);
-    assert.equal((await put({ name: p.name, price: 5, stock_qty: -3 })).status, 400);
-    // faqat name va price: boshqa maydonlar o'zgarmaydi
-    const r = await put({ name: p.name, price: 15 });
+    assert.equal((await put({ name: p.name, price: 1500, image_url: 'javascript:alert(1)' })).status, 400);
+    assert.equal((await put({ name: p.name, price: 1500, stock_qty: -3 })).status, 400);
+    // faqat name va price: boshqa maydonlar o'zgarmaydi (eski tavsif, kategoriya, rasm saqlanadi)
+    const r = await put({ name: p.name, price: 1500 });
     assert.equal(r.status, 200);
     const got = await ctx.api('GET', `/api/products/${p.id}`);
-    assert.equal(Number(got.body.price), 15);
+    assert.equal(Number(got.body.price), 1500);
     assert.equal(got.body.stock_qty, 7);
 });
 
@@ -246,9 +250,12 @@ test('JSON limit: 100kb dan katta tana 413, buzuq JSON 400', async () => {
     assert.equal(broken.status, 400);
 });
 
-test('mahsulot: narx 0.01 dan kichik (0.004) 400 bo\'ladi', async () => {
-    const r = await ctx.api('POST', '/api/products', {
-        token: seller.token, body: { name: pname(), price: 0.004, stock_qty: 1 }
-    });
-    assert.equal(r.status, 400);
+test('mahsulot: narx 1000 dan kam yoki kasr bo\'lsa 400 bo\'ladi', async () => {
+    for (const price of [0.004, 0.01, 999, 999.99, 1000.5]) {
+        const r = await ctx.api('POST', '/api/products', {
+            token: seller.token,
+            body: { ...PRODUCT_DEFAULTS, name: pname(), price, stock_qty: 1, category_id: cat.id }
+        });
+        assert.equal(r.status, 400, String(price));
+    }
 });
