@@ -67,13 +67,17 @@ test('POST /products: qisqa nom, qisqa tavsif, kategoriyasiz, rasmsiz, arzon nar
         assert.match(r.body.message, re, nom);
     }
     // chegaraviy to'g'ri qiymatlar: nom 3 belgi, tavsif 10 belgi, narx 1000
-    const edge = await ctx.api('POST', '/api/products', {
-        token: seller.token,
-        body: { ...valid(), name: 'abc', description: '1234567890', price: 1000 }
-    });
-    assert.equal(edge.status, 201);
-    // 3 belgili nom wave_test_ bilan boshlanmaydi, shuning uchun umumiy tozalash uni topolmaydi: o'zimiz o'chiramiz
-    await execute('DELETE FROM products WHERE name = ? AND seller_id = ?', ['abc', seller.id]);
+    try {
+        const edge = await ctx.api('POST', '/api/products', {
+            token: seller.token,
+            body: { ...valid(), name: 'abc', description: '1234567890', price: 1000 }
+        });
+        assert.equal(edge.status, 201);
+    } finally {
+        // 3 belgili nom wave_test_ bilan boshlanmaydi, shuning uchun umumiy tozalash uni topolmaydi:
+        // assert yiqilsa ham o'zimiz o'chiramiz
+        await execute('DELETE FROM products WHERE name = ? AND seller_id = ?', ['abc', seller.id]);
+    }
     // juda katta narx rad etiladi
     const huge = await ctx.api('POST', '/api/products', { token: seller.token, body: { ...valid(), price: 100000000 } });
     assert.equal(huge.status, 400);
