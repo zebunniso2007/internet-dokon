@@ -796,6 +796,13 @@ main[tabindex="-1"]:focus { outline: none; }
     .nav-icon { flex-direction: row; gap: 6px; padding: 6px 10px; }
     .nav-label { font-size: 14px; }
 }
+/* Savat soni belgisi "Savat" yozuviga tegmasin: belgi o'ziga joy oladi va o'ngga suriladi */
+#cart-count { top: 0; right: -4px; }
+@media (min-width: 768px) {
+    /* Yozuv yonida: belgi uchun o'ng tomondan bo'sh joy qoldiriladi */
+    a.nav-icon[href="cart.html"] { padding-right: 30px; }
+    #cart-count { top: 50%; right: 4px; margin-top: -10px; }
+}
 
 /* ===== R2: fayl tanlash tugmasi ===== */
 .file-input-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); opacity: 0; }
