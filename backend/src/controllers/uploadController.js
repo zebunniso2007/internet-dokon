@@ -10,6 +10,7 @@ const upload = multer({
     limits: { fileSize: MAX_UPLOAD_BYTES, files: 1, fields: 5, parts: 6 }
 }).single('image');
 
+// Kirish: status (HTTP kodi) va message (mijozga ko'rinadigan matn). Chiqish: status xossali Error obyekti, next(err) ga uzatiladi.
 function httpError(status, message) {
     const err = new Error(message);
     err.status = status;
