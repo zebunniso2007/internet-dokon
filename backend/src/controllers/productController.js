@@ -121,6 +121,15 @@ const MAX_IMAGE_URL_LENGTH = 500;
 const MAX_DESCRIPTION_LENGTH = 1000;
 const ER_NO_REFERENCED_ROW = 1452; // category_id mavjud emas (FK)
 
+// Loyiha ichidagi demo rasmlar: faqat /assets/demo/<kichik-lotin-nom>.(jpg|png|webp). Boshqa /assets/ yo'llariga ruxsat yo'q;
+// "/", "..", katta harf va ichki papka (a/b.jpg) rad etiladi.
+const DEMO_IMAGE_RE = /^\/assets\/demo\/[a-z0-9][a-z0-9-]*\.(jpg|png|webp)$/;
+
+// Kirish: istalgan qiymat. Chiqish: demo rasm yo'li (DEMO_IMAGE_RE) bo'lsa true, aks holda false.
+function isDemoImageUrl(url) {
+    return typeof url === 'string' && DEMO_IMAGE_RE.test(url);
+}
+
 // Kirish: istalgan qiymat. Chiqish: undefined, null yoki bo'sh satr bo'lmasa true, aks holda false.
 const isGiven = (v) => v !== undefined && v !== null && v !== '';
 
@@ -132,8 +141,9 @@ function toNumber(v) {
 }
 
 // Xato bo'lsa { error }, aks holda { value } qaytaradi.
-// current - update da berilmagan ixtiyoriy maydonlar uchun eski qiymatlar
-function validateProduct(body, current = {}) {
+// current - update da berilmagan ixtiyoriy maydonlar uchun eski qiymatlar.
+// requireImage - rasm majburiymi: yangi mahsulotda (POST) true, tahrirlashda (PUT) false
+function validateProduct(body, current = {}, { requireImage = true } = {}) {
     const { name, description, price, stock_qty, category_id, image_url } = body || {};
 
     if (typeof name !== 'string' || name.trim().length < MIN_NAME_LENGTH) {
@@ -163,23 +173,24 @@ function validateProduct(body, current = {}) {
         stock = n;
     }
 
+    // Rasm berilmasa (yoki bo'sh bo'lsa) eski qiymat saqlanadi; yangi mahsulotda eski qiymat yo'q
     let image = current.image_url ?? null;
-    if (image_url !== undefined) {
-        image = null;
-        if (isGiven(image_url)) {
-            // Ruxsat: faqat https:// manzil (http:// rad etiladi) YOKI o'zimiz yuklagan aniq shakldagi /uploads/<32 hex>.<jpg|png|webp>
-            if (typeof image_url !== 'string'
-                || !(/^https:\/\//i.test(image_url.trim()) || isLocalImageUrl(image_url.trim()))) {
-                return { error: 'Rasm manzili https:// bilan boshlanishi yoki yuklangan rasm bo\'lishi kerak' };
-            }
-            if (image_url.trim().length > MAX_IMAGE_URL_LENGTH) {
-                return { error: `Rasm manzili ${MAX_IMAGE_URL_LENGTH} belgidan oshmasligi kerak` };
-            }
-            image = image_url.trim();
+    // Faqat bo'sh joydan iborat matn ham "berilmagan" hisoblanadi
+    const imageGiven = typeof image_url === 'string' ? image_url.trim() !== '' : isGiven(image_url);
+    if (imageGiven) {
+        // Ruxsat: faqat https:// manzil (http:// rad etiladi) YOKI o'zimiz yuklagan aniq shakldagi /uploads/<32 hex>.<jpg|png|webp>
+        // YOKI loyiha ichidagi demo rasm /assets/demo/<nom>.<jpg|png|webp>
+        if (typeof image_url !== 'string'
+            || !(/^https:\/\//i.test(image_url.trim()) || isLocalImageUrl(image_url.trim()) || isDemoImageUrl(image_url.trim()))) {
+            return { error: 'Rasm manzili https:// bilan boshlanishi yoki yuklangan rasm bo\'lishi kerak' };
         }
+        if (image_url.trim().length > MAX_IMAGE_URL_LENGTH) {
+            return { error: `Rasm manzili ${MAX_IMAGE_URL_LENGTH} belgidan oshmasligi kerak` };
+        }
+        image = image_url.trim();
     }
-    // Rasm majburiy: yangi mahsulotda ham, tahrirlashda ham (eski qiymat bo'lmasa ham)
-    if (!image) {
+    // Rasm majburiyligi FAQAT yangi mahsulotga tegishli (tahrirlashda eski rasm saqlanadi)
+    if (requireImage && !image) {
         return { error: 'Mahsulot rasmi majburiy (rasm yuklang yoki https:// havola kiriting)' };
     }
 
@@ -256,7 +267,7 @@ async function create(req, res, next) {
 }
 
 // PUT /api/products/:id (faqat o'z mahsuloti yoki admin)
-// Nom, tavsif, narx, kategoriya va rasm majburiy; berilmagan (undefined) maydonlar eski qiymatini saqlaydi
+// Nom, tavsif, narx va kategoriya majburiy; berilmagan maydonlar (rasm bo'sh bo'lsa ham) eski qiymatini saqlaydi
 async function update(req, res, next) {
     try {
         const existing = await execute(
@@ -269,7 +280,7 @@ async function update(req, res, next) {
         if (req.user.role !== 'admin' && existing[0].seller_id !== req.user.id) {
             return res.status(403).json({ message: 'Bu mahsulot sizga tegishli emas' });
         }
-        const { error, value: p } = validateProduct(req.body, existing[0]);
+        const { error, value: p } = validateProduct(req.body, existing[0], { requireImage: false });
         if (error) {
             return res.status(400).json({ message: error });
         }
@@ -339,4 +350,4 @@ async function remove(req, res, next) {
     }
 }
 
-module.exports = { getAll, getMine, getById, create, update, remove };
+module.exports = { getAll, getMine, getById, create, update, remove, validateProduct, isDemoImageUrl };

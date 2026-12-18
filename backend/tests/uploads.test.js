@@ -177,10 +177,12 @@ test('rasm almashtirilganda eski fayl o\'chadi, yangisi qoladi', async () => {
     // bir xil url qayta yuborilsa - saqlanadi
     await ctx.api('PUT', `/api/products/${p.id}`, { token: seller.token, body: pbody({ name: p.name, price: 1600, image_url: b }) });
     assert.ok(fs.existsSync(fileOf(b)));
-    // rasm majburiy: bo'sh qilib bo'lmaydi (400), shuning uchun fayl ham o'chmaydi
+    // tahrirlashda rasm bo'sh yuborilsa eski rasm saqlanadi (200), fayl ham o'chmaydi
     const empty = await ctx.api('PUT', `/api/products/${p.id}`, { token: seller.token, body: pbody({ name: p.name, image_url: '' }) });
-    assert.equal(empty.status, 400);
+    assert.equal(empty.status, 200);
     assert.ok(fs.existsSync(fileOf(b)));
+    const after = await ctx.api('GET', `/api/products/${p.id}`);
+    assert.equal(after.body.image_url, b);
 });
 
 test('mahsulot o\'chirilganda fayl o\'chadi; tashqi (http) url fayl o\'chirmaydi', async () => {

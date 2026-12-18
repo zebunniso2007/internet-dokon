@@ -94,7 +94,8 @@ test('PUT /products/:id: tahrirlashda ham majburiy maydonlar tekshiriladi', asyn
     assert.equal((await put({ ...valid, name: 'ab' })).status, 400);
     assert.equal((await put({ ...valid, description: 'qisqa' })).status, 400);
     assert.equal((await put({ ...valid, category_id: null })).status, 400);
-    assert.equal((await put({ ...valid, image_url: '' })).status, 400);
+    // rasm bo'sh bo'lsa xato emas: eski rasm saqlanadi (batafsil: pastdagi alohida testlar)
+    assert.equal((await put({ ...valid, image_url: '' })).status, 200);
     assert.equal((await put({ ...valid, image_url: 'http://example.test/a.png' })).status, 400);
     assert.equal((await put({ ...valid, image_url: 'https://example.test/a.png' })).status, 200);
     assert.equal((await put({ ...valid, price: 500 })).status, 400);
@@ -104,6 +105,107 @@ test('PUT /products/:id: tahrirlashda ham majburiy maydonlar tekshiriladi', asyn
     const legacy = await execute('INSERT INTO products (name, price, stock_qty, seller_id) VALUES (?, 2000, 1, ?)', [pname(), seller.id]);
     const r = await ctx.api('PUT', `/api/products/${legacy.insertId}`, { token: seller.token, body: { name: pname(), price: 2000 } });
     assert.equal(r.status, 400);
+});
+
+// --- Demo rasmlar (/assets/demo/) va rasm majburiyligi faqat yangi mahsulotga ---
+
+const imageOf = async (id) => (await ctx.api('GET', `/api/products/${id}`)).body.image_url;
+
+test('POST /products: /assets/demo/<nom>.(jpg|png|webp) rasm yo\'li qabul qilinadi', async () => {
+    for (const image_url of ['/assets/demo/simsiz-quloqchin.jpg', '/assets/demo/a1-b2.png', '/assets/demo/0x.webp']) {
+        const p = await createViaApi(seller, { image_url });
+        assert.equal(await imageOf(p.id), image_url);
+    }
+});
+
+test('POST /products: /assets/ ning boshqa yo\'llari rad etiladi', async () => {
+    const bad = [
+        '/assets/boshqa/x.jpg',          // boshqa papka
+        '/assets/x.jpg',                 // /assets/ ildizi
+        '/assets/demo/../x.jpg',         // yuqoriga chiqish
+        '/assets/demo/X.jpg',            // katta harf
+        '/assets/demo/a/b.jpg',          // ichki papka
+        '/assets/demo/-a.jpg',           // tire bilan boshlanadi
+        '/assets/demo/a.gif',            // ruxsat etilmagan kengaytma
+        '/assets/demo/a.jpg?x=1',        // so'rov qismi
+        '/assets/demo/a%2e.jpg',         // foiz bilan kodlangan belgi
+        'assets/demo/a.jpg',             // boshida / yo'q
+        '/assets/demo/.jpg',             // nom yo'q
+        '//assets/demo/a.jpg'
+    ];
+    for (const image_url of bad) {
+        const r = await ctx.api('POST', '/api/products', {
+            token: seller.token, body: { ...PRODUCT_DEFAULTS, name: pname(), category_id: cat.id, image_url }
+        });
+        assert.equal(r.status, 400, image_url);
+        assert.match(r.body.message, /https:\/\/ bilan boshlanishi/, image_url);
+    }
+});
+
+test('POST /products: yangi mahsulot rasmsiz 400 (yo\'q, bo\'sh, null, bo\'sh joy)', async () => {
+    const base = { ...PRODUCT_DEFAULTS, name: pname(), category_id: cat.id };
+    const noImage = { ...base };
+    delete noImage.image_url;
+    for (const body of [noImage, { ...base, image_url: '' }, { ...base, image_url: null }, { ...base, image_url: '   ' }]) {
+        const r = await ctx.api('POST', '/api/products', { token: seller.token, body });
+        assert.equal(r.status, 400);
+        assert.match(r.body.message, /rasmi majburiy/);
+    }
+});
+
+test('PUT /products/:id: rasm yuborilmasa yoki bo\'sh bo\'lsa eski rasm saqlanadi (200)', async () => {
+    const old = '/assets/demo/eski-rasm.jpg';
+    const p = await createViaApi(seller, { image_url: old });
+    const valid = { ...PRODUCT_DEFAULTS, category_id: cat.id };
+    const noImage = { ...valid, name: pname(), price: 3000 };
+    delete noImage.image_url;
+    const cases = [
+        ['image_url yo\'q', noImage],
+        ['image_url bo\'sh satr', { ...valid, name: pname(), price: 3100, image_url: '' }],
+        ['image_url null', { ...valid, name: pname(), price: 3200, image_url: null }],
+        ['image_url bo\'sh joy', { ...valid, name: pname(), price: 3300, image_url: '   ' }]
+    ];
+    for (const [nom, body] of cases) {
+        const r = await ctx.api('PUT', `/api/products/${p.id}`, { token: seller.token, body });
+        assert.equal(r.status, 200, nom);
+        const got = (await ctx.api('GET', `/api/products/${p.id}`)).body;
+        assert.equal(got.image_url, old, nom);
+        assert.equal(got.name, body.name, nom); // boshqa maydonlar yangilanadi
+    }
+});
+
+test('PUT /products/:id: rasm yuborilsa tekshiriladi (https, /assets/demo/ ok; qolgani 400, eski rasm o\'zgarmaydi)', async () => {
+    const old = 'https://example.test/eski.png';
+    const p = await createViaApi(seller, { image_url: old });
+    const put = (image_url) => ctx.api('PUT', `/api/products/${p.id}`, {
+        token: seller.token, body: { ...PRODUCT_DEFAULTS, name: p.name, category_id: cat.id, image_url }
+    });
+    for (const bad of ['http://example.test/a.png', 'ftp://example.test/a.png', '/assets/boshqa/x.jpg',
+        '/assets/demo/../x.jpg', '/assets/demo/X.jpg', '/assets/demo/a/b.jpg', 'javascript:alert(1)', 5]) {
+        const r = await put(bad);
+        assert.equal(r.status, 400, String(bad));
+        assert.equal(await imageOf(p.id), old, String(bad));
+    }
+    assert.equal((await put('/assets/demo/yangi.webp')).status, 200);
+    assert.equal(await imageOf(p.id), '/assets/demo/yangi.webp');
+    assert.equal((await put('https://example.test/yangi.png')).status, 200);
+    assert.equal(await imageOf(p.id), 'https://example.test/yangi.png');
+});
+
+test('PUT /products/:id: rasmsiz eski mahsulot rasm bo\'yicha xato bermaydi (boshqa qoidalar saqlanadi)', async () => {
+    const legacy = await execute(
+        'INSERT INTO products (name, description, price, stock_qty, category_id, seller_id) VALUES (?, ?, 2000, 1, ?, ?)',
+        [pname(), PRODUCT_DEFAULTS.description, cat.id, seller.id]
+    );
+    const put = (body) => ctx.api('PUT', `/api/products/${legacy.insertId}`, { token: seller.token, body });
+    // rasm yo'q, lekin tavsif va kategoriya bor: yangilanadi, rasm null qoladi
+    const ok = await put({ name: pname(), price: 2500 });
+    assert.equal(ok.status, 200);
+    assert.equal(await imageOf(legacy.insertId), null);
+    // tavsif/kategoriya/narx qoidalari PUT da o'zgarmagan
+    assert.equal((await put({ name: pname(), price: 2500, description: 'qisqa' })).status, 400);
+    assert.equal((await put({ name: pname(), price: 2500, category_id: null })).status, 400);
+    assert.equal((await put({ name: pname(), price: 999 })).status, 400);
 });
 
 test('GET /products va /products/:id: ommaviy; yo\'q id 404', async () => {

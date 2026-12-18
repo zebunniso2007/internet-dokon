@@ -76,8 +76,9 @@ function validateSellerForm() {
     if (!Number.isInteger(price)) return { id: 's_price', text: 'Narx butun son bo\'lishi kerak (tiyin kiritilmaydi)' };
     if (price < 1000) return { id: 's_price', text: 'Narx kamida 1000 so\'m bo\'lishi kerak' };
     if (!category) return { id: 's_category', text: 'Kategoriyani tanlang' };
-    if (!image) return { id: 's_image', text: 'Mahsulot rasmi majburiy (rasm yuklang yoki https:// havola kiriting)' };
-    if (!/^https:\/\//i.test(image) && !/^\/uploads\/[0-9a-f]{32}\.(jpg|png|webp)$/.test(image)) {
+    // Rasm majburiyligi faqat yangi mahsulotga tegadi; tahrirlashda bo'sh qoldirilsa eski rasm saqlanadi (backend)
+    if (!image && editingId === null) return { id: 's_image', text: 'Mahsulot rasmi majburiy (rasm yuklang yoki https:// havola kiriting)' };
+    if (image && !/^https:\/\//i.test(image) && !/^\/uploads\/[0-9a-f]{32}\.(jpg|png|webp)$/.test(image) && !/^\/assets\/demo\/[a-z0-9][a-z0-9-]*\.(jpg|png|webp)$/.test(image)) {
         return { id: 's_image', text: 'Rasm manzili https:// bilan boshlanishi yoki yuklangan rasm bo\'lishi kerak' };
     }
     return null;
