@@ -6,6 +6,16 @@
 # Rasmlar: .env dagi UPLOAD_DIR (bo'lmasa production'da /var/lib/dokon/uploads) papkasi ham uploads-*.tar.gz qilib saqlanadi.
 #
 # Sozlamalar (ixtiyoriy): BACKUP_DIR (standart: ~/backups/internet-dokon), KEEP_DAYS (standart: 14)
+#
+# Shifrlash (ixtiyoriy, tavsiya etiladi): dump `age` bilan OCHIQ kalitga shifrlanadi -> <baza>-<sana>.sql.gz.age
+#   AGE_RECIPIENT   age ochiq kaliti ("age1..."). Muhitda berilmasa, $BACKUP_DIR/age-recipient faylidan o'qiladi
+#                   (cron qatorini deploy.sh boshqaradi, shuning uchun kalitni faylga yozish qulay).
+#   Maxfiy kalit (age-keygen yaratgan fayl) serverda BO'LMASIN: faqat sizning kompyuteringizda. Shunda server
+#   buzilsa ham eski nusxalarni o'qib bo'lmaydi. Ochish (kompyuteringizda): age -d -i kalit.txt fayl.sql.gz.age | gunzip
+#   Kalit yoki `age` dasturi yo'q bo'lsa: avvalgidek ochiq .sql.gz yoziladi va OGOHLANTIRISH chiqadi.
+#   BACKUP_PLAINTEXT=1  shifrlamaslik (deploy.sh migratsiya oldidagi zaxira uchun ishlatadi: `--rollback --restore-db`
+#                   uni serverda maxfiy kalitsiz tiklashi kerak). Rasmlar arxivi (uploads-*.tar.gz) shifrlanmaydi:
+#                   rasmlar saytda baribir ochiq.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -31,8 +41,28 @@ DB_PASSWORD="$(env_get DB_PASSWORD)"
 DB_NAME="$(env_get DB_NAME)"
 [[ "$DB_NAME" =~ ^[A-Za-z0-9_]+$ ]] || { echo "XATO: DB_NAME noto'g'ri yoki .env da yo'q" >&2; exit 1; }
 
+# --- Shifrlash kerakmi? ---
+ENCRYPT=0
+if [ "${BACKUP_PLAINTEXT:-0}" = 1 ]; then
+    echo "Eslatma: BACKUP_PLAINTEXT=1, nusxa shifrlanmaydi (deploy oldidagi zaxira)."
+else
+    if [ -z "${AGE_RECIPIENT:-}" ] && [ -f "$BACKUP_DIR/age-recipient" ]; then
+        AGE_RECIPIENT="$(grep -m1 -E '^age1' "$BACKUP_DIR/age-recipient" | tr -d '[:space:]' || true)"
+    fi
+    if [ -z "${AGE_RECIPIENT:-}" ]; then
+        echo "OGOHLANTIRISH: AGE_RECIPIENT berilmagan: nusxa SHIFRLANMADI (DEPLOY.md 'Backup shifrlash')." >&2
+    elif [[ ! "$AGE_RECIPIENT" =~ ^age1[a-z0-9]+$ ]]; then
+        echo "OGOHLANTIRISH: AGE_RECIPIENT 'age1...' ochiq kalitga o'xshamaydi: nusxa SHIFRLANMADI." >&2
+    elif ! command -v age >/dev/null 2>&1; then
+        echo "OGOHLANTIRISH: age o'rnatilmagan (sudo apt install age): nusxa SHIFRLANMADI." >&2
+    else
+        ENCRYPT=1
+    fi
+fi
+
 MYCNF="$(mktemp)"
 OUT="$BACKUP_DIR/${DB_NAME}-$(date +%Y%m%d-%H%M%S).sql.gz"
+[ "$ENCRYPT" = 0 ] || OUT="$OUT.age"
 cleanup() { rm -f "$MYCNF" "$OUT.tmp"; }
 trap cleanup EXIT
 chmod 600 "$MYCNF"
@@ -45,11 +75,17 @@ chmod 600 "$MYCNF"
 } > "$MYCNF"
 
 # --single-transaction: InnoDB uchun qulf qo'ymasdan izchil nusxa
-mysqldump --defaults-extra-file="$MYCNF" --single-transaction --routines --triggers "$DB_NAME" \
-    | gzip > "$OUT.tmp"
+# pipefail: zanjirning istalgan qismi (mysqldump, gzip, age) xato bersa, fayl joyiga qo'yilmaydi
+if [ "$ENCRYPT" = 1 ]; then
+    mysqldump --defaults-extra-file="$MYCNF" --single-transaction --routines --triggers "$DB_NAME" \
+        | gzip | age -r "$AGE_RECIPIENT" > "$OUT.tmp"
+else
+    mysqldump --defaults-extra-file="$MYCNF" --single-transaction --routines --triggers "$DB_NAME" \
+        | gzip > "$OUT.tmp"
+fi
 mv "$OUT.tmp" "$OUT"
 
-find "$BACKUP_DIR" -maxdepth 1 -name "${DB_NAME}-*.sql.gz" -mtime +"$KEEP_DAYS" -delete
+find "$BACKUP_DIR" -maxdepth 1 \( -name "${DB_NAME}-*.sql.gz" -o -name "${DB_NAME}-*.sql.gz.age" \) -mtime +"$KEEP_DAYS" -delete
 
 # --- Yuklangan rasmlar (UPLOAD_DIR) nusxasi: faqat o'qiydi, papkaning o'ziga tegmaydi ---
 UPLOAD_DIR_PATH="$(env_get UPLOAD_DIR)"
@@ -71,4 +107,4 @@ else
     echo "Rasmlar papkasi yo'q (hali rasm yuklanmagan): $UPLOAD_DIR_PATH"
 fi
 
-echo "$(date '+%F %T') backup tayyor: $OUT ($(du -h "$OUT" | cut -f1))"
+echo "$(date '+%F %T') backup tayyor: $OUT ($(du -h "$OUT" | cut -f1))$([ "$ENCRYPT" = 1 ] && echo ', age bilan shifrlangan')"

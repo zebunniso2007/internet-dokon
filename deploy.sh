@@ -360,7 +360,7 @@ do_rollback() {
 
     say "Rollback oldidan joriy holat zaxiralanmoqda (rollbackning o'zini ham qaytarish mumkin bo'lsin)"
     mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
-    BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || die "Zaxira olinmadi: rollback to'xtatildi."
+    BACKUP_PLAINTEXT=1 BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || die "Zaxira olinmadi: rollback to'xtatildi."
 
     # Avval kodni almashtiramiz: bu qadam xato bersa servis va baza o'zgarmay qoladi
     git -C "$ROOT" checkout --quiet "$target" || die "git checkout muvaffaqiyatsiz: hech narsa o'zgarmadi."
@@ -427,7 +427,8 @@ else
         # Migratsiyadan OLDIN zaxira: olinmasa deploy to'xtaydi (set -e emas, aniq tekshiruv)
         say "Deploy oldidan zaxira olinmoqda"
         mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
-        BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || die "Zaxira olinmadi: deploy to'xtatildi (baza o'zgartirilmadi)."
+        # BACKUP_PLAINTEXT=1: --rollback --restore-db bu faylni serverda (maxfiy age kalitisiz) tiklashi kerak
+        BACKUP_PLAINTEXT=1 BACKUP_DIR="$BACKUP_DIR" "$BACKUP_SCRIPT" || die "Zaxira olinmadi: deploy to'xtatildi (baza o'zgartirilmadi)."
         PRE_BACKUP="$(ls -t "$BACKUP_DIR"/"$DB_NAME"-*.sql.gz 2>/dev/null | head -1)"
         [ -n "$PRE_BACKUP" ] && [ -s "$PRE_BACKUP" ] || die "Zaxira fayli topilmadi: deploy to'xtatildi."
         say "Zaxira: $PRE_BACKUP"

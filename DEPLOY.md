@@ -109,6 +109,23 @@ curl -sI https://sakuramori.uz/uploads/<fayl> | grep -i -E 'nosniff|content-secu
 ```
 Rasmlarni tiklash: `tar -xzf ~/backups/internet-dokon/uploads-<sana>.tar.gz -C /var/lib/dokon/uploads`.
 
+### Backup shifrlash (age, ochiq kalit bilan)
+Baza nusxasida foydalanuvchilar ma'lumoti (email, telefon, manzil, parol xeshlari) bor. `scripts/backup-db.sh` uni `age` bilan **ochiq kalitga** shifrlay oladi: serverda faqat ochiq kalit turadi, maxfiy kalit faqat sizning kompyuteringizda. Server buzilsa yoki backup fayli tasodifan tarqalsa ham, uni o'qib bo'lmaydi.
+1. Kompyuteringizda (serverda EMAS): `age-keygen -o ~/age-kalit.txt`. Chiqqan `Public key: age1...` qatorini nusxalang. `~/age-kalit.txt` ni parol menejeri/flesh-xotiraga zaxiralang: yo'qolsa, shifrlangan nusxalarni hech kim ocha olmaydi.
+2. Serverda:
+```
+sudo apt install -y age
+echo 'age1...' > ~/backups/internet-dokon/age-recipient     # faqat OCHIQ kalit
+chmod 600 ~/backups/internet-dokon/age-recipient
+./scripts/backup-db.sh        # chiqishda "age bilan shifrlangan" va fayl nomi *.sql.gz.age bo'lishi kerak
+```
+   Kalit faylda turadi, chunki cron qatorini `deploy.sh` boshqaradi (qo'lda o'zgartirilgan qatorni qayta yozadi). Muhit o'zgaruvchisi `AGE_RECIPIENT=age1...` ham ishlaydi va fayldan ustun.
+3. Ochish (kompyuteringizda): `age -d -i ~/age-kalit.txt internet_dokon-<sana>.sql.gz.age | gunzip | head`.
+- Kalit yoki `age` dasturi bo'lmasa: avvalgidek ochiq `.sql.gz` yoziladi va logda `OGOHLANTIRISH ... SHIFRLANMADI` chiqadi.
+- **Istisno:** `deploy.sh` migratsiya oldidan oladigan zaxira (`BACKUP_PLAINTEXT=1`) ataylab shifrlanmaydi: `./deploy.sh --rollback --restore-db` uni serverda, maxfiy kalitsiz tiklashi kerak. Bu fayllar ham 14 kundan keyin o'chadi.
+- Shifrlangan kunlik nusxani serverda tiklab **bo'lmaydi** (kalit serverda yo'q). Tiklash kerak bo'lsa: kompyuteringizda yechib, ochiq `.sql.gz` ni serverga `scp` qiling, tiklagach o'chiring.
+- `scripts/backup-offsite.sh` allaqachon shifrlangan `.age` faylni qayta shifrlamasdan yuboradi. Rasmlar arxivi (`uploads-*.tar.gz`) shifrlanmaydi (rasmlar saytda baribir ochiq).
+
 ### Rasm yuklashni o'chirib qo'yish (tezkor orqaga qaytarish)
 nginx dan `location = /api/uploads` va `location /uploads/` bloklarini olib tashlang (`sudo nginx -t && sudo systemctl reload nginx`). Mavjud mahsulotlar va baza o'zgarmaydi, qo'lda URL kiritish ishlayveradi. Papkani o'chirmang (rasmlar yo'qoladi).
 
