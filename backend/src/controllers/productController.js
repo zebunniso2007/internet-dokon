@@ -110,7 +110,8 @@ async function getById(req, res, next) {
 const MIN_NAME_LENGTH = 3;
 const MIN_DESCRIPTION_LENGTH = 10;
 const MAX_NAME_LENGTH = 200;
-const MAX_PRICE = 99999999.99; // DECIMAL(10,2)
+const MIN_PRICE = 1000; // eng arzon narx: 1000 so'm
+const MAX_PRICE = 99999999.99; // DECIMAL(10,2) chegarasi (narx butun son bo'lgani uchun amalda 99 999 999)
 const MAX_STOCK = 2147483647; // INT
 const MAX_IMAGE_URL_LENGTH = 500;
 const MAX_DESCRIPTION_LENGTH = 1000;
@@ -137,8 +138,12 @@ function validateProduct(body, current = {}) {
         return { error: `Mahsulot nomi ${MAX_NAME_LENGTH} belgidan oshmasligi kerak` };
     }
     const priceNum = toNumber(price);
-    if (!Number.isFinite(priceNum) || priceNum < 0.01) {
-        return { error: 'Narx kamida 0.01 bo\'lishi kerak' };
+    // Narx butun son (tiyinsiz) va kamida 1000 so'm
+    if (!Number.isInteger(priceNum)) {
+        return { error: 'Narx butun son bo\'lishi kerak (tiyin kiritilmaydi)' };
+    }
+    if (priceNum < MIN_PRICE) {
+        return { error: `Narx kamida ${MIN_PRICE} so'm bo'lishi kerak` };
     }
     if (priceNum > MAX_PRICE) {
         return { error: 'Narx juda katta' };
