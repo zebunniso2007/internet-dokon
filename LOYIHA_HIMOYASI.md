@@ -226,3 +226,203 @@ Fayl: `backend/src/config/db.js`
 - `apiFetch` (`frontend/js/api.js`): backend'ga so'rov yuboradi, tokenni sarlavhaga qo'yadi. `401` bo'lsa sessiyani tozalaydi; `403` va `PASSWORD_CHANGE_REQUIRED` bo'lsa `change-password.html` ga o'tkazadi.
 - `escapeHtml` (`frontend/js/api.js`): `& < > " '` belgilarini xavfsiz ko'rinishga almashtiradi. Foydalanuvchi yozgan matn HTML'ga faqat shu orqali qo'yiladi.
 - `findAnswer` (`frontend/js/help.js`): foydalanuvchi tanlagan yoki yozgan savolni tayyor `FAQ` ro'yxatidagi 7 ta savol bilan **aynan** solishtiradi (bo'sh joy, katta-kichik harf va apostrof farqi hisobga olinmaydi). Topilmasa "Tushunmadim. Quyidagi savollardan birini tanlang" deydi. Matn serverga yuborilmaydi va hech qanday AI ishlatilmaydi.
+
+---
+
+## 5. Ma'lumotlar bazasi
+
+Baza nomi `internet_dokon`. Yangi baza `backend/sql/schema.sql` bilan yaratiladi. Mavjud bazaga o'zgarishlar `backend/sql/migration_*.sql` fayllari bilan qo'shiladi (**migratsiya**: eski ma'lumotni o'chirmasdan jadval tuzilishini yangilash skripti). Hamma jadvallar `utf8mb4` kodlashida (o'zbek harflari va emoji uchun).
+
+### 5.1. 7 ta jadval
+
+| # | Jadval | Nima saqlaydi | Muhim ustunlar |
+|---|---|---|---|
+| 1 | `users` | foydalanuvchilar | `email` (UNIQUE), `password_hash`, `role`, `seller_status`, `must_change_password`, `temp_password_expires_at`, `shop_name` |
+| 2 | `categories` | kategoriyalar | `name` (UNIQUE) |
+| 3 | `products` | mahsulotlar | `price DECIMAL(10,2)`, `stock_qty`, `category_id` → categories, `seller_id` → users, `image_url` |
+| 4 | `cart_items` | savat | `user_id`, `product_id`, `quantity`; `UNIQUE(user_id, product_id)` |
+| 5 | `orders` | buyurtmalar | `user_id`, `total_price`, `phone`, `address`, `comment`, `payment_method`, `status` |
+| 6 | `order_items` | buyurtma qatorlari | `order_id`, `product_id`, `quantity`, `price` (sotib olingan paytdagi narx) |
+| 7 | `password_reset_requests` | parol tiklash so'rovlari | `email`, `user_id` (NULL bo'lishi mumkin), `status` (`open`/`done`), `handled_at` |
+
+Izoh: `deploy.sh` serverda yana bitta texnik jadval `deploy_migrations` yaratadi (qaysi migratsiya qo'llanganini eslab qolish uchun). U `schema.sql` da yo'q va do'kon mantiqiga tegishli emas.
+
+Bog'lanishlar (FOREIGN KEY):
+
+```
+users 1───* products (seller_id)        categories 1───* products (category_id)
+users 1───* cart_items ───* products
+users 1───* orders 1───* order_items *─── products
+users 1───* password_reset_requests (user_id, foydalanuvchi o'chsa NULL bo'ladi)
+```
+
+Nega `order_items.price` alohida saqlanadi? Sotuvchi keyin narxni o'zgartirsa, eski buyurtmadagi narx o'zgarmasligi uchun.
+
+### 5.2. Yangi qo'shilgan ustunlar va migratsiyalar
+
+| Ustun | Jadval | Ma'nosi | Migratsiya fayli |
+|---|---|---|---|
+| `must_change_password` | users | 1 bo'lsa: vaqtinchalik parol bilan kirgan, avval yangi parol o'rnatishi shart | `migration_20261216_must_change_password.sql` |
+| `temp_password_expires_at` | users | vaqtinchalik parol tugash vaqti | `migration_20261216_must_change_password.sql` |
+| `shop_name` | users | sotuvchining do'kon nomi (3-60 belgi), saytda sotuvchi nomi sifatida chiqadi | `migration_20261216_shop_name.sql` |
+| `phone`, `address`, `comment`, `payment_method` | orders | yetkazib berish ma'lumoti va to'lov usuli | `migration_20261216_order_contact.sql` |
+| butun jadval | password_reset_requests | parol tiklash navbati | `migration_20261217_reset_requests.sql` |
+
+Muhim fakt: `orders.payment_method` ustuni `ENUM('cash')`, ya'ni bazada **faqat bitta qiymat** — naqd pul (`backend/sql/schema.sql`). Karta yoki onlayn to'lov uchun bazada joy ham yo'q.
+
+Buyurtma holatlari (`orders.status`): `pending` (kutilmoqda), `paid` (to'langan), `shipped` (jo'natilgan), `completed` (yakunlangan), `cancelled` (bekor qilingan). `paid` holatini admin qo'lda qo'yadi (naqd pul olingandan keyin); avtomatik to'lov tekshiruvi yo'q.
+
+---
+
+## 6. Asosiy jarayonlar
+
+### 6.1. Ro'yxatdan o'tish
+1. `frontend/register.html` formasi `POST /api/auth/register` ga yuboradi.
+2. Backend tekshiradi (4.1-bo'lim), parolni bcrypt bilan xeshlaydi, `customer` rolida yozadi.
+3. Darhol token qaytadi, foydalanuvchi tizimga kirgan bo'ladi.
+- Emailni tasdiqlash (xat yuborish) **yo'q**: istalgan to'g'ri shakldagi email bilan ro'yxatdan o'tish mumkin.
+- Bitta IP dan soatiga 20 tagacha ro'yxatdan o'tish urinishi (`registerLimit`, `backend/src/middleware/rateLimit.js`).
+
+### 6.2. JWT (kirish tokeni)
+**JWT (JSON Web Token)**: server imzolagan qisqa matn. Unda foydalanuvchi `id`, `role`, parol izi `pv` va sessiya boshlangan vaqt `at` bor. Imzo `JWT_SECRET` kaliti bilan qo'yiladi, shuning uchun tokenni soxtalashtirib bo'lmaydi.
+- Yaratish: `generateToken` (`backend/src/controllers/authController.js`). Algoritm HS256, muddat `.env` dagi `JWT_EXPIRES_IN` (berilmasa `7d`).
+- Saqlash: brauzerning `localStorage` ida (`saveSession`, `frontend/js/api.js`).
+- Yuborish: har so'rovda `Authorization: Bearer <token>` (`apiFetch`).
+- Yangilash: har sahifada `GET /api/auth/me` yangi token beradi, lekin sessiya boshidan 30 kun o'tgach yangilanmaydi (`MAX_SESSION_SECONDS`).
+- Bekor qilish: parol o'zgarsa `pv` izi o'zgaradi va eski tokenlar ishlamay qoladi (`passwordVersion`, `backend/src/middleware/auth.js`).
+- Production'da `JWT_SECRET` 32 belgidan qisqa bo'lsa server umuman ishga tushmaydi (`backend/server.js`).
+
+### 6.3. Rollar va sotuvchi bo'lish
+1. Xaridor "Sotuvchi bo'lish" tugmasini bosadi → `PUT /api/auth/become-seller` → `seller_status = 'pending'`. Rol hali o'zgarmaydi.
+2. Admin panelida ariza ko'rinadi (`GET /api/auth/seller-requests`).
+3. Admin tasdiqlasa: `role = 'seller'`, `seller_status = 'approved'`. Rad etsa: `seller_status = 'rejected'`.
+4. Admin keyin sotuvchilikni bekor qilishi (`revoke`) yoki rad etilgan arizani qayta ko'rib chiqishga qaytarishi (`reconsider`) mumkin (`backend/src/controllers/adminController.js`).
+- Rol tokenda ham bor, lekin huquq tekshiruvi har safar **bazadagi hozirgi rol** bo'yicha (`requireAuth`). Shuning uchun bekor qilingan sotuvchi qayta kirmasa ham darhol huquqini yo'qotadi.
+- Birinchi admin faqat SQL orqali tayinlanadi (`README.md`, "Birinchi admin").
+
+### 6.4. Parol so'rovi va vaqtinchalik parol
+Email yuborish yo'qligi uchun parol tiklash admin orqali:
+1. Foydalanuvchi `frontend/login.html` dagi "Parolni unutdim" orqali email yuboradi → `POST /api/auth/forgot-request`. Javob har doim bir xil: "So'rov qabul qilindi. Admin siz bilan bog'lanadi."
+2. So'rov `password_reset_requests` jadvaliga tushadi. Bir email uchun ochiq so'rov bo'lsa, yangisi yaratilmaydi. Admin akkaunti uchun so'rov yozilmaydi.
+3. Admin "Parol so'rovlari" bo'limida ro'yxatni ko'radi. U yerda eslatma bor: "Vaqtinchalik parolni berishdan oldin foydalanuvchini telefon orqali tasdiqlang." (`frontend/admin.html`).
+4. Admin foydalanuvchini qidirib (`GET /api/auth/users?q=`) vaqtinchalik parol beradi → `POST /api/auth/users/:id/temp-password`. Shu foydalanuvchining ochiq so'rovlari avtomatik yopiladi.
+5. Foydalanuvchi vaqtinchalik parol bilan kiradi → `change-password.html` ga yo'naltiriladi. Yangi parol qo'ymaguncha boshqa hech qayerga kira olmaydi (`403 PASSWORD_CHANGE_REQUIRED`).
+6. Vaqtinchalik parol muddati (standart 24 soat, `TEMP_PASSWORD_TTL_HOURS`) o'tsa, u bilan kirib bo'lmaydi.
+
+### 6.5. Savat
+- Faqat tizimga kirgan foydalanuvchi uchun (`router.use(requireAuth)`, `backend/src/routes/cartRoutes.js`).
+- Savat bazada saqlanadi (`cart_items`), brauzerda emas: boshqa qurilmadan kirsa ham savat saqlanib qoladi.
+- Qo'shishda ombor tekshiriladi, lekin ombordan hech narsa "band qilinmaydi". Haqiqiy tekshiruv buyurtma paytida.
+
+### 6.6. Buyurtma tranzaksiyasi
+**Tranzaksiya**: bir nechta SQL amalini bitta butun qilib bajarish. Hammasi muvaffaqiyatli bo'lsa saqlanadi (`commit`), bittasi xato bo'lsa hammasi bekor (`rollback`).
+
+`createOrder` ichida (`backend/src/controllers/orderController.js`):
+```
+telefon/manzil tekshiruvi (tranzaksiyadan OLDIN)
+BEGIN
+  savat + mahsulotlarni FOR UPDATE bilan qulflash
+  har qator uchun ombor yetarlimi?  → yo'q bo'lsa ROLLBACK
+  summa = bazadagi narx × miqdor (tiyinlarda)
+  INSERT orders (payment_method = 'cash')
+  INSERT order_items + UPDATE products SET stock_qty = stock_qty - miqdor
+  DELETE cart_items
+COMMIT
+```
+- `FOR UPDATE`: o'qilgan qatorlarni tranzaksiya tugaguncha boshqalar o'zgartira olmaydi. Ikki xaridor bir vaqtda oxirgi mahsulotni olmoqchi bo'lsa, ikkinchisi birinchisi tugashini kutadi va keyin "omborda yetarli emas" javobini oladi.
+- Qo'shimcha himoya: `UPDATE ... WHERE stock_qty >= ?` ombor manfiy bo'lib ketishiga yo'l qo'ymaydi.
+- Bu xatti-harakat testlarda tekshirilgan (`backend/tests/inventory.test.js`, `backend/tests/orders.test.js`).
+
+### 6.7. Rasm yuklash
+1. Sotuvchi formada rasm tanlaydi. Frontend uni `POST /api/uploads` ga yuboradi (`uploadImage`, `frontend/js/api.js`).
+2. Backend tartibi (`backend/src/routes/uploadRoutes.js`): token → rol (sotuvchi yoki admin) → soatlik limit (30 urinish) → sutkalik kvotalar (foydalanuvchiga 20, hammaga 500) → faylni o'qish → tekshirish.
+3. Magic bytes bo'yicha tur aniqlanadi, tasodifiy nom beriladi, papkaga yoziladi (`flag: 'wx'`: mavjud faylning ustidan yozilmaydi).
+4. Javobdagi `url` mahsulot formasidagi `image_url` ga qo'yiladi va mahsulot saqlanadi.
+5. Production'da rasmlarni Express emas, nginx beradi (`deploy/nginx/uploads-location.conf.snippet`).
+6. Mahsulot o'chirilsa yoki rasmi almashtirilsa, eski fayl o'chiriladi (agar boshqa mahsulot uni ishlatmasa) — `cleanupLocalImage`, `backend/src/controllers/productController.js`.
+
+### 6.8. Bekor qilish
+- Xaridor: `PUT /api/orders/:id/cancel`, faqat o'z buyurtmasi va faqat `pending` holatida. Boshqa odamning buyurtmasi uchun `404` (bunday buyurtma borligi ham aytilmaydi).
+- Admin: `PUT /api/orders/:id/status` bilan `cancelled`, faqat `pending` yoki `paid` holatida (jo'natilgan tovar omborga "qaytib qolmasligi" uchun).
+- Ikkala holatda ham tranzaksiya ichida ombor qaytariladi (`restoreStock`).
+
+---
+
+## 7. Xavfsizlik
+
+Har bir himoya uchun: nima, qanday va qayerda. Oxirida halol cheklovlar ro'yxati.
+
+### 7.1. SQL Injection
+**SQL Injection**: foydalanuvchi forma orqali SQL buyrug'ini "kiritib", bazani buzishi yoki o'g'irlashi.
+- Himoya: hamma qiymatlar **parametrli so'rov** bilan uzatiladi: SQL'da `?` belgisi, qiymat alohida massivda (`execute(sql, params)`, `backend/src/config/db.js`). Qiymat hech qachon SQL matniga yopishtirilmaydi.
+- SQL matniga qo'yiladigan bir nechta joy bor, lekin ular foydalanuvchi matni emas: saralash faqat `SORTS` oq ro'yxatidan, `LIMIT`/`OFFSET` tekshirilgan butun sonlar (`backend/src/controllers/productController.js`), `MAX_LIST_ROWS` doimiy son (`backend/src/config/limits.js`).
+- Qidiruvda `LIKE` belgilari (`%`, `_`, `\`) ham ekranlanadi.
+
+### 7.2. XSS
+**XSS (Cross-Site Scripting)**: hujumchi mahsulot nomi yoki izohga `<script>` yozib, boshqa foydalanuvchi brauzerida o'z kodini ishga tushirishi.
+- Himoya: foydalanuvchi matni HTML'ga faqat `escapeHtml()` orqali qo'yiladi (`frontend/js/api.js`). "Yordam" paneli esa umuman `innerHTML` ishlatmaydi, faqat `textContent` (`frontend/js/help.js`).
+- Rasm manzili faqat `https://`, `/uploads/...` yoki `/assets/demo/...` bo'lishi mumkin: `javascript:` kabi xavfli manzillar backend'da rad etiladi (`validateProduct`).
+
+### 7.3. Parollar: bcrypt
+**Xesh**: paroldan bir tomonlama hisoblangan "iz". Izdan parolni qaytarib olib bo'lmaydi.
+- Parollar `bcryptjs` bilan xeshlanadi (10 raund), bazada faqat `password_hash` saqlanadi. Admin ham foydalanuvchi parolini ko'ra olmaydi.
+- bcrypt har parolga tasodifiy "tuz" (salt) qo'shadi: ikki kishining paroli bir xil bo'lsa ham xeshlari har xil.
+- Parol 8 belgidan qisqa yoki 72 baytdan uzun bo'lsa rad etiladi (bcrypt 72 baytdan keyingisini e'tiborsiz qoldiradi).
+
+### 7.4. Rate limit (so'rov tezligini cheklash)
+**Rate limit**: bir manbadan ma'lum vaqtda keladigan so'rovlar sonini cheklash (parolni taxmin qilish va spamga qarshi). Oshsa `429` javobi qaytadi.
+
+Backend (xotirada, yangi paketsiz):
+
+| Nima | Chegara | Fayl |
+|---|---|---|
+| Kirish (login) | IP+email bo'yicha 15 daqiqada 10 ta xato urinish; bitta IP dan 50 ta | `backend/src/middleware/loginRateLimit.js` |
+| Ro'yxatdan o'tish | IP bo'yicha soatiga 20 | `backend/src/middleware/rateLimit.js` |
+| Parol almashtirish | foydalanuvchiga 15 daqiqada 10 | `backend/src/middleware/rateLimit.js` |
+| Parolni unutdim | IP bo'yicha soatiga 5, bitta email uchun soatiga 3 | `backend/src/middleware/rateLimit.js` |
+| Vaqtinchalik parol berish | adminga soatiga 20 | `backend/src/middleware/rateLimit.js` |
+| Rasm yuklash | soatiga 30 urinish, sutkasiga 20 fayl (foydalanuvchi), 500 fayl (hammasi) | `backend/src/middleware/rateLimit.js` |
+
+nginx (shablonda): umumiy `/api/` uchun IP'ga soniyasiga 20 so'rov; login, ro'yxatdan o'tish, parol so'rovlari uchun daqiqasiga 20 (`deploy/nginx/sakuramori.uz.conf`).
+
+### 7.5. CORS
+**CORS**: brauzer boshqa saytdan bizning API'ga so'rov yuborishiga ruxsat beriladimi yoki yo'qmi, degan qoida.
+- `.env` dagi `CORS_ORIGINS` ro'yxatidagi manzillarga ruxsat (`backend/src/app.js`). Bo'sh bo'lsa hammaga ochiq (faqat development uchun).
+- Production'da `CORS_ORIGINS` bo'sh bo'lsa server ishga tushmaydi (`backend/server.js`).
+
+### 7.6. `.env` va maxfiy sozlamalar
+- Baza paroli va `JWT_SECRET` kodda emas, `backend/.env` faylida. Bu fayl `.gitignore` da, Git'ga tushmaydi. Repoda faqat namuna `backend/.env.example`.
+- `deploy.sh` `.env` ni 600 ruxsat bilan yaratadi (faqat egasi o'qiydi) va `JWT_SECRET` ni tasodifiy yasaydi (`DEPLOY.md`).
+- Xato xabarlarida ichki tafsilot chiqmaydi: `500` da mijozga faqat "Serverda kutilmagan xatolik yuz berdi" boradi, SQL matni va parol logga ham yozilmaydi (`backend/src/middleware/errorHandler.js`). So'rov logida token, email, IP yozilmaydi (`backend/src/middleware/requestLog.js`).
+
+### 7.7. Rasm yuklash tekshiruvi
+- Fayl turi kengaytma yoki brauzer aytgan turga qarab EMAS, faylning birinchi baytlariga (magic bytes) qarab aniqlanadi: `detectImageType` (`backend/src/config/uploads.js`).
+- Hajm 3 MB gacha, bitta so'rovda bitta fayl (`multer` limitlari).
+- Fayl nomi tasodifiy: `crypto.randomBytes(16)` → 32 hex belgi. `../` kabi yo'l hujumi mumkin emas.
+- nginx faqat `/uploads/<32 hex>.(jpg|png|webp)` shaklidagi nomlarni beradi, qattiq `Content-Security-Policy: default-src 'none'; sandbox` va `nosniff` sarlavhasi bilan (`deploy/nginx/uploads-location.conf.snippet`).
+- Disk to'lib ketmasligi uchun bo'sh joy kam bo'lsa yuklash rad etiladi (`checkFreeSpace`, standart 2048 MB).
+
+### 7.8. nginx sarlavhalari va sozlamalari
+`deploy/nginx/headers.conf.snippet`:
+- `X-Content-Type-Options: nosniff` — brauzer fayl turini "taxmin" qilmasin.
+- `X-Frame-Options: DENY` — saytni boshqa sayt ichiga (iframe) joylab aldab bo'lmasin.
+- `Referrer-Policy: strict-origin-when-cross-origin` — boshqa saytga to'liq manzil yuborilmasin.
+- `Permissions-Policy` — kamera, mikrofon, joylashuv, to'lov API'lari o'chirilgan.
+- `Strict-Transport-Security: max-age=300` (HSTS) — brauzer saytga faqat HTTPS bilan kirsin. Ataylab 5 daqiqadan boshlangan, keyin bosqichma-bosqich oshirish rejalashtirilgan.
+
+`deploy/nginx/sakuramori.uz.conf`: `server_tokens off` (nginx versiyasi yashiriladi), nuqta bilan boshlanadigan fayllar (`.env`, `.git`) va `.md`, `.sql`, `.sh` kabi ichki fayllar uchun `404`, JSON so'rov hajmi 200 KB gacha (rasm yuklashda 4 MB).
+
+### 7.9. Halol cheklovlar (bilib qo'ying va so'rashsa ochiq ayting)
+
+| Cheklov | Tafsilot | Qayerda ko'rinadi |
+|---|---|---|
+| Email tasdiqlanmaydi | Ro'yxatdan o'tishda xat yuborilmaydi; email haqiqiy egasiniki ekanligi tekshirilmaydi | `register`, `authController.js` |
+| Parol tiklash qo'lda | Email/SMS yo'q; admin foydalanuvchini telefon orqali tasdiqlab, vaqtinchalik parol beradi | `adminController.js`, `frontend/admin.html` |
+| Xizmat alohida tizim foydalanuvchisida emas | systemd unit `User=$(id -un)` — `deploy.sh` ni ishga tushirgan foydalanuvchi nomidan ishlaydi. Alohida `dokon` foydalanuvchisi va qattiq "sandbox" hali **reja**: shablon tayyor, lekin o'rnatilmagan | `deploy.sh`, `deploy/systemd/10-sandbox.conf`, `docs/OPS.md` 18.2 |
+| HTML sahifalarda CSP yo'q | nginx shablonida faqat `/uploads/` uchun CSP bor. Sahifalar uchun CSP faqat "Report-Only" tavsiya sifatida hujjatda | `deploy/nginx/`, `docs/OPS.md` 7.2 |
+| Token `localStorage` da | XSS bo'lsa token o'g'irlanishi mumkin; shuning uchun `escapeHtml` qat'iy ishlatiladi. "Hamma qurilmalardan chiqish" tugmasi yo'q (faqat parolni almashtirish eski tokenlarni bekor qiladi) | `frontend/js/api.js` |
+| Rate limit xotirada | Server qayta ishga tushsa hisoblar nolga tushadi; bir nechta jarayon orasida bo'linmaydi | `rateLimit.js`, `loginRateLimit.js` izohlari |
+| Rasm qayta kodlanmaydi | Faqat birinchi baytlar tekshiriladi; rasm ichidagi metama'lumot (EXIF) o'chirilmaydi. Xavf nginx sarlavhalari bilan kamaytirilgan | `backend/src/config/uploads.js` |
+| HSTS qisqa | `max-age=300` (5 daqiqa), hali oshirilmagan | `deploy/nginx/headers.conf.snippet` |
+| Frontend uchun avtomatik test yo'q | 287 ta test faqat backend uchun; frontend qo'lda sinaladi | `backend/tests/` |
+| Onlayn to'lov yo'q | Faqat naqd; "Karta" tugmasi o'chirilgan | `frontend/js/cart.js`, `schema.sql` |
